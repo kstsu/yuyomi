@@ -62,3 +62,50 @@ describe('kana tables', () => {
     expect(romajiMatches('ka', 'ga')).toBe(false);
   });
 });
+
+describe('Whisper-style kana normalization', () => {
+  it('strips quotes, colons, dashes and symbols, before and after conversion', () => {
+    expect(normalizeKana('「こんにちは」')).toBe('こんにちは');
+    expect(normalizeKana('"konnichiwa"')).toBe('こんにちわ');
+    expect(normalizeKana('すし：です')).toBe('すしです');
+    expect(normalizeKana('すし — です')).toBe('すしです');
+    expect(normalizeKana('すし - です')).toBe('すしです');
+    expect(normalizeKana('"sushi," desu.')).toBe('すしです');
+    expect(normalizeKana('ありがとう♪')).toBe('ありがとう');
+  });
+  it('keeps numerals as digits (full-width folded) without crashing', () => {
+    expect(normalizeKana('１２３')).toBe('123');
+    expect(normalizeKana('3、いち')).toBe('3いち');
+  });
+  it('maps macron vowels', () => {
+    expect(normalizeKana('tōkyō')).toBe('とうきょう');
+    expect(normalizeKana('Ōsaka')).toBe('おうさか');
+    expect(normalizeKana('yūjin')).toBe('ゆうじん');
+    expect(normalizeKana('kāsan')).toBe('かあさん');
+  });
+  it('expands ー produced by romaji conversion and keeps n-apostrophe', () => {
+    expect(normalizeKana('ko-hi-')).toBe('こおひい');
+    expect(normalizeKana('ra-men')).toBe('らあめん');
+    expect(normalizeKana("kon'ichi")).toBe('こんいち');
+    expect(normalizeKana('コーヒー')).toBe('こおひい');
+  });
+  it('does not crash on ー after ん or っ', () => {
+    expect(normalizeKana('んー')).toBe('ん');
+    expect(normalizeKana('えっー')).toBe('えっ');
+  });
+});
+
+describe('alternatives matching', () => {
+  it('matches surface forms through punctuation and spacing', () => {
+    expect(scorePronunciation('たべる', '「食べる」。', ['食べる']).score).toBe(100);
+    expect(scorePronunciation('たべる', '食 べ る！', ['食べる']).score).toBe(100);
+    expect(scorePronunciation('たべる', '食べる', ['食べ、る']).score).toBe(100);
+  });
+  it('normalizes full-width alternatives (NFKC)', () => {
+    expect(scorePronunciation('ええ', 'ＡＢ', ['ＡＢ']).heard).toBe('ええ');
+    expect(scorePronunciation('ええ', 'AB', ['ＡＢ']).heard).toBe('ええ');
+  });
+  it('replaces every occurrence', () => {
+    expect(scorePronunciation('たべる', '食べる食べる', ['食べる']).heard).toBe('たべるたべる');
+  });
+});

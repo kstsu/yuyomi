@@ -61,6 +61,25 @@ const NASAL: Record<string, string> = { ㄱ: 'ㅇ', ㄷ: 'ㄴ', ㅂ: 'ㅁ' };
 const H_FINALS = new Set(['ㅎ', 'ㄶ', 'ㅀ']);
 const withoutH = (t: string) => (t === 'ㄶ' ? 'ㄴ' : t === 'ㅀ' ? 'ㄹ' : '');
 
+/**
+ * Sino-Korean words where ㄴ + ㄹ is pronounced ㄴ + ㄴ instead of the default ㄹ + ㄹ
+ * (표준 발음법 제20항 다만: 의견란 → 의견난, 생산량 → 생산냥). This depends on word origin and cannot be derived
+ * from spelling, so it is a small list of common words, matched anywhere in the text. 등산로 is in our vocabulary.
+ */
+export const NIEUN_LIEUL_EXCEPTIONS = [
+  '의견란', '임진란', '생산량', '결단력', '공권력', '동원령', '상견례', '횡단로', '이원론', '입원료', '구근류', '등산로', '판단력', '추진력',
+];
+
+/**
+ * Verb/adjective stems whose final ㄴ/ㄵ/ㅁ/ㄻ tenses a following ㄱ/ㄷ/ㅅ/ㅈ (제24항: 신다 → 신따, 앉고 → 안꼬).
+ * Spelling alone cannot tell a stem from a noun (신고 "report", 감지 "detection"), so only these stems are
+ * tensed, and only before common endings. Stems that also occur as everyday nouns get the narrow ending list.
+ */
+const TENSE_STEMS_ANY = new Set(['앉', '얹', '젊', '굶', '닮', '껴안']);
+const TENSE_STEMS_NARROW = new Set(['신', '안', '감', '삼', '담']);
+const TENSE_ENDINGS_ANY = new Set(['다', '고', '지', '자', '습', '던', '더']);
+const TENSE_ENDINGS_NARROW = new Set(['다', '습', '던', '더']);
+
 export interface PronounceOptions {
   /** 경음화: ㄱ/ㄷ/ㅂ + plain stop → tense (학교 → 학꾜). Romanization leaves this out. */
   tensify?: boolean;
@@ -72,11 +91,29 @@ export interface PronounceOptions {
  * 비음화 nasal assimilation, ㄹ assimilation (유음화 / ㄹ의 비음화) and optional 경음화.
  * Works across word boundaries inside a run of hangul (no spaces), which is how
  * sentences are compared after normalization.
+ *
+ * This implements the main rules only and is a heuristic: it does not know word boundaries or word origin, so a few
+ * words need the exception lists above (NIEUN_LIEUL_EXCEPTIONS, tensing stems) and some irregular cases will still
+ * differ from a dictionary. 사이시옷 (compound tensing) and ㅎ/ㄹ irregularities are not covered.
  */
 export function pronounce(text: string, opts: PronounceOptions = {}): string {
   const tensify = opts.tensify ?? true;
   const chars = [...text];
   const syl: (Syllable | null)[] = chars.map(decompose);
+  // Words whose ㄹ is pronounced ㄴ after a final ㄴ.
+  const nieunAfter = new Set<number>();
+  for (const word of NIEUN_LIEUL_EXCEPTIONS) {
+    const pair = [...word].findIndex((c, k, w) => decompose(c)?.t === 'ㄴ' && decompose(w[k + 1] ?? '')?.l === 'ㄹ');
+    for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) nieunAfter.add(at + pair);
+  }
+  // Stems whose final ㄴ/ㅁ tenses the next consonant: record by syllable index of the stem.
+  const tenseNasal = new Set<number>();
+  for (let i = 0; i + 1 < chars.length; i++) {
+    const stemStart = chars[i - 1] === '껴' && chars[i] === '안';
+    const stem = stemStart ? '껴안' : chars[i];
+    const next = chars[i + 1];
+    if ((TENSE_STEMS_ANY.has(stem) && TENSE_ENDINGS_ANY.has(next)) || (TENSE_STEMS_NARROW.has(stem) && TENSE_ENDINGS_NARROW.has(next))) tenseNasal.add(i);
+  }
   for (let i = 0; i < syl.length; i++) {
     const a = syl[i];
     if (!a || !a.t) continue;
@@ -107,8 +144,16 @@ export function pronounce(text: string, opts: PronounceOptions = {}): string {
       else if (b.l === 'ㄴ') { a.t = rest || 'ㄴ'; }                    // 놓는 → 논는
       else a.t = rest || 'ㄷ';
     }
+    // 3a. Double final whose second letter aspirates with ㅎ: 넓히다 → 널피다, 앉히다 → 안치다, 읽히다 → 일키다.
+    if (b.l === 'ㅎ' && DOUBLE_FINAL[a.t] && ASPIRATE[DOUBLE_FINAL[a.t][1]]) {
+      const [first, second] = DOUBLE_FINAL[a.t];
+      a.t = first;
+      b.l = ASPIRATE[second];
+    }
+    // 3b. ㄷ/ㅌ + 히 (suffix -히-): palatalized, 굳히다 → 구치다, 닫히다 → 다치다, 붙히다 → 부치다.
+    else if (b.l === 'ㅎ' && b.v === 'ㅣ' && (a.t === 'ㄷ' || a.t === 'ㅌ')) { a.t = ''; b.l = 'ㅊ'; continue; }
     // 3. Stop + ㅎ → aspirated (축하 → 추카, 입학 → 이팍, 못해 → 모태).
-    if (b.l === 'ㅎ') {
+    if (b.l === 'ㅎ' && a.t) {
       const n = NEUTRAL[a.t];
       if (n === 'ㄱ' || n === 'ㄷ' || n === 'ㅂ') {
         const dbl = DOUBLE_FINAL[a.t];
@@ -118,13 +163,18 @@ export function pronounce(text: string, opts: PronounceOptions = {}): string {
       }
     }
     if (!a.t) continue;
+    // 밟- is pronounced 밥 before a consonant (밟다 → 밥따); before a vowel it follows the normal liaison (밟아 → 발바).
+    if (a.t === 'ㄼ' && a.l === 'ㅂ' && a.v === 'ㅏ') a.t = 'ㅂ';
     // 4. Neutralize the final.
     a.t = NEUTRAL[a.t] ?? a.t;
+    // 4b. Stem-final ㄴ/ㅁ tensifies the next stop/ㅅ/ㅈ: 신다 → 신따, 앉다 → 안따.
+    if (tensify && tenseNasal.has(i) && (a.t === 'ㄴ' || a.t === 'ㅁ') && TENSE[b.l]) b.l = TENSE[b.l];
     // 5. ㄹ rules.
-    if (a.t === 'ㄴ' && b.l === 'ㄹ') a.t = 'ㄹ';                         // 신라 → 실라
+    if (a.t === 'ㄴ' && b.l === 'ㄹ' && nieunAfter.has(i)) b.l = 'ㄴ';    // 의견란 → 의견난, 생산량 → 생산냥
+    else if (a.t === 'ㄴ' && b.l === 'ㄹ') a.t = 'ㄹ';                         // 신라 → 실라
     else if (a.t === 'ㄹ' && b.l === 'ㄴ') b.l = 'ㄹ';                    // 설날 → 설랄
     else if ((a.t === 'ㅁ' || a.t === 'ㅇ') && b.l === 'ㄹ') b.l = 'ㄴ';  // 심리 → 심니
-    else if ((a.t === 'ㄱ' || a.t === 'ㅂ') && b.l === 'ㄹ') b.l = 'ㄴ';  // 국립 → 궁닙 (then nasalized below)
+    else if ((a.t === 'ㄱ' || a.t === 'ㅂ' || a.t === 'ㄷ') && b.l === 'ㄹ') b.l = 'ㄴ';  // 국립 → 궁닙, 몇 리 → 면니 (then nasalized below)
     // 6. Nasal assimilation (비음화): 한국말 → 한궁말, 입니다 → 임니다.
     if (NASAL[a.t] && (b.l === 'ㄴ' || b.l === 'ㅁ')) a.t = NASAL[a.t];
     // 7. Tensification after stops.

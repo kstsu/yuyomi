@@ -52,3 +52,39 @@ describe('SRS (FSRS)', () => {
     expect(formatInterval(4 * 86400000)).toBe('4d');
   });
 });
+
+describe('SRS details', () => {
+  it('fromStored/toStored round-trips every field', async () => {
+    const { fromStored, toStored } = await import('./srs');
+    let c = newCard(t0);
+    c = review(c, Rating.Good, t0);
+    c = review(c, Rating.Good, new Date(c.due));
+    const withReview = { ...c };
+    expect(withReview.last_review).toBeDefined();
+    expect(toStored(fromStored(withReview))).toEqual(withReview);
+    const fresh = newCard(t0);
+    expect(toStored(fromStored(fresh))).toEqual(fresh);
+    expect('last_review' in fromStored(fresh) ? fromStored(fresh).last_review : undefined).toBeUndefined();
+  });
+
+  it('counts lapsed (relearning) cards as learned, but not new/learning ones', () => {
+    const base = newCard(t0);
+    expect(isLearned({ ...base, state: 0 })).toBe(false);
+    expect(isLearned({ ...base, state: 1 })).toBe(false);
+    expect(isLearned({ ...base, state: 2 })).toBe(true);
+    expect(isLearned({ ...base, state: 3 })).toBe(true);
+    expect(isLearned(undefined)).toBe(false);
+  });
+
+  it('formats long intervals without "12mo" or "0.9y"', () => {
+    const day = 86400000;
+    expect(formatInterval(45 * day)).toBe('1mo');
+    expect(formatInterval(300 * day)).toBe('10mo');
+    expect(formatInterval(340 * day)).toBe('11mo');
+    expect(formatInterval(351 * day)).toBe('1y');
+    expect(formatInterval(400 * day)).toBe('1.1y');
+    expect(formatInterval(365 * day)).toBe('1y');
+    expect(formatInterval(730 * day)).toBe('2y');
+    for (let d = 28; d < 800; d++) expect(formatInterval(d * day)).not.toMatch(/^(12mo|0\.\d+y)$/);
+  });
+});

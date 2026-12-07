@@ -1,10 +1,10 @@
-import { createEmptyCard, fsrs, generatorParameters, Rating, type Card, type Grade } from 'ts-fsrs';
+import { createEmptyCard, fsrs, generatorParameters, Rating, State, type Card, type Grade } from 'ts-fsrs';
 import type { StoredCard } from './types';
 
 export { Rating };
 export type { Grade };
 
-const scheduler = fsrs(generatorParameters({ enable_fuzz: false, request_retention: 0.9 }));
+const scheduler = fsrs(generatorParameters({ enable_fuzz: true, request_retention: 0.9 }));
 
 export function toStored(c: Card): StoredCard {
   return {
@@ -20,12 +20,29 @@ export function toStored(c: Card): StoredCard {
   };
 }
 
+function toState(n: number): State {
+  switch (n) {
+    case 1: return State.Learning;
+    case 2: return State.Review;
+    case 3: return State.Relearning;
+    default: return State.New;
+  }
+}
+
+/** Typed field-by-field constructor (no `as Card` cast), so a change in ts-fsrs' Card shape fails to compile. */
 export function fromStored(s: StoredCard): Card {
-  return {
-    ...s,
+  const card: Card = {
     due: new Date(s.due),
-    last_review: s.last_review ? new Date(s.last_review) : undefined,
-  } as Card;
+    stability: s.stability,
+    difficulty: s.difficulty,
+    scheduled_days: s.scheduled_days,
+    learning_steps: s.learning_steps,
+    reps: s.reps,
+    lapses: s.lapses,
+    state: toState(s.state),
+  };
+  if (s.last_review) card.last_review = new Date(s.last_review);
+  return card;
 }
 
 export function newCard(now: Date = new Date()): StoredCard {
@@ -55,9 +72,11 @@ export function formatInterval(ms: number): string {
   if (h < 24) return `${h}h`;
   const d = Math.round(h / 24);
   if (d < 31) return `${d}d`;
-  const mo = Math.round(d / 30);
-  if (mo < 12) return `${mo}mo`;
-  return `${(d / 365).toFixed(1)}y`;
+  // Months up to 11 (a value that would round to 12 months is shown as years instead).
+  const months = d / 30.4375;
+  if (months < 11.5) return `${Math.round(months)}mo`;
+  const years = d / 365.25;
+  return `${years.toFixed(1).replace(/\.0$/, '')}y`;
 }
 
 export function isDue(card: StoredCard, now: Date = new Date()): boolean {
@@ -72,7 +91,7 @@ export function dueIds(cards: Record<string, StoredCard>, now: Date = new Date()
     .map(([id]) => id);
 }
 
-/** A card counts as "learned" once it has graduated past the learning state at least once. */
+/** A card counts as "learned" once it has graduated past the learning state; lapsed (relearning) cards still count. */
 export function isLearned(card: StoredCard | undefined): boolean {
-  return !!card && card.state === 2 /* Review */ ;
+  return !!card && (card.state === State.Review || card.state === State.Relearning);
 }

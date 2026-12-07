@@ -66,10 +66,12 @@ export interface Phonetics {
  */
 export function scorePronunciation(ph: Phonetics, targetReading: string, transcript: string, alternatives: string[] = []): PronunciationResult {
   const target = ph.normalize(targetReading);
-  let heardRaw = transcript.normalize('NFKC');
+  // Strip punctuation on both sides so quotes, 、 or ： in the transcript don't hide a surface form.
+  const strip = (x: string) => x.normalize('NFKC').replace(/[\p{P}\p{S}\s]/gu, '');
+  let heardRaw = strip(transcript);
   for (const alt of alternatives) {
-    const a = alt.replace(/[\s、。！？!?.,]/g, '');
-    if (a && heardRaw.includes(a)) heardRaw = heardRaw.replace(a, targetReading);
+    const a = strip(alt);
+    if (a && heardRaw.includes(a)) heardRaw = heardRaw.replaceAll(a, targetReading);
   }
   const heard = ph.normalize(heardRaw);
   const t = ph.toUnits(target), h = ph.toUnits(heard);

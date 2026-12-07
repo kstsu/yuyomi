@@ -72,3 +72,33 @@ describe('korean pronunciation scoring', () => {
     expect(scorePronunciation(KO, '안녕하세요', '안녕 하세요!').score).toBe(100);
   });
 });
+
+describe('sound-change rules: known gaps (main rules, heuristic)', () => {
+  const cases: [string, string][] = [
+    ['굳히다', '구치다'],        // ㄷ + 히 palatalizes
+    ['닫히다', '다치다'],
+    ['넓히다', '널피다'],        // ㄼ + ㅎ
+    ['읽히다', '일키다'],        // ㄺ + ㅎ
+    ['앉히다', '안치다'],        // ㄵ + ㅎ
+    ['몇 리'.replace(' ', ''), '면니'], // ㄷ-class + ㄹ → ㄴ, then nasalized
+    ['의견란', '의견난'],        // Sino-Korean ㄴ + ㄹ exceptions
+    ['생산량', '생산냥'],
+    ['등산로', '등산노'],
+    ['신라', '실라'],            // ...while the default stays ㄹㄹ
+    ['한라산', '할라산'],
+    ['밟다', '밥따'],            // 밟- before a consonant
+    ['밟아', '발바'],            // ...but liaison before a vowel
+    ['앉다', '안따'],            // stem-final ㄴ/ㅁ tensification
+    ['신다', '신따'],
+    ['앉습니다', '안씀니다'],
+    ['감다', '감따'],
+    ['신고', '신고'],            // a noun is not a stem
+    ['안녕', '안녕'],
+  ];
+  it.each(cases)('%s → %s', (spelling, said) => expect(pronounce(spelling)).toBe(said));
+
+  it('romanizes with the exceptions applied', () => {
+    expect(romanize('등산로')).toBe('deungsanno');
+    expect(romanize('넓히다')).toBe('neolpida');
+  });
+});
