@@ -1,5 +1,6 @@
 /**
- * Extension point for an optional AI tutor (e.g. Claude) in a later version.
+ * NOTE: planned scaffolding, intentionally kept although nothing imports it yet.
+ * It is the extension point for an optional AI tutor (e.g. Claude) in a later version.
  * v1 ships only the offline NoopAiService; nothing leaves the machine.
  */
 export interface AiService {

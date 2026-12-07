@@ -1,6 +1,6 @@
 import { isTauri } from './storage';
 
-export interface WhisperStatus { binary: boolean; model: boolean; model_name: string; dir: string }
+export interface WhisperStatus { supported: boolean; binary: boolean; model: boolean; model_name: string; dir: string }
 export interface WhisperProgress { stage: 'engine' | 'model'; downloaded: number; total: number }
 
 export async function whisperStatus(model: string): Promise<WhisperStatus | null> {

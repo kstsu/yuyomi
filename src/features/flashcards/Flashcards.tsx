@@ -23,7 +23,7 @@ export function Flashcards() {
   const [doneCount, setDoneCount] = useState(0);
 
   const mk = useCallback(() => buildQueue(lang.decks, deck, progress, state.settings.level, state.settings.newPerDay), [lang, deck, progress, state.settings.level, state.settings.newPerDay]);
-  const preview = useMemo(mk, [mk]);
+  const preview = useMemo(() => mk(), [mk]);
 
   const start = () => {
     const q = mk();
@@ -51,8 +51,14 @@ export function Flashcards() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!session || !content || (e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.code === 'Space') { e.preventDefault(); setShown(true); return; }
+      if (!session || !content || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      if (e.code === 'Space') {
+        // A focused button/link handles Space itself; don't hijack it.
+        if (t?.closest('button, a[href], summary, [role="button"]')) return;
+        e.preventDefault(); setShown(true); return;
+      }
       if (shown) { const g = GRADES.find((x) => x.key === e.key); if (g) rate(g.g); }
     };
     window.addEventListener('keydown', onKey);

@@ -7,6 +7,7 @@ const GENERAL = [
   { q: 'Where does the audio come from?', a: 'From your operating system\'s text-to-speech voices. If you see a warning about a missing voice, follow its instructions to install the language\'s speech pack in Windows Settings, then restart the app.' },
   { q: 'How do daily goals and streaks work?', a: 'Your daily goal has two rings: minutes studied (counted while you are actively using study pages) and reviews (flashcards and quiz answers). A day counts toward your streak if you do anything: a review, a lesson, a pronunciation attempt or a minute of study. The heatmap darkens the more you do.' },
   { q: 'What do the levels change?', a: 'Beginner shows romanization and only the first exam level. Intermediate hides romanization (you read the native script) and adds the next levels. Advanced lets you turn reading aids off. Change level in Settings; the dashboard suggests moving up when you are ready.' },
+  { q: 'Can I practise stroke order without a mouse?', a: 'Drawing a character needs a pointing device: a mouse, a pen or a touch screen. The stroke-order animation and its Replay button work with the keyboard alone.' },
   { q: 'Is my data private?', a: 'Yes. Everything is stored locally on your computer. Nothing is sent to the internet except the one-time speech model download. Export a backup from Settings.' },
 ];
 

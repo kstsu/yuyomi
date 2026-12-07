@@ -1,3 +1,4 @@
+import { ExternalLink } from '../../components/common';
 import { toHiragana, toRomaji } from 'wanakana';
 import type { LanguageConfig } from '../types';
 import { GRAMMAR } from '../../data/ja/grammar';
@@ -77,9 +78,9 @@ export const japanese: LanguageConfig = {
     'In the optional features make sure "Text-to-speech" is checked, then restart the app.',
   credits: (
     <ul>
-      <li><b>KanjiVG</b> stroke-order data © Ulrich Apel and contributors, <a href="https://kanjivg.tagaini.net" target="_blank" rel="noreferrer">kanjivg.tagaini.net</a>, licensed CC BY-SA 3.0.</li>
-      <li><b>KANJIDIC2</b> (meanings, readings) © Electronic Dictionary Research and Development Group, CC BY-SA 4.0, via <a href="https://github.com/davidluzgouveia/kanji-data" target="_blank" rel="noreferrer">davidluzgouveia/kanji-data</a> (MIT). JLPT levels from Jonathan Waller's lists (tanos.co.uk, CC BY).</li>
-      <li><b>JLPT N5/N4 vocabulary</b> from <a href="https://github.com/jamsinclair/open-anki-jlpt-decks" target="_blank" rel="noreferrer">open-anki-jlpt-decks</a> (MIT), based on Jonathan Waller's JLPT lists (CC BY) with JMdict glosses (EDRDG, CC BY-SA 4.0).</li>
+      <li><b>KanjiVG</b> stroke-order data © Ulrich Apel and contributors, <ExternalLink href="https://kanjivg.tagaini.net">kanjivg.tagaini.net</ExternalLink>, licensed CC BY-SA 3.0.</li>
+      <li><b>KANJIDIC2</b> (meanings, readings) © Electronic Dictionary Research and Development Group, CC BY-SA 4.0, via <ExternalLink href="https://github.com/davidluzgouveia/kanji-data">davidluzgouveia/kanji-data</ExternalLink> (MIT). JLPT levels from Jonathan Waller's lists (tanos.co.uk, CC BY).</li>
+      <li><b>JLPT N5/N4 vocabulary</b> from <ExternalLink href="https://github.com/jamsinclair/open-anki-jlpt-decks">open-anki-jlpt-decks</ExternalLink> (MIT), based on Jonathan Waller's JLPT lists (CC BY) with JMdict glosses (EDRDG, CC BY-SA 4.0).</li>
       <li>Grammar lessons and example sentences were written for this app.</li>
     </ul>
   ),

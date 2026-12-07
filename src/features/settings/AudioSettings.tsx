@@ -1,12 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { cacheNative, clearNativeCache, deleteEngine, play, ttsStatus, type TtsStatus } from '../../lib/audio';
+import { cacheNative, clearNativeCache, deleteEngine, play, PlayCancelled, ttsStatus, type TtsStatus } from '../../lib/audio';
 import { isTauri } from '../../lib/storage';
 import { EngineSetup } from '../../components/VoiceCheck';
 import { ProgressBar } from '../../components/common';
-import type { Settings } from '../../lib/types';
+import type { NativeRecording, Settings } from '../../lib/types';
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+interface PackState { done: number; total: number; errors: { rec: NativeRecording; message: string }[]; cancelled: boolean; running: boolean }
+
+/** Inline two-step confirmation (replaces window.confirm): the destructive action needs a second, explicit click. */
+function ConfirmButton({ label, question, confirmLabel, onConfirm, disabled }: {
+  label: string; question: string; confirmLabel: string; onConfirm: () => Promise<void> | void; disabled?: boolean;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!asking) return <button type="button" className="btn small" onClick={() => setAsking(true)} disabled={disabled}>{label}</button>;
+  return (
+    <span className="row" role="group" aria-label={question}>
+      <span>{question}</span>
+      <button type="button" className="btn small danger" autoFocus disabled={busy}
+        onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); setAsking(false); } }}>{confirmLabel}</button>
+      <button type="button" className="btn small" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+    </span>
+  );
+}
 
 export function AudioSettings() {
   const { state, update } = useApp();
@@ -14,22 +34,54 @@ export function AudioSettings() {
   const s = state.settings;
   const set = (patch: Partial<Settings>) => update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
   const [status, setStatus] = useState<TtsStatus | null>(null);
-  const [pack, setPack] = useState<{ done: number; total: number; failed: number } | null>(null);
-  const refresh = () => { void ttsStatus().then(setStatus).catch(() => setStatus(null)); };
-  useEffect(refresh, []);
+  const [pack, setPack] = useState<PackState | null>(null);
+  const [msg, setMsg] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const alive = useRef(true);
+  const abort = useRef<AbortController | null>(null);
+  const running = useRef(false); // synchronous guard: state updates are too slow to stop a double click
+
+  const refresh = () => { void ttsStatus().then((v) => { if (alive.current) setStatus(v); }).catch(() => { if (alive.current) setStatus(null); }); };
+  useEffect(() => {
+    alive.current = true;
+    refresh();
+    return () => { alive.current = false; abort.current?.abort(); };
+  }, []);
 
   const recs = Object.values(lang.nativeAudio).flat();
   const packBytes = recs.reduce((n, r) => n + (r.b ?? 150_000), 0);
   const voice = s.voices[lang.id] ?? 0;
 
-  const downloadPack = async () => {
-    let failed = 0;
-    setPack({ done: 0, total: recs.length, failed });
-    for (let i = 0; i < recs.length; i++) {
-      try { await cacheNative(recs[i].url); } catch { failed++; }
-      setPack({ done: i + 1, total: recs.length, failed });
+  /** Download `list` one by one; failures are collected per file so they can be retried. */
+  const downloadPack = async (list: NativeRecording[]) => {
+    if (running.current || !list.length) return;
+    running.current = true;
+    const ctl = new AbortController();
+    abort.current = ctl;
+    const errors: PackState['errors'] = [];
+    let done = 0;
+    const publish = (extra: Partial<PackState> = {}) => {
+      if (alive.current) setPack({ done, total: list.length, errors: [...errors], cancelled: false, running: true, ...extra });
+    };
+    publish();
+    try {
+      for (const rec of list) {
+        if (ctl.signal.aborted) break;
+        try { await cacheNative(rec.url); } catch (e) { errors.push({ rec, message: errText(e) }); }
+        done++;
+        publish();
+      }
+    } finally {
+      running.current = false;
+      abort.current = null;
+      publish({ running: false, cancelled: ctl.signal.aborted });
+      if (alive.current) refresh();
     }
-    refresh();
+  };
+
+  const preview = () => {
+    setMsg(null);
+    play({ text: lang.pronunciationPool()[0]?.reading ?? '', lang: lang.id, locale: lang.ttsLocale }, { settings: { ...s, audioSource: 'engine' }, native: {} })
+      .catch((e) => { if (!(e instanceof PlayCancelled) && alive.current) setMsg({ kind: 'error', text: `Could not play the preview: ${errText(e)}` }); });
   };
 
   return (
@@ -46,7 +98,9 @@ export function AudioSettings() {
       </div>
 
       <h3>Offline voice (Supertonic 3 — Japanese & Korean)</h3>
-      {!isTauri() ? <p className="muted">Available in the desktop app.</p> : !status ? <p className="muted">Checking…</p> : status.installed ? (
+      {!isTauri() ? <p className="muted">Available in the desktop app.</p> : !status ? <p className="muted">Checking…</p> : !status.supported ? (
+        <p className="muted">Only available on Windows (x64).</p>
+      ) : status.installed ? (
         <>
           <p>Installed · {mb(status.engine_bytes)} · generated-audio cache {mb(status.cache_bytes)}</p>
           <label>{lang.name} voice{' '}
@@ -55,24 +109,52 @@ export function AudioSettings() {
             </select>
           </label>
           <div className="row">
-            <button className="btn small" onClick={() => play({ text: lang.pronunciationPool()[0]?.reading ?? '', lang: lang.id, locale: lang.ttsLocale }, { settings: { ...s, audioSource: 'engine' }, native: {} }).catch((e) => alert(String(e)))}>▶ Preview voice</button>
-            <button className="btn small" onClick={async () => { if (confirm('Delete the offline voice and its cache?')) { await deleteEngine(); refresh(); } }}>Delete offline voice</button>
+            <button className="btn small" onClick={preview}>▶ Preview voice</button>
+            <ConfirmButton label="Delete offline voice" question="Delete the offline voice and its cache?" confirmLabel="Yes, delete"
+              onConfirm={async () => {
+                try { await deleteEngine(); } catch (e) { setMsg({ kind: 'error', text: `Could not delete the offline voice: ${errText(e)}` }); }
+                refresh();
+              }} />
           </div>
         </>
-      ) : <EngineSetup onDone={refresh} />}
+      ) : (
+        <>
+          <p className="muted small">Not installed. If it was installed before an app update, it needs a one-time re-download.</p>
+          <EngineSetup onDone={refresh} />
+        </>
+      )}
+      {msg && <p className={msg.kind === 'error' ? 'bad' : 'muted'} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
 
       <h3>Native-speaker recordings ({lang.name})</h3>
       <p>{Object.keys(lang.nativeAudio).length} words/sentences have a recording ({recs.length} files, about {mb(packBytes)}). They download automatically when played; download them all to use offline.</p>
       {isTauri() && (
         <>
           {status && <p className="muted small">Cached on disk: {mb(status.native_bytes)}</p>}
-          {pack && pack.done < pack.total ? (
-            <><p>Downloading {pack.done} / {pack.total}…</p><ProgressBar value={pack.done} max={pack.total} label="Audio pack progress" /></>
+          {pack?.running ? (
+            <>
+              <p>Downloading {pack.done} / {pack.total}…{pack.errors.length > 0 && ` (${pack.errors.length} failed so far)`}</p>
+              <ProgressBar value={pack.done} max={pack.total} label="Audio pack progress" />
+              <button type="button" className="btn small" onClick={() => abort.current?.abort()}>Cancel download</button>
+            </>
           ) : (
             <div className="row">
-              <button className="btn small" onClick={downloadPack} disabled={!recs.length}>Download native audio pack</button>
-              <button className="btn small" onClick={async () => { await clearNativeCache(); refresh(); }}>Delete cached recordings</button>
-              {pack && <span className="muted small">Done{pack.failed ? `, ${pack.failed} failed` : ''}.</span>}
+              <button className="btn small" onClick={() => void downloadPack(recs)} disabled={!recs.length}>Download native audio pack</button>
+              <ConfirmButton label="Delete cached recordings" question="Delete all cached recordings?" confirmLabel="Yes, delete"
+                onConfirm={async () => {
+                  try { await clearNativeCache(); } catch (e) { setMsg({ kind: 'error', text: `Could not delete the cache: ${errText(e)}` }); }
+                  refresh();
+                }} />
+              {pack && <span className="muted small" role="status">{pack.cancelled ? `Cancelled after ${pack.done} of ${pack.total}.` : `Done${pack.errors.length ? `, ${pack.errors.length} failed` : ''}.`}</span>}
+            </div>
+          )}
+          {pack && !pack.running && pack.errors.length > 0 && (
+            <div role="alert">
+              <p className="bad">{pack.errors.length} file{pack.errors.length === 1 ? '' : 's'} could not be downloaded.</p>
+              <ul className="small">
+                {pack.errors.slice(0, 5).map((f) => <li key={f.rec.url}>{f.rec.page.split('/').pop()}: {f.message}</li>)}
+                {pack.errors.length > 5 && <li>…and {pack.errors.length - 5} more.</li>}
+              </ul>
+              <button type="button" className="btn small" onClick={() => void downloadPack(pack.errors.map((f) => f.rec))}>Retry failed files</button>
             </div>
           )}
         </>

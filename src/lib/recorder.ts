@@ -1,23 +1,67 @@
+/** How long stop() waits for the MediaRecorder "stop" event before using what it has. */
+const STOP_TIMEOUT_MS = 3000;
+
 /** Records microphone audio and returns a 16 kHz mono 16-bit PCM WAV. */
 export class Recorder {
   private media?: MediaRecorder;
   private chunks: Blob[] = [];
   private stream?: MediaStream;
 
+  /** Always releases the microphone, whatever state the recorder is in. */
+  private release(): void {
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = undefined;
+  }
+
   async start(): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    if (this.media) throw new Error('already recording');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    try {
+      this.stream = stream;
+      this.chunks = [];
+      const media = new MediaRecorder(stream);
+      media.ondataavailable = (e) => { if (e.data.size) this.chunks.push(e.data); };
+      media.start();
+      this.media = media;
+    } catch (e) {
+      this.release(); // the stream would otherwise keep the mic open
+      throw e;
+    }
+  }
+
+  /** Abandon the recording (e.g. on navigation): stops the mic and discards the audio. */
+  cancel(): void {
+    const media = this.media;
+    this.media = undefined;
     this.chunks = [];
-    this.media = new MediaRecorder(this.stream);
-    this.media.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
-    this.media.start();
+    if (media) {
+      media.ondataavailable = null;
+      media.onstop = null;
+      try { if (media.state !== 'inactive') media.stop(); } catch { /* already stopped */ }
+    }
+    this.release();
   }
 
   async stop(): Promise<Blob> {
     const media = this.media;
     if (!media) throw new Error('not recording');
-    await new Promise<void>((res) => { media.onstop = () => res(); media.stop(); });
-    this.stream?.getTracks().forEach((t) => t.stop());
+    this.media = undefined;
+    try {
+      if (media.state !== 'inactive') {
+        await new Promise<void>((res) => {
+          const timer = setTimeout(res, STOP_TIMEOUT_MS); // some engines never fire "stop"
+          const done = () => { clearTimeout(timer); res(); };
+          media.onstop = done;
+          media.onerror = done;
+          media.stop();
+        });
+      }
+    } finally {
+      this.release();
+    }
+    if (!this.chunks.length) throw new Error('No audio was recorded.');
     const blob = new Blob(this.chunks, { type: media.mimeType });
+    this.chunks = [];
     return toWav16k(await blob.arrayBuffer());
   }
 }

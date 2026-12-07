@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { AppProvider, useApp, useLang, updateLangProgress, type Page } from './lib/store';
 import { LANGUAGES } from './languages';
 import { setAudioContext } from './lib/tts';
@@ -7,17 +7,22 @@ import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import type { LangId } from './lib/types';
 import { Dashboard } from './features/dashboard/Dashboard';
-import { LearningPath } from './features/path/LearningPath';
-import { Flashcards } from './features/flashcards/Flashcards';
-import { VocabPage } from './features/vocab/VocabPage';
-import { GrammarPage } from './features/grammar/GrammarPage';
-import { ListeningPage } from './features/listening/ListeningPage';
-import { PronunciationPage } from './features/pronunciation/PronunciationPage';
-import { ActivityPage } from './features/activity/ActivityPage';
-import { SettingsPage } from './features/settings/SettingsPage';
-import { HelpPage } from './features/help/HelpPage';
-import { AboutPage } from './features/about/AboutPage';
 import { Onboarding } from './features/onboarding/Onboarding';
+import { Recovery } from './components/Recovery';
+
+// Everything except the home page is split into its own chunk and fetched when first opened.
+const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const LearningPath = lazyPage(() => import('./features/path/LearningPath'), 'LearningPath');
+const Flashcards = lazyPage(() => import('./features/flashcards/Flashcards'), 'Flashcards');
+const VocabPage = lazyPage(() => import('./features/vocab/VocabPage'), 'VocabPage');
+const GrammarPage = lazyPage(() => import('./features/grammar/GrammarPage'), 'GrammarPage');
+const ListeningPage = lazyPage(() => import('./features/listening/ListeningPage'), 'ListeningPage');
+const PronunciationPage = lazyPage(() => import('./features/pronunciation/PronunciationPage'), 'PronunciationPage');
+const ActivityPage = lazyPage(() => import('./features/activity/ActivityPage'), 'ActivityPage');
+const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 'SettingsPage');
+const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
+const AboutPage = lazyPage(() => import('./features/about/AboutPage'), 'AboutPage');
 
 const PAGES: Record<string, ComponentType> = {
   dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage,
@@ -27,8 +32,24 @@ const PAGES: Record<string, ComponentType> = {
 
 const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard']);
 
+const Loading = ({ children = 'Loading…' }: { children?: string }) => <div className="loading" role="status">{children}</div>;
+
 function Shell() {
-  const { state, ready, page, nav, update } = useApp();
+  const { ready, activeLang, langError, loadProblem, page, nav } = useApp();
+  useStudyTimer(page);
+  useReminder();
+  useNavigateEvent(nav);
+
+  if (!ready) return <Loading />;
+  if (loadProblem) return <Recovery />;
+  if (langError && !activeLang) return <div className="banner error" role="alert">Could not load the language data: {langError}</div>;
+  if (!activeLang) return <Loading />;
+  return <Loaded />;
+}
+
+/** The app proper: only rendered once settings and the active language's data are available. */
+function Loaded() {
+  const { state, page, nav, update } = useApp();
   const { lang } = useLang();
   useEffect(() => setAudioContext(lang.id, lang.ttsLocale, { settings: state.settings, native: lang.nativeAudio }), [lang, state.settings]);
   const [audioErr, setAudioErr] = useState<string | null>(null);
@@ -37,16 +58,7 @@ function Shell() {
     window.addEventListener('audio-error', on);
     return () => window.removeEventListener('audio-error', on);
   }, []);
-  useStudyTimer(page);
-  useReminder();
-  useEffect(() => {
-    if (!isTauri()) return;
-    let un: (() => void) | undefined;
-    import('@tauri-apps/api/event').then(({ listen }) => listen<string>('navigate', (e) => nav(e.payload)).then((u) => { un = u; }));
-    return () => un?.();
-  }, [nav]);
 
-  if (!ready) return <div className="loading">Loading…</div>;
   const Comp = PAGES[page] ?? lang.modules.find((m) => m.id === page)?.component ?? Dashboard;
 
   const item = (id: Page, label: string) => (
@@ -84,7 +96,7 @@ function Shell() {
           {item('about', 'About')}
         </ul>
       </nav>
-      <main className="content" key={state.settings.language}>
+      <main className="content" key={lang.id}>
         {audioErr && (
           <div className="banner error" role="alert">
             Couldn't play audio: {audioErr}
@@ -92,20 +104,35 @@ function Shell() {
             <button className="btn small" onClick={() => setAudioErr(null)}>Dismiss</button>
           </div>
         )}
-        <Comp />
+        <Suspense fallback={<Loading />}><Comp /></Suspense>
       </main>
       {!state.settings.onboarded && <Onboarding />}
     </div>
   );
 }
 
+/** The tray menu emits "navigate"; the async listen() may resolve after the component is already gone. */
+function useNavigateEvent(nav: (p: Page) => void) {
+  useEffect(() => {
+    if (!isTauri()) return;
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    import('@tauri-apps/api/event')
+      .then(({ listen }) => listen<string>('navigate', (e) => nav(e.payload)))
+      .then((un) => { if (cancelled) un(); else unlisten = un; }) // cleanup already ran: unsubscribe right away
+      .catch((e) => console.error('Could not listen for navigation events', e));
+    return () => { cancelled = true; unlisten?.(); };
+  }, [nav]);
+}
+
 /** Counts study seconds while the window is visible, the user interacted recently, and a study page is open. */
 function useStudyTimer(page: string) {
   const { update, state } = useApp();
-  const lastInput = useRef(Date.now());
+  const lastInput = useRef(0);
   const lang = state.settings.language;
   useEffect(() => {
     const bump = () => { lastInput.current = Date.now(); };
+    bump();
     window.addEventListener('pointerdown', bump);
     window.addEventListener('keydown', bump);
     const TICK = 15;
@@ -126,7 +153,7 @@ function useStudyTimer(page: string) {
 function useReminder() {
   const { state, update, nav } = useApp();
   const sRef = useRef(state);
-  sRef.current = state;
+  useEffect(() => { sRef.current = state; }, [state]); // declared before the interval effect so it is current when it runs
   useEffect(() => {
     if (!isTauri()) return;
     const check = async () => {

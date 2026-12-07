@@ -1,3 +1,4 @@
+import { ExternalLink } from '../../components/common';
 import type { LanguageConfig, PathStage } from '../types';
 import { KO_GRAMMAR } from '../../data/ko/grammar';
 import nativeAudio from '../../data/ko/audio.json';
@@ -95,6 +96,7 @@ export const korean: LanguageConfig = {
     { q: 'Do I need to learn Hangul first?', a: 'Yes — and it is quick. Romanization is misleading for Korean sounds (ㅓ "eo", ㅡ "eu", the three-way ㄱ/ㅋ/ㄲ contrast), so the app hides it from Intermediate on. Spend your first few days on the Hangul trainer.' },
     { q: 'What is a syllable block and batchim?', a: 'Letters are grouped into blocks, one per syllable: 한 = ㅎ + ㅏ + ㄴ. The optional consonant at the bottom is the batchim (final consonant). Many grammar endings change depending on whether a word ends in a batchim (학생이에요 vs 의사예요).' },
     { q: 'Why does Korean sound different from how it is written?', a: 'Sound-change rules: a final consonant moves to the next syllable when it starts with ㅇ (한국어 → 한구거, liaison 연음), and stops become nasal before ㄴ/ㅁ (한국말 → 한궁말, 입니다 → 임니다). The pronunciation checker knows these rules, so correct speech is not marked wrong.' },
+    { q: 'How reliable are the pronunciation hints?', a: 'They apply the main rules of standard pronunciation (표준 발음법) as a heuristic. The app does not know word boundaries or word origin, so it carries small exception lists (for example 등산로 → 등산노, 의견란 → 의견난, 신다 → 신따) and a few rare words can still differ from a dictionary. Treat the [bracketed] form as a guide, not a ruling.' },
     { q: 'Formal vs polite vs casual speech?', a: '합니다 style (formal polite) is used in news, speeches, customer service and first meetings. 해요 style (polite, 아요/어요) is the everyday polite style — learn this first. 반말 (casual) is for close friends and children; avoid it with strangers and elders until invited.' },
     { q: 'Why are there two number systems?', a: 'Sino-Korean numbers (일, 이, 삼…) are for dates, money, minutes, phone numbers. Native Korean numbers (하나, 둘, 셋…) are for counting things, hours and age. So 3:30 is 세 시 삼십 분. See the Numbers grammar lesson.' },
     { q: 'What is TOPIK?', a: 'The Test of Proficiency in Korean: TOPIK I covers levels 1–2 (beginner), TOPIK II covers levels 3–6. This app ships beginner (grade A) and intermediate (grade B) word lists.' },
@@ -110,7 +112,7 @@ export const korean: LanguageConfig = {
     'Make sure "Text-to-speech" is checked in the optional features, then restart the app.',
   credits: (
     <ul>
-      <li><b>Korean vocabulary</b> (headwords, English glosses, example sentences) from <a href="https://github.com/munhkuu/pzda" target="_blank" rel="noreferrer">PZDA</a> by Undarmaa Munkhtulkhuur (MIT).
+      <li><b>Korean vocabulary</b> (headwords, English glosses, example sentences) from <ExternalLink href="https://github.com/munhkuu/pzda">PZDA</ExternalLink> by Undarmaa Munkhtulkhuur (MIT).
         Headwords and grades from 국립국어원 「한국어 학습용 어휘 목록」 (2003), National Institute of Korean Language, used under the Korea Open Government License (공공누리) Type 1.
         Mapping grade A → TOPIK 1–2 and grade B → TOPIK 3–4 is an estimate.</li>
       <li>Hangul stroke diagrams, sound-change rules, romanization code and grammar lessons were written for this app.</li>

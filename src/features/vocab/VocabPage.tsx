@@ -44,6 +44,7 @@ export function VocabPage() {
         <span className="muted">{list.length} words</span>
       </div>
       <table className="vocab-table">
+        <caption className="sr-only">{lang.name} vocabulary: word, meaning, {lang.examName} level and actions</caption>
         <thead><tr><th>Word</th><th>Meaning</th><th>{lang.examName}</th><th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>
           {shown.map((v) => {

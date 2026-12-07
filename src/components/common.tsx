@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { speak } from '../lib/tts';
+import { openExternal, isHttpsUrl } from '../lib/openExternal';
 import { useApp, useLang } from '../lib/store';
 
 /** Shows a word with its reading aid (furigana) / romanization according to settings. */
@@ -13,6 +15,18 @@ export function JpText({ w, r, size }: { w: string; r: string; size?: 'lg' | 'xl
       {showFurigana && lang.pronunciationHint?.(w) && <span className="romaji" title="How it is pronounced">[{lang.pronunciationHint(w)}]</span>}
       {showRomaji && <span className="romaji">{lang.romanize(r)}</span>}
     </span>
+  );
+}
+
+/** A link that opens in the system browser. (`target="_blank"` does nothing inside the Tauri webview.) */
+export function ExternalLink({ href, children, className, title }: { href: string; children: ReactNode; className?: string; title?: string }) {
+  if (!isHttpsUrl(href)) return <span className={className}>{children}</span>;
+  return (
+    <a className={className} href={href} title={title} rel="noreferrer noopener"
+      onClick={(e) => { e.preventDefault(); void openExternal(href).catch((err) => console.error('Could not open link', err)); }}
+      onAuxClick={(e) => e.preventDefault()}>
+      {children}
+    </a>
   );
 }
 
@@ -35,9 +49,9 @@ export function NativeCredit({ k }: { k: string }) {
   const rec = lang.nativeAudio[k]?.[0];
   if (!rec || state.settings.audioSource !== 'auto') return null;
   return (
-    <a className="credit" href={rec.page} target="_blank" rel="noreferrer" title={`Native recording from ${rec.src}`}>
+    <ExternalLink className="credit" href={rec.page} title={`Native recording from ${rec.src}`}>
       Recording: {rec.speaker || rec.author} · {rec.license} · {rec.src}
-    </a>
+    </ExternalLink>
   );
 }
 

@@ -7,7 +7,7 @@
  */
 import type { NativeRecording, Settings } from './types';
 import { isTauri } from './storage';
-import { getVoice, ttsSupported } from './tts';
+import { getVoice, ttsSupported } from './voices';
 
 export type AudioSource = 'native' | 'engine' | 'system' | 'none';
 
@@ -26,7 +26,7 @@ export function chooseSource(i: SourceInputs): AudioSource[] {
   return chain.length ? chain : ['none'];
 }
 
-export interface TtsStatus { installed: boolean; engine_bytes: number; cache_bytes: number; native_bytes: number; dir: string }
+export interface TtsStatus { supported: boolean; installed: boolean; engine_bytes: number; cache_bytes: number; native_bytes: number; dir: string }
 export interface TtsProgress { stage: 'engine' | 'model'; downloaded: number; total: number }
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -51,16 +51,52 @@ export async function deleteEngine(): Promise<void> { await invoke('tts_delete')
 export async function clearNativeCache(): Promise<void> { await invoke('audio_clear_native'); }
 export async function cacheNative(url: string): Promise<void> { await invoke('audio_fetch', { url, cacheOnly: true }); }
 
-let current: HTMLAudioElement | null = null;
-function playBase64(b64: string, mime: string, rate: number): Promise<void> {
+/** Thrown by play() when a newer play() call superseded it. Not an error to show the user. */
+export class PlayCancelled extends Error {
+  constructor() { super('Playback was superseded by a newer request'); this.name = 'PlayCancelled'; }
+}
+
+/** Incremented by every play(); a request whose id no longer matches is stale and must stop. */
+let reqId = 0;
+let current: { audio: HTMLAudioElement; url: string } | null = null;
+
+function disposeCurrent(): void {
+  const c = current;
+  current = null;
+  if (!c) return;
+  c.audio.onended = null;
+  c.audio.onerror = null;
+  try { c.audio.pause(); } catch { /* ignore */ }
+  URL.revokeObjectURL(c.url);
+}
+
+function stopAll(): void {
+  disposeCurrent();
+  if (ttsSupported()) speechSynthesis.cancel();
+}
+
+async function playBase64(b64: string, mime: string, rate: number): Promise<void> {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-  current?.pause();
-  const a = new Audio(url);
-  a.playbackRate = rate;
-  current = a;
-  a.onended = () => URL.revokeObjectURL(url);
-  return a.play();
+  disposeCurrent();
+  const audio = new Audio(url);
+  audio.playbackRate = rate;
+  const entry = { audio, url };
+  current = entry;
+  const release = () => {
+    audio.onended = null;
+    audio.onerror = null;
+    URL.revokeObjectURL(url);
+    if (current === entry) current = null;
+  };
+  audio.onended = release;
+  audio.onerror = release;
+  try {
+    await audio.play();
+  } catch (e) {
+    release();
+    throw e;
+  }
 }
 
 function speakSystem(text: string, locale: string, rate: number) {
@@ -90,9 +126,15 @@ export interface PlayContext {
 
 /** Plays audio and returns which source was used (or throws if none could play). */
 export async function play(req: PlayRequest, ctx: PlayContext): Promise<AudioSource> {
+  const id = ++reqId;
+  stopAll(); // a new request always silences the previous one first
+  const stale = () => id !== reqId;
   const rate = req.rate ?? 1;
   const recs = ctx.native[req.key ?? req.text] ?? ctx.native[req.text];
-  if (isTauri() && engineInstalled === null) await ttsStatus().catch(() => null);
+  if (isTauri() && engineInstalled === null) {
+    await ttsStatus().catch(() => null);
+    if (stale()) throw new PlayCancelled();
+  }
   const chain = chooseSource({
     setting: ctx.settings.audioSource,
     hasNative: isTauri() && !!recs?.length,
@@ -103,20 +145,25 @@ export async function play(req: PlayRequest, ctx: PlayContext): Promise<AudioSou
   for (const src of chain) {
     try {
       if (src === 'native') {
-        const r = await invoke<{ base64: string; mime: string }>('audio_fetch', { url: recs![0].url });
+        const r = await invoke<{ base64: string; mime: string } | null>('audio_fetch', { url: recs![0].url });
+        if (stale()) throw new PlayCancelled();
+        if (!r) throw new Error('The recording could not be loaded.');
         await playBase64(r.base64, r.mime, rate);
       } else if (src === 'engine') {
         const voice = ctx.settings.voices[req.lang as 'ja' | 'ko'] ?? 0;
         // Slow playback is synthesized slower rather than time-stretched.
         const b64 = await invoke<string>('tts_speak', { text: req.text, lang: req.lang, voice, speed: rate });
+        if (stale()) throw new PlayCancelled();
         await playBase64(b64, 'audio/wav', 1);
       } else if (src === 'system') {
         speakSystem(req.text, req.locale, rate * 0.9);
       } else {
         throw new Error('No audio available: download the offline voice in Settings → Audio.');
       }
+      if (stale()) throw new PlayCancelled(); // e.g. play() was aborted because a newer one paused it
       return src;
     } catch (e) {
+      if (e instanceof PlayCancelled || stale()) throw new PlayCancelled();
       lastErr = e;
     }
   }

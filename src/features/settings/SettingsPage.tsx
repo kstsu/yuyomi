@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { normalizeState } from '../../lib/defaults';
+import { clampNum, normalizeState } from '../../lib/defaults';
 import { LANGUAGES } from '../../languages';
 import type { LangId, Level, Settings } from '../../lib/types';
 import { isTauri } from '../../lib/storage';
@@ -12,6 +12,8 @@ export function SettingsPage() {
   const s = state.settings;
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  /** An import that parsed fine and is waiting for the user's explicit OK. Nothing is applied before that. */
+  const [pendingImport, setPendingImport] = useState<ReturnType<typeof normalizeState> | null>(null);
   const set = (patch: Partial<Settings>) => update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
 
   const setLevel = (id: Level) => {
@@ -28,12 +30,28 @@ export function SettingsPage() {
     URL.revokeObjectURL(a.href);
   };
   const importJson = async (f: File) => {
+    setPendingImport(null);
+    let text: string;
+    try { text = await f.text(); } catch { setMsg('Import failed: the file could not be read.'); return; }
+    let raw: unknown;
+    try { raw = JSON.parse(text); } catch { setMsg('Import failed: this file is not valid JSON, so it is not a progress export. Your current progress was not changed.'); return; }
     try {
-      const data = normalizeState(JSON.parse(await f.text()));
-      if (!confirm('Replace all current progress with the imported file?')) return;
-      update(() => data);
-      setMsg('Progress imported.');
-    } catch (e) { setMsg(`Import failed: ${e}`); }
+      setPendingImport(normalizeState(raw));
+      setMsg(null);
+    } catch (e) {
+      setMsg(`Import failed: ${e instanceof Error ? e.message : 'unrecognized file'} Your current progress was not changed.`);
+    }
+  };
+  const applyImport = () => {
+    if (!pendingImport) return;
+    update(() => pendingImport);
+    setPendingImport(null);
+    setMsg('Progress imported.');
+  };
+  /** Number inputs: NaN/empty must never reach the saved settings. */
+  const setNum = (key: 'dailyGoalMinutes' | 'dailyGoalReviews' | 'newPerDay', raw: string, min: number, max: number) => {
+    const n = clampNum(raw, min, max, s[key]);
+    set({ [key]: Math.round(n) } as Partial<Settings>);
   };
   const testNotification = async () => {
     if (!isTauri()) { setMsg('Notifications work in the desktop app.'); return; }
@@ -74,9 +92,9 @@ export function SettingsPage() {
       </div>
       <div className="card form">
         <h2>Daily goals</h2>
-        <label>Minutes per day <input type="number" min={1} max={240} value={s.dailyGoalMinutes} onChange={(e) => set({ dailyGoalMinutes: Math.max(1, Number(e.target.value)) })} /></label>
-        <label>Reviews per day <input type="number" min={1} max={1000} value={s.dailyGoalReviews} onChange={(e) => set({ dailyGoalReviews: Math.max(1, Number(e.target.value)) })} /></label>
-        <label>New flashcards per day <input type="number" min={0} max={100} value={s.newPerDay} onChange={(e) => set({ newPerDay: Math.max(0, Number(e.target.value)) })} /></label>
+        <label>Minutes per day <input type="number" min={1} max={240} value={s.dailyGoalMinutes} onChange={(e) => setNum('dailyGoalMinutes', e.target.value, 1, 240)} /></label>
+        <label>Reviews per day <input type="number" min={1} max={1000} value={s.dailyGoalReviews} onChange={(e) => setNum('dailyGoalReviews', e.target.value, 1, 1000)} /></label>
+        <label>New flashcards per day <input type="number" min={0} max={100} value={s.newPerDay} onChange={(e) => setNum('newPerDay', e.target.value, 0, 100)} /></label>
       </div>
       <div className="card form">
         <h2>Reminder</h2>
@@ -100,9 +118,16 @@ export function SettingsPage() {
         <div className="row">
           <button className="btn" onClick={exportJson}>Export progress (JSON)</button>
           <button className="btn" onClick={() => fileRef.current?.click()}>Import progress…</button>
-          <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
+          <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ''; }} />
           <button className="btn" onClick={() => set({ onboarded: false })}>Re-run welcome guide</button>
         </div>
+        {pendingImport && (
+          <div className="banner warn" role="group" aria-label="Confirm import">
+            <span>This file is valid. Replace <b>all</b> current progress with it? This cannot be undone.</span>
+            <button className="btn small danger" onClick={applyImport}>Replace my progress</button>
+            <button className="btn small" onClick={() => setPendingImport(null)}>Cancel</button>
+          </div>
+        )}
         {msg && <p role="status">{msg}</p>}
       </div>
     </section>

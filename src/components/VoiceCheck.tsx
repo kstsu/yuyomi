@@ -34,9 +34,10 @@ export function EngineSetup({ onDone }: { onDone?: () => void }) {
 export function VoiceCheck() {
   const { lang } = useLang();
   const [state, setState] = useState<'ok' | 'needEngine' | 'needVoice'>('ok');
+  const systemVoice = () => waitForVoice(lang.ttsLocale).then((v) => setState(v ? 'ok' : 'needVoice'));
   const check = () => {
-    if (isTauri()) ttsStatus().then((s) => setState(s?.installed ? 'ok' : 'needEngine')).catch(() => setState('needEngine'));
-    else waitForVoice(lang.ttsLocale).then((v) => setState(v ? 'ok' : 'needVoice'));
+    if (!isTauri()) { void systemVoice(); return; }
+    ttsStatus().then((s) => { if (s && !s.supported) void systemVoice(); else setState(s?.installed ? 'ok' : 'needEngine'); }).catch(() => setState('needEngine'));
   };
   useEffect(check, [lang.ttsLocale]); // eslint-disable-line react-hooks/exhaustive-deps
   if (state === 'ok') return null;
@@ -46,6 +47,7 @@ export function VoiceCheck() {
       <div>
         <b>Get offline audio.</b> Download the free offline voice (Japanese and Korean, works without internet; saved in the app data folder).
         Words with a native-speaker recording play that recording instead.
+        If you had it installed before an app update, it needs a one-time re-download.
       </div>
       <EngineSetup onDone={check} />
     </div>

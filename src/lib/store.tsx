@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppState, DayActivity, LangId, LangProgress } from './types';
 import { defaultState, emptyDay, getProgress } from './defaults';
-import { loadState, saveState } from './storage';
+import { installFlushHandlers, loadBackup, loadState, saveState, setSaveBlocked } from './storage';
 import { dayKey } from './dates';
-import { getLanguage } from '../languages';
+import { loadLanguage } from '../languages';
 import type { LanguageConfig } from '../languages/types';
 
 /** Generic pages; language modules (e.g. "ja-kana") are also valid page ids. */
@@ -14,9 +14,19 @@ export type Page =
 export interface PronTarget { text: string; reading: string; meaning?: string; alternatives?: string[] }
 export interface NavParams { target?: PronTarget; lessonId?: string }
 
+/** Set when saved progress could not be loaded; saving stays blocked until the user decides. */
+export interface LoadProblem { message: string; backupKey: string | null; hasBackup: boolean }
+
 interface Ctx {
   state: AppState;
   ready: boolean;
+  /** The active language's full config; null until its data chunk has loaded. */
+  activeLang: LanguageConfig | null;
+  langError: string | null;
+  loadProblem: LoadProblem | null;
+  retryLoad: () => void;
+  startFresh: () => void;
+  restoreBackup: () => Promise<boolean>;
   update: (fn: (s: AppState) => AppState) => void;
   page: Page;
   params: NavParams;
@@ -30,19 +40,62 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState<Page>('dashboard');
   const [params, setParams] = useState<NavParams>({});
-  const loaded = useRef(false);
+  const [loadProblem, setLoadProblem] = useState<LoadProblem | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [activeLang, setActiveLang] = useState<LanguageConfig | null>(null);
+  const [langError, setLangError] = useState<string | null>(null);
+  const langId = state.settings.language;
+
+  // Language data is loaded on demand; until it arrives the previous language (if any) stays active.
+  useEffect(() => {
+    let cancelled = false;
+    loadLanguage(langId).then((l) => { if (!cancelled) { setActiveLang(l); setLangError(null); } })
+      .catch((e) => { console.error(e); if (!cancelled) setLangError(String(e?.message ?? e)); });
+    return () => { cancelled = true; };
+  }, [langId]);
 
   useEffect(() => {
-    loadState().then((s) => { setState(s); loaded.current = true; setReady(true); })
-      .catch((e) => { console.error(e); loaded.current = true; setReady(true); });
-  }, []);
+    installFlushHandlers();
+    let cancelled = false;
+    setSaveBlocked(true);
+    loadState().then(async (r) => {
+      if (cancelled) return;
+      if (r.ok) {
+        setState(r.state);
+        setLoadProblem(null);
+        setSaveBlocked(false);
+      } else {
+        // Keep saving blocked: the next change must not overwrite the data we failed to read.
+        setLoadProblem({ message: r.message, backupKey: r.backupKey, hasBackup: !!(await loadBackup()) });
+      }
+      setReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [attempt]);
 
-  useEffect(() => { if (loaded.current) saveState(state); }, [state]);
+  // saveState keeps the latest value itself; it ignores calls while saving is blocked.
+  useEffect(() => { if (ready) saveState(state); }, [state, ready]);
+
+  const retryLoad = useCallback(() => { setReady(false); setAttempt((n) => n + 1); }, []);
+  const startFresh = useCallback(() => {
+    setState(defaultState());
+    setLoadProblem(null);
+    setSaveBlocked(false);
+  }, []);
+  const restoreBackup = useCallback(async () => {
+    const b = await loadBackup();
+    if (!b) return false;
+    setState(b);
+    setLoadProblem(null);
+    setSaveBlocked(false);
+    return true;
+  }, []);
 
   const update = useCallback((fn: (s: AppState) => AppState) => setState(fn), []);
   const nav = useCallback((p: Page, prm: NavParams = {}) => { setPage(p); setParams(prm); }, []);
 
-  const value = useMemo(() => ({ state, ready, update, page, params, nav }), [state, ready, update, page, params, nav]);
+  const value = useMemo(() => ({ state, ready, activeLang, langError, loadProblem, retryLoad, startFresh, restoreBackup, update, page, params, nav }),
+    [state, ready, activeLang, langError, loadProblem, retryLoad, startFresh, restoreBackup, update, page, params, nav]);
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
 
@@ -58,9 +111,10 @@ export function updateLangProgress(s: AppState, lang: LangId, fn: (p: LangProgre
 
 /** The active language's config and progress, plus updaters scoped to it. */
 export function useLang() {
-  const { state, update } = useApp();
-  const id = state.settings.language;
-  const lang: LanguageConfig = getLanguage(id);
+  const { state, update, activeLang } = useApp();
+  if (!activeLang) throw new Error('useLang called before the language finished loading');
+  const lang: LanguageConfig = activeLang;
+  const id = lang.id;
   const progress = getProgress(state, id);
   const updateProgress = useCallback((fn: (p: LangProgress) => LangProgress) => update((s) => updateLangProgress(s, id, fn)), [update, id]);
   const logActivity = useCallback((delta: Partial<DayActivity>) => updateProgress((p) => {

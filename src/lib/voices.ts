@@ -1,4 +1,4 @@
-/** Text-to-speech via the OS voices (Web Speech API). Locale e.g. "ja-JP", "ko-KR". */
+/** OS voices (Web Speech API). Locale e.g. "ja-JP", "ko-KR". */
 const cache = new Map<string, SpeechSynthesisVoice | null>();
 
 export function ttsSupported(): boolean {
@@ -26,23 +26,4 @@ export function waitForVoice(locale: string, timeoutMs = 2000): Promise<SpeechSy
     speechSynthesis.addEventListener('voiceschanged', finish, { once: true });
     setTimeout(finish, timeoutMs);
   });
-}
-
-import type { PlayContext } from './audio';
-
-let currentLocale = 'ja-JP';
-let currentLang = 'ja';
-let ctx: PlayContext | null = null;
-/** The app sets the active language and audio settings here. */
-export function setTtsLocale(locale: string) { currentLocale = locale; }
-export function setAudioContext(lang: string, locale: string, c: PlayContext) { currentLang = lang; currentLocale = locale; ctx = c; }
-
-/**
- * Play `text` with the best available source (native recording → offline voice → OS voice).
- * `key` is the written form used to find a native recording (e.g. 食べる while text is たべる).
- */
-export function speak(text: string, rate = 1, key?: string): void {
-  if (!ctx) return;
-  import('./audio').then(({ play }) => play({ text, key, lang: currentLang, locale: currentLocale, rate }, ctx!))
-    .catch((e) => window.dispatchEvent(new CustomEvent('audio-error', { detail: String(e?.message ?? e) })));
 }

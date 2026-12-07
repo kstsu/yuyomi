@@ -15,7 +15,9 @@ export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: P
   const refPts = useMemo(() => paths.map((d) => samplePath(d)), [char]); // eslint-disable-line react-hooks/exhaustive-deps
   const scale = size / 109;
 
-  useEffect(() => { setDone([]); setMistakes(0); setMsg('Draw the first stroke.'); }, [char]);
+  // A different character starts a fresh attempt (state adjusted during render, not in an effect).
+  const [shownChar, setShownChar] = useState(char);
+  if (shownChar !== char) { setShownChar(char); setDone([]); setMistakes(0); setMsg('Draw the first stroke.'); }
 
   const redraw = () => {
     const c = ref.current; if (!c) return;
