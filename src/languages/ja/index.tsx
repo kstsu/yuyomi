@@ -1,0 +1,83 @@
+import { toHiragana, toRomaji } from 'wanakana';
+import type { LanguageConfig } from '../types';
+import { GRAMMAR } from '../../data/ja/grammar';
+import { GREETINGS, VOCAB, kanjiById, kanjiCardId, kanjiFor, kanjiSpeakReading, vocabById, vocabCardId, vocabFor } from './content';
+import { normalizeKana, toMorae } from './normalize';
+import { JA_PATH } from './path';
+import { jaStats } from './progress';
+import { allKana } from './kana';
+import { KanaTrainer } from './kana/KanaTrainer';
+import { KanjiPage, KanjiCardExtra } from './kanji/KanjiPage';
+
+export const japanese: LanguageConfig = {
+  id: 'ja',
+  name: 'Japanese',
+  nativeName: '日本語',
+  available: true,
+  scripts: ['hiragana', 'katakana', 'kanji'],
+  examName: 'JLPT',
+  exams: [5, 4, 3, 2, 1].map((n) => ({ rank: n, label: `N${n}` })),
+  levels: [
+    { id: 'beginner', label: 'Beginner (N5)', description: 'Romaji shown, N5 words and kanji.', exams: [5], showRomanization: true, showReadingAid: true },
+    { id: 'intermediate', label: 'Intermediate (N4–N3)', description: 'Romaji hidden, furigana on. Adds N4 content.', exams: [5, 4, 3], showRomanization: false, showReadingAid: true },
+    { id: 'advanced', label: 'Advanced (N2–N1)', description: 'Furigana toggleable; all content.', exams: [5, 4, 3, 2, 1], showRomanization: false, showReadingAid: false },
+  ],
+  ttsLocale: 'ja-JP',
+  whisperLanguage: 'ja',
+  romanizationLabel: 'Show romaji',
+  readingAidLabel: 'Show furigana (kana above kanji)',
+  normalize: normalizeKana,
+  toUnits: toMorae,
+  romanize: (r) => toRomaji(r),
+  toNativeInput: (s) => toHiragana(s, { passRomaji: false }),
+  vocab: VOCAB,
+  vocabFor,
+  vocabCardId,
+  decks: [
+    { id: 'vocab', label: 'Vocabulary', cardIds: (l) => vocabFor(l).map(vocabCardId) },
+    { id: 'kanji', label: 'Kanji', cardIds: (l) => kanjiFor(l).map(kanjiCardId) },
+  ],
+  cardView: (id) => {
+    const v = vocabById.get(id);
+    if (v) return { front: v.w, word: v.w, reading: v.r, meaning: v.m, speak: v.r, example: v.ex && { text: v.ex.ja, reading: v.ex.r, en: v.ex.en } };
+    const k = kanjiById.get(id);
+    if (k) return { front: k.k, frontLarge: true, word: k.k, reading: kanjiSpeakReading(k), meaning: k.meanings.join(', '), speak: kanjiSpeakReading(k), extra: <KanjiCardExtra k={k} /> };
+    return null;
+  },
+  grammar: GRAMMAR,
+  pronunciationPool: () => [
+    ...GREETINGS.map((g) => ({ text: g.w, reading: g.r, meaning: g.m })),
+    ...allKana('hiragana').map((k) => ({ text: k.kana, reading: k.kana, meaning: k.romaji })),
+  ],
+  path: JA_PATH,
+  pathIntro: (
+    <>
+      New to Japanese? <b>Start with hiragana, not kanji.</b> Japanese uses three writing systems: hiragana (sounds),
+      katakana (sounds, for foreign words) and kanji (meaning). Kana is small and lets you read everything else, so it
+      comes first. Follow the steps in order; the highlighted one is where you are now.
+    </>
+  ),
+  faq: [
+    { q: 'Should I start with hiragana or kanji?', a: 'Hiragana. It is 46 sound symbols you can learn in 1–2 weeks, and everything else (katakana, kanji readings, dictionaries, textbooks) is built on it. Kanji come later, once you know some words they spell.' },
+    { q: 'What are kana, kanji and romaji?', a: 'Kana are the two phonetic alphabets: hiragana (native words, grammar endings) and katakana (foreign loanwords, emphasis). Kanji are Chinese-origin characters that carry meaning (日 = sun/day). Romaji is Japanese written in the Latin alphabet — handy at the very start, but drop it as soon as you can read kana.' },
+    { q: 'What is furigana?', a: 'Small kana printed above kanji to show how they are read: 日本(にほん). It is on by default up to Intermediate.' },
+    { q: 'What are JLPT levels?', a: 'The Japanese-Language Proficiency Test has five levels from N5 (easiest) to N1. This app ships N5 and N4 vocabulary and kanji.' },
+    { q: 'Why does は sound like "wa"?', a: 'When は is the topic particle it is pronounced "wa"; へ as a direction particle is "e"; を is "o". Everywhere else they keep their normal sounds.' },
+  ],
+  modules: [
+    { id: 'ja-kana', label: 'Kana trainer', component: KanaTrainer },
+    { id: 'ja-kanji', label: 'Kanji', component: KanjiPage },
+  ],
+  stats: jaStats,
+  voiceHelp:
+    'No Japanese voice found. On Windows 11: Settings → Time & language → Language & region → Add a language → 日本語 (Japanese). ' +
+    'In the optional features make sure "Text-to-speech" is checked, then restart the app.',
+  credits: (
+    <ul>
+      <li><b>KanjiVG</b> stroke-order data © Ulrich Apel and contributors, <a href="https://kanjivg.tagaini.net" target="_blank" rel="noreferrer">kanjivg.tagaini.net</a>, licensed CC BY-SA 3.0.</li>
+      <li><b>KANJIDIC2</b> (meanings, readings) © Electronic Dictionary Research and Development Group, CC BY-SA 4.0, via <a href="https://github.com/davidluzgouveia/kanji-data" target="_blank" rel="noreferrer">davidluzgouveia/kanji-data</a> (MIT). JLPT levels from Jonathan Waller's lists (tanos.co.uk, CC BY).</li>
+      <li><b>JLPT N5/N4 vocabulary</b> from <a href="https://github.com/jamsinclair/open-anki-jlpt-decks" target="_blank" rel="noreferrer">open-anki-jlpt-decks</a> (MIT), based on Jonathan Waller's JLPT lists (CC BY) with JMdict glosses (EDRDG, CC BY-SA 4.0).</li>
+      <li>Grammar lessons and example sentences were written for this app.</li>
+    </ul>
+  ),
+};

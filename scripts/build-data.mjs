@@ -1,0 +1,90 @@
+// Regenerates src/data/ja/*.json from openly-licensed upstream sources.
+// Run: npm run data   (needs internet). See CREDITS.md for licenses.
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+
+const OUT = new URL('../src/data/ja/', import.meta.url);
+const KANJI_URL = 'https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json';
+const VOCAB_URL = (n) => `https://raw.githubusercontent.com/jamsinclair/open-anki-jlpt-decks/main/src/n${n}.csv`;
+const KVG_URL = (cp) => `https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/${cp}.svg`;
+
+async function text(url) {
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(url);
+    if (r.ok) return r.text();
+    if (r.status === 404) return null;
+  }
+  throw new Error('fetch failed ' + url);
+}
+
+function parseCsv(src) {
+  const rows = []; let row = []; let cur = ''; let q = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) {
+      if (c === '"' && src[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false; else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+// ---------- vocab ----------
+const vocab = [];
+const seen = new Set();
+for (const n of [5, 4]) {
+  const rows = parseCsv(await text(VOCAB_URL(n))).slice(1);
+  for (const [w, r, m] of rows) {
+    if (!w || !r) continue;
+    const key = w + '|' + r;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    vocab.push({ id: `v${n}-${vocab.length}`, w, r, m, level: n });
+  }
+}
+// hand-written example sentences (see src/data/ja/vocab-examples.json)
+const exPath = new URL('vocab-examples.json', OUT);
+const examples = existsSync(exPath) ? JSON.parse(readFileSync(exPath, 'utf8')) : {};
+for (const v of vocab) if (examples[v.w]) v.ex = examples[v.w];
+writeFileSync(new URL('vocab.json', OUT), JSON.stringify(vocab));
+console.log('vocab', vocab.length);
+
+// ---------- kanji ----------
+const all = JSON.parse(await text(KANJI_URL));
+const kanji = [];
+for (const [k, d] of Object.entries(all)) {
+  if (d.jlpt_new !== 5 && d.jlpt_new !== 4) continue;
+  const meanings = d.meanings.filter((m) => !/radical/i.test(m));
+  const exs = vocab.filter((v) => v.w.includes(k) && v.w !== k)
+    .sort((a, b) => b.level - a.level || a.w.length - b.w.length).slice(0, 3)
+    .map((v) => ({ w: v.w, r: v.r, m: v.m }));
+  kanji.push({ k, level: d.jlpt_new, strokes: d.strokes, freq: d.freq ?? 9999,
+    meanings, on: d.readings_on ?? [], kun: d.readings_kun ?? [], examples: exs });
+}
+kanji.sort((a, b) => b.level - a.level || a.freq - b.freq);
+writeFileSync(new URL('kanji.json', OUT), JSON.stringify(kanji));
+console.log('kanji', kanji.length);
+
+// ---------- strokes (KanjiVG) ----------
+const chars = [];
+for (let c = 0x3041; c <= 0x3094; c++) chars.push(String.fromCodePoint(c));
+for (let c = 0x30a1; c <= 0x30f4; c++) chars.push(String.fromCodePoint(c));
+chars.push('ー');
+for (const k of kanji) chars.push(k.k);
+const strokes = {};
+let i = 0;
+async function worker() {
+  while (i < chars.length) {
+    const ch = chars[i++];
+    const cp = ch.codePointAt(0).toString(16).padStart(5, '0');
+    const svg = await text(KVG_URL(cp));
+    if (!svg) continue;
+    strokes[ch] = [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
+  }
+}
+await Promise.all(Array.from({ length: 12 }, worker));
+writeFileSync(new URL('strokes.json', OUT), JSON.stringify(strokes));
+console.log('strokes', Object.keys(strokes).length, 'of', chars.length);

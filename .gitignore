@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+# Whisper models are downloaded at runtime, never committed
+*.bin

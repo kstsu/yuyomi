@@ -1,0 +1,92 @@
+import type { ComponentType, ReactNode } from 'react';
+import type { AppState, LangId, LangProgress, Level, Vocab } from '../lib/types';
+
+/** Exam level, e.g. JLPT N5 (rank 5) or TOPIK 1. */
+export interface ExamLevel { rank: number; label: string }
+
+export interface LearnerLevel {
+  id: Level;
+  label: string;
+  description: string;
+  /** Exam ranks whose content is included at this learner level. */
+  exams: number[];
+  /** Defaults applied when the user picks this level. */
+  showRomanization: boolean;
+  showReadingAid: boolean;
+}
+
+export interface GrammarExample { ja: string; r: string; en: string }
+export interface GrammarQuiz { q: string; answer: string; options: string[]; en: string }
+export interface GrammarLesson { id: string; title: string; pattern: string; explanation: string; examples: GrammarExample[]; quiz: GrammarQuiz[] }
+
+/** Generic view of an SRS card, rendered by the shared flashcard UI. */
+export interface CardView {
+  front: string;
+  frontLarge?: boolean;
+  word: string;
+  reading: string;
+  meaning: string;
+  example?: { text: string; reading?: string; en: string };
+  /** Language-specific extras on the back (e.g. kanji readings + stroke order). */
+  extra?: ReactNode;
+  speak: string;
+}
+
+export interface Deck { id: string; label: string; cardIds: (level: Level) => string[] }
+
+export interface PathStage {
+  id: string;
+  title: string;
+  why: string;
+  today: string[];
+  /** A generic page id or a language module id. */
+  page: string;
+  cta: string;
+  progress: (p: LangProgress, s: AppState) => { value: number; max: number };
+}
+
+export interface Faq { q: string; a: string }
+
+/** A language-specific page (script trainer, kanji browser…) added to the sidebar. */
+export interface LangModule { id: string; label: string; component: ComponentType }
+
+export interface PronItem { text: string; reading: string; meaning?: string }
+
+export interface LanguageConfig {
+  id: LangId;
+  name: string;
+  nativeName: string;
+  available: boolean;
+  scripts: string[];
+  examName: string;
+  exams: ExamLevel[];
+  levels: LearnerLevel[];
+  ttsLocale: string;
+  whisperLanguage: string;
+  /** Labels for the generic toggles. */
+  romanizationLabel: string;
+  readingAidLabel: string;
+  /** Pronunciation scoring: normalize to a phonetic script and split into units (morae / syllables). */
+  normalize: (text: string) => string;
+  toUnits: (normalized: string) => string[];
+  romanize: (reading: string) => string;
+  /** Convert typed input (e.g. romaji) to the native phonetic script. */
+  toNativeInput: (input: string) => string;
+  vocab: Vocab[];
+  vocabFor: (level: Level) => Vocab[];
+  decks: Deck[];
+  cardView: (cardId: string) => CardView | null;
+  vocabCardId: (v: Vocab) => string;
+  grammar: GrammarLesson[];
+  /** Extra items for pronunciation practice (greetings, single characters…). */
+  pronunciationPool: () => PronItem[];
+  path: PathStage[];
+  /** Plain-English intro shown above the path (e.g. why kana before kanji). */
+  pathIntro: ReactNode;
+  faq: Faq[];
+  modules: LangModule[];
+  stats: (p: LangProgress) => [string, string][];
+  /** Shown when the OS has no TTS voice for this language. */
+  voiceHelp: string;
+  credits: ReactNode;
+}
