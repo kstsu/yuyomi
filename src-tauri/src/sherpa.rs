@@ -1,4 +1,9 @@
-//! Minimal FFI binding to the sherpa-onnx C API (v2.0.x), loaded at runtime with libloading.
+//! Minimal FFI binding to the sherpa-onnx C API, loaded at runtime with libloading.
+//!
+//! The `#[repr(C)]` structs below are hand-copied from `sherpa-onnx/c-api/c-api.h` of
+//! sherpa-onnx **v2.0.3** (see [`SHERPA_ONNX_VERSION`]). Their layout changes between releases,
+//! so `Engine::load` checks `SherpaOnnxGetVersionStr()` and refuses any other version; when
+//! upgrading the runtime, re-copy every struct from the new header and bump the constant.
 //! We use the C API instead of `sherpa-onnx-offline-tts.exe` because the CLI reads its text
 //! argument through the ANSI code page on Windows, which destroys Japanese/Korean text.
 #![allow(non_snake_case, dead_code)]
@@ -9,6 +14,11 @@ use std::path::Path;
 use std::ptr::null;
 
 type CStr = *const c_char;
+
+/// The only sherpa-onnx C API version these struct layouts are valid for.
+pub const SHERPA_ONNX_VERSION: &str = "2.0.3";
+
+// ---- c-api.h layouts, sherpa-onnx v2.0.3 (field order and types must match exactly) ----
 
 #[repr(C)]
 struct Vits { model: CStr, lexicon: CStr, tokens: CStr, data_dir: CStr, noise_scale: f32, noise_scale_w: f32, length_scale: f32, dict_dir: CStr }
@@ -37,16 +47,26 @@ struct GenerationConfig {
 }
 #[repr(C)]
 struct GeneratedAudio { samples: *const f32, n: i32, sample_rate: i32 }
+// ---- end of v2.0.3 layouts ----
 
 type CreateFn = unsafe extern "C" fn(*const TtsConfig) -> *const c_void;
 type DestroyFn = unsafe extern "C" fn(*const c_void);
 type GenFn = unsafe extern "C" fn(*const c_void, CStr, *const GenerationConfig, *const c_void, *mut c_void) -> *const GeneratedAudio;
 type FreeAudioFn = unsafe extern "C" fn(*const GeneratedAudio);
+type VersionFn = unsafe extern "C" fn() -> CStr;
 
 /// A loaded Supertonic voice engine. Not thread-safe; guard with a Mutex.
+///
+/// Field order matters: after `Drop::drop` destroys the engine, fields drop in declaration
+/// order, so the sherpa-onnx library is unloaded before the onnxruntime library it uses.
+/// Nothing is leaked, so the DLLs can be deleted once the engine is dropped.
 pub struct Engine {
-    lib: Library,
     tts: *const c_void,
+    generate: GenFn,
+    free_audio: FreeAudioFn,
+    destroy: DestroyFn,
+    sherpa: Library,
+    ort: Library,
 }
 unsafe impl Send for Engine {}
 
@@ -56,14 +76,31 @@ fn cs(p: &Path) -> Result<CString, String> {
     CString::new(p.to_string_lossy().as_bytes()).map_err(|e| e.to_string())
 }
 
+/// Copies a symbol out of `lib` as a plain function pointer. The pointer is only valid while
+/// `lib` stays loaded, which `Engine` guarantees by owning the library.
+unsafe fn sym<T: Copy>(lib: &Library, name: &[u8]) -> Result<T, String> {
+    let s: Symbol<T> = lib.get(name).map_err(|e| format!("voice engine library is missing a function: {e}"))?;
+    Ok(*s)
+}
+
 impl Engine {
     /// `lib_dir` contains sherpa-onnx-c-api.dll + onnxruntime.dll, `model_dir` the Supertonic files.
     pub fn load(lib_dir: &Path, model_dir: &Path) -> Result<Engine, String> {
         unsafe {
             // Load onnxruntime first so the C API DLL finds it regardless of the search path.
-            let _ort = Library::new(lib_dir.join("onnxruntime.dll")).map_err(|e| format!("onnxruntime: {e}"))?;
-            std::mem::forget(_ort);
-            let lib = Library::new(lib_dir.join("sherpa-onnx-c-api.dll")).map_err(|e| format!("sherpa-onnx: {e}"))?;
+            let ort = Library::new(lib_dir.join("onnxruntime.dll")).map_err(|e| format!("onnxruntime: {e}"))?;
+            let sherpa = Library::new(lib_dir.join("sherpa-onnx-c-api.dll")).map_err(|e| format!("sherpa-onnx: {e}"))?;
+            // The structs above are hand-copied from this exact version's c-api.h; refuse any other.
+            let version: VersionFn = sym(&sherpa, b"SherpaOnnxGetVersionStr\0")?;
+            let found = std::ffi::CStr::from_ptr(version()).to_string_lossy().into_owned();
+            if found != SHERPA_ONNX_VERSION {
+                return Err(format!("voice engine version {found} is not supported (expected {SHERPA_ONNX_VERSION}); please reinstall it"));
+            }
+            let create: CreateFn = sym(&sherpa, b"SherpaOnnxCreateOfflineTts\0")?;
+            let generate: GenFn = sym(&sherpa, b"SherpaOnnxOfflineTtsGenerateWithConfig\0")?;
+            let free_audio: FreeAudioFn = sym(&sherpa, b"SherpaOnnxDestroyOfflineTtsGeneratedAudio\0")?;
+            let destroy: DestroyFn = sym(&sherpa, b"SherpaOnnxDestroyOfflineTts\0")?;
+
             let f = |n: &str| cs(&model_dir.join(n));
             let (dp, te, ve, vo, tj, ui, vs) = (f("duration_predictor.int8.onnx")?, f("text_encoder.int8.onnx")?,
                 f("vector_estimator.int8.onnx")?, f("vocoder.int8.onnx")?, f("tts.json")?, f("unicode_indexer.bin")?, f("voice.bin")?);
@@ -77,18 +114,17 @@ impl Engine {
             };
             cfg.max_num_sentences = 1;
             cfg.silence_scale = 0.2;
-            let create: Symbol<CreateFn> = lib.get(b"SherpaOnnxCreateOfflineTts\0").map_err(|e| e.to_string())?;
             let tts = create(&cfg);
             if tts.is_null() {
                 return Err("failed to create the voice engine (model files damaged?)".into());
             }
-            Ok(Engine { lib, tts })
+            Ok(Engine { tts, generate, free_audio, destroy, sherpa, ort })
         }
     }
 
     pub fn generate(&self, text: &str, lang: &str, sid: i32, speed: f32) -> Result<Audio, String> {
         let text = CString::new(text).map_err(|e| e.to_string())?;
-        let extra = CString::new(format!("{{\"lang\":\"{lang}\"}}")).unwrap();
+        let extra = CString::new(format!("{{\"lang\":\"{lang}\"}}")).map_err(|e| e.to_string())?;
         unsafe {
             let mut g: GenerationConfig = std::mem::zeroed();
             g.silence_scale = 0.2;
@@ -96,16 +132,14 @@ impl Engine {
             g.sid = sid;
             g.num_steps = 8;
             g.extra = extra.as_ptr();
-            let gen: Symbol<GenFn> = self.lib.get(b"SherpaOnnxOfflineTtsGenerateWithConfig\0").map_err(|e| e.to_string())?;
-            let free: Symbol<FreeAudioFn> = self.lib.get(b"SherpaOnnxDestroyOfflineTtsGeneratedAudio\0").map_err(|e| e.to_string())?;
-            let a = gen(self.tts, text.as_ptr(), &g, null(), std::ptr::null_mut());
+            let a = (self.generate)(self.tts, text.as_ptr(), &g, null(), std::ptr::null_mut());
             if a.is_null() {
                 return Err("speech generation failed".into());
             }
             let r = &*a;
-            let samples = if r.n > 0 { std::slice::from_raw_parts(r.samples, r.n as usize).to_vec() } else { vec![] };
+            let samples = if r.n > 0 && !r.samples.is_null() { std::slice::from_raw_parts(r.samples, r.n as usize).to_vec() } else { vec![] };
             let out = Audio { samples, sample_rate: r.sample_rate as u32 };
-            free(a);
+            (self.free_audio)(a);
             Ok(out)
         }
     }
@@ -113,11 +147,8 @@ impl Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        unsafe {
-            if let Ok(d) = self.lib.get::<DestroyFn>(b"SherpaOnnxDestroyOfflineTts\0") {
-                d(self.tts);
-            }
-        }
+        unsafe { (self.destroy)(self.tts) }
+        // `sherpa` then `ort` are unloaded by the automatic field drops that follow.
     }
 }
 
