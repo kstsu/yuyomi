@@ -114,7 +114,8 @@ function KanaQuiz({ script }: { script: Script }) {
       const cur = p.script[item.kana] ?? { seen: 0, correct: 0 };
       return { ...p, script: { ...p.script, [item.kana]: { seen: cur.seen + 1, correct: Math.max(0, cur.correct + (ok ? 1 : -1)) } } };
     });
-    logActivity({ reviews: 1 });
+    const reachesLearned = ok && (progress.script[item.kana]?.correct ?? 0) + 1 === KANA_LEARNED_THRESHOLD;
+    logActivity({ reviews: 1 }, reachesLearned ? [item.kana] : undefined);
     if (ok) setScore((x) => x + 1);
     setFeedback({ ok, correct: mode === 'k2r' ? item.romaji : item.kana });
     speak(item.kana);

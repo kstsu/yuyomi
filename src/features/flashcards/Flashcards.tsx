@@ -46,13 +46,14 @@ export function Flashcards() {
     const isNew = !progress.cards[id];
     const next = review(stored, g);
     updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: next } }));
-    logActivity({ reviews: 1, newCards: isNew ? 1 : 0 });
+    // A new card answered from memory for the first time counts as learned today (study record, Today).
+    logActivity({ reviews: 1, newCards: isNew ? 1 : 0 }, isNew && g !== Rating.Again && content ? [content.word] : undefined);
     setDoneCount((c) => c + 1);
     // Cards rated Again come back at the end of this session.
     setSession((q) => (q && g === Rating.Again ? [...q, id] : q));
     setIdx((i) => i + 1);
     setShown(false);
-  }, [id, stored, progress.cards, updateProgress, logActivity]);
+  }, [id, stored, content, progress.cards, updateProgress, logActivity]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

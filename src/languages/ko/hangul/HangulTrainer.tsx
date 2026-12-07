@@ -105,7 +105,8 @@ function Quiz() {
       const cur = p.script[item.jamo] ?? { seen: 0, correct: 0 };
       return { ...p, script: { ...p.script, [item.jamo]: { seen: cur.seen + 1, correct: Math.max(0, cur.correct + (ok ? 1 : -1)) } } };
     });
-    logActivity({ reviews: 1 });
+    const reachesLearned = ok && (progress.script[item.jamo]?.correct ?? 0) + 1 === JAMO_LEARNED_THRESHOLD;
+    logActivity({ reviews: 1 }, reachesLearned ? [item.jamo] : undefined);
     if (ok) setScore((s) => s + 1);
     setFb({ ok });
     speak(item.sound);

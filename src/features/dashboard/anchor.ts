@@ -10,15 +10,21 @@ const FIRST: Record<string, Anchor> = {
   ko: { text: '한', reading: 'han', meaning: 'The first syllable of 한글, hangul', caption: 'Your first syllable' },
 };
 
-type CardLang = Pick<LanguageConfig, 'id' | 'cardView'>;
+type CardLang = Pick<LanguageConfig, 'id' | 'cardView' | 'vocab'>;
 
-/** Reading and meaning of a written form, from the learner's own cards (kana and letters have none). */
+/**
+ * Reading and meaning of a written form: from the learner's own cards first, then the word list, then (for
+ * Japanese) the kanji list. Kana and hangul letters have none.
+ */
 function describe(lang: CardLang, p: LangProgress, text: string): Pick<Anchor, 'reading' | 'meaning'> {
   for (const id of Object.keys(p.cards)) {
     const v = lang.cardView(id);
     if (v && v.word === text) return { reading: v.reading, meaning: v.meaning };
   }
-  return {};
+  const word = lang.vocab.find((v) => v.w === text);
+  if (word) return { reading: word.r, meaning: word.m };
+  const kanji = [...text].length === 1 ? lang.cardView(`k:${text}`) : null;
+  return kanji ? { reading: kanji.reading, meaning: kanji.meaning } : {};
 }
 
 /**

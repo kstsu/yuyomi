@@ -348,6 +348,14 @@ rect.hm-cell { stroke: var(--color-heat-outline); stroke-width: 1; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; outline: 1px solid var(--color-heat-outline); outline-offset: -1px; }
 .legend i:first-of-type { margin-left: var(--space-1); }
 .legend i:last-of-type { margin-right: var(--space-1); }
+/* study record: stamps (round seals, tinted with the accent) */
+.heatmap-svg { display: block; max-width: 100%; height: auto; }
+.stamp { fill: var(--color-accent-solid); }
+.stamp-empty { fill: none; stroke: var(--color-rule); stroke-width: 1; }
+.stamp-today { fill: none; stroke: var(--color-text-muted); stroke-width: 1; }
+.stamp-hit { fill: transparent; }
+.stamp-cell { cursor: pointer; }
+.stamp-legend { display: block; margin: 0 var(--space-1); }
 .tooltip {
   position: fixed; z-index: var(--z-tooltip); pointer-events: none; max-width: 320px;
   background: var(--color-tooltip-bg); color: var(--color-tooltip-fg); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-xs);
@@ -370,6 +378,9 @@ table.month th { color: var(--color-text-muted); font-weight: 500; font-size: va
 .mcell small { margin-top: auto; font-weight: 500; font-size: var(--text-xs); color: var(--color-text-muted); }
 .period-nav { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
 .period-nav h2 { margin: 0; min-width: 12rem; }
+.record-view { margin-bottom: var(--space-7); }
+.day-learned h3 { margin-top: var(--space-6); }
+.learned-chars { font-size: var(--cjk-lg); letter-spacing: 0.06em; line-height: 1.6; max-width: 40ch; }
 table.breakdown { border-collapse: collapse; min-width: 340px; }
 table.breakdown th { text-align: left; font-weight: 400; color: var(--color-text-muted); padding: var(--space-2) var(--space-6) var(--space-2) 0; }
 table.breakdown td { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
