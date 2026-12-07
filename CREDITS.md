@@ -29,6 +29,26 @@ The kanji example words are vocabulary entries from the list above that contain 
 Grade A is treated as TOPIK 1–2 and grade B as TOPIK 3–4. This is an estimate (PZDA's mapping); the
 NIKL list has grades, not TOPIK levels.
 
+## Pinned upstream versions (`scripts/build-data.mjs`)
+
+The data scripts download from fixed commits, so a rebuild gives the same data:
+
+| Source | Commit |
+|---|---|
+| [munhkuu/pzda](https://github.com/munhkuu/pzda) | `261e8ae808b743c64a29f43ec91d586ea655a4c6` |
+| [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | `00fd7079c3890f430759536f91aa5e854ec0ca4f` |
+| [jamsinclair/open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) | `1ad66734417aca9dbcca6b2d5ee440cb13ab3ba0` |
+| [KanjiVG/kanjivg](https://github.com/KanjiVG/kanjivg) | `9b39713b8901dbd8ac7fc69d27935168e3e44553` |
+
+Pinned on 2026-12-07 (the then-current default branch heads). Native-audio manifests are matched against the live
+Lingua Libre category and the Tatoeba weekly export on the day the manifest is built.
+
+## Share-alike files
+
+`src/data/ja/strokes.json` (KanjiVG, CC BY-SA 3.0), `src/data/ja/kanji.json` (KANJIDIC2, CC BY-SA 4.0) and `src/data/ja/vocab.json`
+(JMdict glosses, CC BY-SA 4.0) are derived from CC BY-SA sources: if you redistribute them or a modified version, keep them under
+the same license and credit the sources. The MIT license of the code does not cover these files.
+
 ## Audio
 
 ### Native-speaker recordings (not bundled; downloaded on demand)

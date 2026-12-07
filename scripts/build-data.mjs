@@ -2,6 +2,15 @@
 // Run: npm run data   (needs internet). See CREDITS.md for licenses.
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { buildAudio } from './audio-data.mjs';
+import { cachedText } from './net.mjs';
+
+// Upstream sources are pinned to commit SHAs so a rebuild is reproducible (versions are recorded in CREDITS.md).
+// To update: look up the new commit (`git ls-remote <repo> HEAD`), change the SHA here and in CREDITS.md, rebuild, review the diff.
+// Flags: `audio` rebuilds only the audio manifests; `--refresh` ignores the download cache in .cache/.
+const PZDA_SHA = '261e8ae808b743c64a29f43ec91d586ea655a4c6';
+const KANJI_DATA_SHA = '00fd7079c3890f430759536f91aa5e854ec0ca4f';
+const ANKI_JLPT_SHA = '1ad66734417aca9dbcca6b2d5ee440cb13ab3ba0';
+const KANJIVG_SHA = '9b39713b8901dbd8ac7fc69d27935168e3e44553';
 
 // `node scripts/build-data.mjs audio` rebuilds only the native-audio manifests.
 const audioOnly = process.argv[2] === 'audio';
@@ -19,19 +28,13 @@ async function audioManifests() {
 
 const OUT = new URL('../src/data/ja/', import.meta.url);
 const OUT_KO = new URL('../src/data/ko/', import.meta.url);
-const PZDA_URL = (f) => `https://raw.githubusercontent.com/munhkuu/pzda/HEAD/assets/js/data/${f}.js`;
-const KANJI_URL = 'https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json';
-const VOCAB_URL = (n) => `https://raw.githubusercontent.com/jamsinclair/open-anki-jlpt-decks/main/src/n${n}.csv`;
-const KVG_URL = (cp) => `https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/${cp}.svg`;
+const PZDA_URL = (f) => `https://raw.githubusercontent.com/munhkuu/pzda/${PZDA_SHA}/assets/js/data/${f}.js`;
+const KANJI_URL = `https://raw.githubusercontent.com/davidluzgouveia/kanji-data/${KANJI_DATA_SHA}/kanji.json`;
+const VOCAB_URL = (n) => `https://raw.githubusercontent.com/jamsinclair/open-anki-jlpt-decks/${ANKI_JLPT_SHA}/src/n${n}.csv`;
+const KVG_URL = (cp) => `https://raw.githubusercontent.com/KanjiVG/kanjivg/${KANJIVG_SHA}/kanji/${cp}.svg`;
 
-async function text(url) {
-  for (let i = 0; i < 3; i++) {
-    const r = await fetch(url);
-    if (r.ok) return r.text();
-    if (r.status === 404) return null;
-  }
-  throw new Error('fetch failed ' + url);
-}
+/** Text of a URL (null on 404); retried with backoff and cached on disk. */
+const text = (url) => cachedText(url);
 
 function parseCsv(src) {
   const rows = []; let row = []; let cur = ''; let q = false;

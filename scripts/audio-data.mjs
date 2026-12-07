@@ -3,11 +3,11 @@
 //  - Tatoeba sentence audio (per-recording license, CC0 / CC BY 4.0 / CC BY-SA 4.0 only)
 // Audio files are NOT bundled: the app downloads them on demand or as a "native audio pack".
 // Invoked from build-data.mjs (`npm run data` or `node scripts/build-data.mjs audio`).
-import { writeFileSync, readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REFRESH, fetchRetry } from './net.mjs';
 
 const UA = 'learn-languages-data-builder/0.1 (open-source study app)';
 const API = 'https://commons.wikimedia.org/w/api.php';
@@ -15,14 +15,10 @@ const OPEN = /^(CC0|CC BY(-SA)? \d(\.\d)?|CC BY(-SA)? 4\.0|Public domain)$/i;
 
 async function api(params) {
   const url = API + '?' + new URLSearchParams({ format: 'json', ...params });
-  for (let i = 0; i < 8; i++) {
-    await new Promise((res) => setTimeout(res, 400)); // be polite to the Commons API
-    const r = await fetch(url, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA } });
-    if (r.ok) return r.json();
-    console.warn('commons API', r.status, 'retrying…');
-    await new Promise((res) => setTimeout(res, (Number(r.headers.get('retry-after')) || 10 * (i + 1)) * 1000));
-  }
-  throw new Error('commons api failed');
+  await new Promise((res) => setTimeout(res, 400)); // be polite to the Commons API
+  // Retries with exponential backoff, honors Retry-After, and fails fast on non-retryable 4xx.
+  const r = await fetchRetry(url, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA } });
+  return r.json();
 }
 
 const stripHtml = (s) => (s ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -60,10 +56,29 @@ async function linguaLibre(code) {
 
 const norm = (s) => s.normalize('NFKC').replace(/[\s、。，．,.!?！？「」"'…~〜・]/g, '');
 
+/** The Tatoeba step shells out to curl, tar and bzip2: check they exist before doing any work. */
+function requireTools(...tools) {
+  const missing = tools.filter((t) => spawnSync(t, ['--version'], { stdio: 'ignore' }).error);
+  if (missing.length) throw new Error(`Missing required tool(s): ${missing.join(', ')}. Install them and make sure they are on PATH (Windows: Git for Windows ships curl, tar and bzip2).`);
+}
+
 function tatoeba(lang) {
+  requireTools('curl', 'tar', 'bzip2');
   const dir = mkdtempSync(join(tmpdir(), 'tatoeba-'));
-  execSync(`curl -sL -o a.tar.bz2 https://downloads.tatoeba.org/exports/sentences_with_audio.tar.bz2 && tar xjf a.tar.bz2`, { cwd: dir });
-  execSync(`curl -sL -o s.tsv.bz2 https://downloads.tatoeba.org/exports/per_language/${lang}/${lang}_sentences.tsv.bz2 && bunzip2 -f s.tsv.bz2`, { cwd: dir });
+  try {
+    return readTatoeba(lang, dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true }); // always clean up the ~100 MB of temp files
+  }
+}
+
+function readTatoeba(lang, dir) {
+  const run = (cmd, args) => execFileSync(cmd, args, { cwd: dir, stdio: 'inherit' });
+  // -f: fail on HTTP errors instead of saving the error page; -sS: quiet but show errors; -L: follow redirects.
+  run('curl', ['-fsSL', '--retry', '3', '-o', 'a.tar.bz2', 'https://downloads.tatoeba.org/exports/sentences_with_audio.tar.bz2']);
+  run('tar', ['xjf', 'a.tar.bz2']);
+  run('curl', ['-fsSL', '--retry', '3', '-o', 's.tsv.bz2', `https://downloads.tatoeba.org/exports/per_language/${lang}/${lang}_sentences.tsv.bz2`]);
+  run('bzip2', ['-dkf', 's.tsv.bz2']);
   const audio = new Map();
   for (const line of readFileSync(`${dir}/sentences_with_audio.csv`, 'utf8').split('\n')) {
     const [sid, aid, user, license] = line.split('\t');
@@ -78,6 +93,9 @@ function tatoeba(lang) {
       license: a.license, author: a.user, speaker: a.user,
     });
   }
+  if (audio.size === 0 || byText.size === 0) {
+    throw new Error(`Tatoeba ${lang}: parsed ${audio.size} open-licensed audio rows and ${byText.size} sentences with audio. The export format may have changed; refusing to write an empty manifest.`);
+  }
   return byText;
 }
 
@@ -90,7 +108,11 @@ export async function buildAudio(lang, words, sentences, outUrl) {
   const code = lang === 'ja' ? 'jpn' : 'kor';
   const cacheFile = join(tmpdir(), `lingualibre-${code}.json`);
   let all;
-  try { all = JSON.parse(readFileSync(cacheFile, 'utf8')); } catch { all = await linguaLibre(code); writeFileSync(cacheFile, JSON.stringify(all)); }
+  // The Lingua Libre listing takes a long time to fetch, so it is cached in the temp dir; --refresh re-downloads it.
+  if (!REFRESH && existsSync(cacheFile)) {
+    try { all = JSON.parse(readFileSync(cacheFile, 'utf8')); } catch { all = undefined; }
+  }
+  if (!all) { all = await linguaLibre(code); writeFileSync(cacheFile, JSON.stringify(all)); }
   const ll = all.filter((x) => OPEN.test(x.license));
   const licenses = {}; for (const x of all) licenses[x.license] = (licenses[x.license] ?? 0) + 1;
   console.log(`${code} Lingua Libre licenses:`, JSON.stringify(licenses));

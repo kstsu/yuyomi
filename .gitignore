@@ -4,3 +4,11 @@ dist/
 .DS_Store
 # Whisper models are downloaded at runtime, never committed
 *.bin
+*.tsbuildinfo
+.env*
+coverage/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+# Download cache of the data scripts (scripts/net.mjs)
+.cache/

@@ -40,6 +40,7 @@ Other scripts:
 npm run dev     # frontend only in a browser (no mic transcription, tray or notifications)
 npm run build   # type-check + production frontend build
 npm test        # Vitest unit tests
+npm run lint    # ESLint (typescript-eslint + react-hooks)
 npm run data    # re-download and regenerate src/data/*/ from the upstream sources (needs internet)
 ```
 
@@ -66,6 +67,9 @@ Order (see `src/lib/audio.ts`, `chooseSource`):
 3. **OS speechSynthesis**, only if no engine is installed and a ja-JP / ko-KR voice exists.
 
 `npm run data` (or `node scripts/build-data.mjs audio` for just the audio manifests) re-matches recordings to the vocabulary and sentences.
+Upstream sources are pinned to commit SHAs (listed in `CREDITS.md`); downloads are cached in `.cache/`, pass `--refresh` to ignore the cache. The Tatoeba step needs `curl`, `tar` and `bzip2` on your PATH.
+
+`npm run lint` runs ESLint through `eslint-ts6-shim.cjs`: typescript-eslint does not support the TypeScript 7 compiler yet, so ESLint loads the TS 6 API from `@typescript/typescript6`. Remove the shim once typescript-eslint supports TS 7.
 
 ## Data storage
 
@@ -83,7 +87,7 @@ src/
   features/<feature>/  generic pages: dashboard, path, flashcards, vocab, grammar, listening, pronunciation, activity, settings, help, about, onboarding
   languages/
     types.ts           LanguageConfig interface
-    index.ts           registry
+    index.ts           registry: small metadata list plus lazy loaders (each language's data is a separate chunk)
     ja/                Japanese config, kana trainer, kanji browser, kana normalizer
     ko/                Korean config, Hangul trainer, hangul.ts (jamo, sound rules, romanization)
   data/ja, data/ko     curated JSON + grammar lessons
@@ -102,9 +106,9 @@ scripts/build-data.mjs regenerates src/data from upstream sources
    - `decks` and `cardView` for flashcards
    - the learning `path`, `pathIntro`, `faq`, `stats` and `credits`
    - any script-trainer pages as `modules` (they appear in the sidebar automatically)
-4. Register it in `src/languages/index.ts`.
+4. Register it in `src/languages/index.ts` (an entry in `LANGUAGES` and a lazy loader).
 5. Allow the Whisper language code in `src-tauri/src/whisper.rs` (`transcribe`).
-6. Add a font for the script if needed (`src/main.tsx`), and add unit tests for the normalizer and rules.
+6. Add a font for the script if needed (`src/fonts.css`), and add unit tests for the normalizer and rules.
 
 The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap and settings are generic and need no changes.
 
@@ -115,6 +119,8 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - kana conversion and pronunciation scoring
 - jamo decomposition, Korean sound-change rules, romanization and scoring
 - heatmap aggregation, streaks and month grids
+- progress-file validation and migration, save/load safety, audio playback races, SRS details
+- link opening, kana normalization with Whisper-style input
 - stroke checking
 
 ## Reporting issues
@@ -135,3 +141,19 @@ For questions and help, please use GitHub Discussions. The forms live in `.githu
 - Only about 50 Japanese N5 words have example sentences. All Korean words have one.
 - Korean stroke diagrams are simplified geometric shapes written for this app, not calligraphic references.
 - Whisper can mis-hear very short utterances, such as a single kana or letter. Speak a word, or the example syllable.
+
+## License
+
+The application code is released under the [MIT License](LICENSE).
+
+The bundled data keeps its own licenses (details in [CREDITS.md](CREDITS.md)):
+
+- **KanjiVG** stroke data: CC BY-SA 3.0
+- **KANJIDIC2 / JMdict** (EDRDG): CC BY-SA
+- **NIKL Korean learner vocabulary list**: Korea Open Government License (KOGL) Type 1
+- **Audio recordings** (Lingua Libre, Tatoeba): per file, shown next to the player
+
+Share-alike scope: `src/data/ja/strokes.json`, `src/data/ja/kanji.json` and `src/data/ja/vocab.json` are derived from CC BY-SA sources
+and stay under CC BY-SA when you redistribute them or build on them. The MIT license covers the rest of the code, not these data files.
+
+The app icons in `src-tauri/icons` (the green あ logo) were made for this project and are covered by its MIT license.
