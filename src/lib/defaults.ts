@@ -17,6 +17,8 @@ export function defaultState(): AppState {
       showRomaji: true,
       showFurigana: true,
       whisperModel: 'base',
+      audioSource: 'auto',
+      voices: { ja: 0, ko: 0 },
       onboarded: false,
     },
     progress: { ja: emptyProgress() },

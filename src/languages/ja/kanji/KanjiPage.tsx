@@ -73,7 +73,7 @@ export function KanjiReadings({ k }: { k: Kanji }) {
       <p><b>Kun'yomi:</b> <span className="jp">{k.kun.map(formatKun).join('、') || '—'}</span></p>
       {k.examples.length > 0 && <h3>Example words</h3>}
       {k.examples.map((e) => (
-        <div key={e.w} className="example-word"><JpText w={e.w} r={e.r} /><span className="muted">{e.m}</span><SpeakButton text={e.r} /></div>
+        <div key={e.w} className="example-word"><JpText w={e.w} r={e.r} /><span className="muted">{e.m}</span><SpeakButton text={e.r} nativeKey={e.w} /></div>
       ))}
     </div>
   );

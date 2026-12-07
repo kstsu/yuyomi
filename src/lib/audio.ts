@@ -1,0 +1,124 @@
+/**
+ * Audio playback with a fallback chain:
+ *   1. native-speaker recording (Lingua Libre / Tatoeba, downloaded on demand and cached)
+ *   2. offline voice engine (Supertonic via sherpa-onnx, downloaded on first use)
+ *   3. OS speechSynthesis, only if a voice for the language exists
+ * `chooseSource` is pure so it can be unit-tested.
+ */
+import type { NativeRecording, Settings } from './types';
+import { isTauri } from './storage';
+import { getVoice, ttsSupported } from './tts';
+
+export type AudioSource = 'native' | 'engine' | 'system' | 'none';
+
+export interface SourceInputs {
+  setting: Settings['audioSource'];
+  hasNative: boolean;
+  engineInstalled: boolean;
+  systemVoice: boolean;
+}
+
+export function chooseSource(i: SourceInputs): AudioSource[] {
+  const chain: AudioSource[] = [];
+  if (i.setting === 'auto' && i.hasNative) chain.push('native');
+  if (i.setting !== 'system' && i.engineInstalled) chain.push('engine');
+  if (i.systemVoice) chain.push('system');
+  return chain.length ? chain : ['none'];
+}
+
+export interface TtsStatus { installed: boolean; engine_bytes: number; cache_bytes: number; native_bytes: number; dir: string }
+export interface TtsProgress { stage: 'engine' | 'model'; downloaded: number; total: number }
+
+async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<T>(cmd, args);
+}
+
+let engineInstalled: boolean | null = null;
+export async function ttsStatus(): Promise<TtsStatus | null> {
+  if (!isTauri()) return null;
+  const s = await invoke<TtsStatus>('tts_status');
+  engineInstalled = s.installed;
+  return s;
+}
+
+export async function setupEngine(onProgress: (p: TtsProgress) => void): Promise<void> {
+  const { listen } = await import('@tauri-apps/api/event');
+  const un = await listen<TtsProgress>('tts-progress', (e) => onProgress(e.payload));
+  try { await invoke('tts_setup'); engineInstalled = true; } finally { un(); }
+}
+export async function deleteEngine(): Promise<void> { await invoke('tts_delete'); engineInstalled = false; }
+export async function clearNativeCache(): Promise<void> { await invoke('audio_clear_native'); }
+export async function cacheNative(url: string): Promise<void> { await invoke('audio_fetch', { url, cacheOnly: true }); }
+
+let current: HTMLAudioElement | null = null;
+function playBase64(b64: string, mime: string, rate: number): Promise<void> {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  current?.pause();
+  const a = new Audio(url);
+  a.playbackRate = rate;
+  current = a;
+  a.onended = () => URL.revokeObjectURL(url);
+  return a.play();
+}
+
+function speakSystem(text: string, locale: string, rate: number) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = locale;
+  u.rate = rate;
+  const v = getVoice(locale);
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+export interface PlayRequest {
+  /** What to pronounce (kana reading for Japanese words, so kanji are read correctly). */
+  text: string;
+  /** Surface form used to look up native recordings (defaults to text). */
+  key?: string;
+  lang: string;
+  locale: string;
+  rate?: number;
+}
+
+export interface PlayContext {
+  settings: Settings;
+  native: Record<string, NativeRecording[]>;
+}
+
+/** Plays audio and returns which source was used (or throws if none could play). */
+export async function play(req: PlayRequest, ctx: PlayContext): Promise<AudioSource> {
+  const rate = req.rate ?? 1;
+  const recs = ctx.native[req.key ?? req.text] ?? ctx.native[req.text];
+  if (isTauri() && engineInstalled === null) await ttsStatus().catch(() => null);
+  const chain = chooseSource({
+    setting: ctx.settings.audioSource,
+    hasNative: isTauri() && !!recs?.length,
+    engineInstalled: isTauri() && !!engineInstalled,
+    systemVoice: ttsSupported() && !!getVoice(req.locale),
+  });
+  let lastErr: unknown = null;
+  for (const src of chain) {
+    try {
+      if (src === 'native') {
+        const r = await invoke<{ base64: string; mime: string }>('audio_fetch', { url: recs![0].url });
+        await playBase64(r.base64, r.mime, rate);
+      } else if (src === 'engine') {
+        const voice = ctx.settings.voices[req.lang as 'ja' | 'ko'] ?? 0;
+        // Slow playback is synthesized slower rather than time-stretched.
+        const b64 = await invoke<string>('tts_speak', { text: req.text, lang: req.lang, voice, speed: rate });
+        await playBase64(b64, 'audio/wav', 1);
+      } else if (src === 'system') {
+        speakSystem(req.text, req.locale, rate * 0.9);
+      } else {
+        throw new Error('No audio available: download the offline voice in Settings → Audio.');
+      }
+      return src;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}

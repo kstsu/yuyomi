@@ -4,6 +4,7 @@ import { normalizeState } from '../../lib/defaults';
 import { LANGUAGES } from '../../languages';
 import type { LangId, Level, Settings } from '../../lib/types';
 import { isTauri } from '../../lib/storage';
+import { AudioSettings } from './AudioSettings';
 
 export function SettingsPage() {
   const { state, update } = useApp();
@@ -84,6 +85,7 @@ export function SettingsPage() {
         <p className="muted small">The reminder fires once a day if you haven't reached your goal. Closing the window keeps the app in the system tray so reminders still work; use the tray menu → Quit to exit.</p>
         <button className="btn small" onClick={testNotification}>Send a test notification</button>
       </div>
+      <AudioSettings />
       <div className="card form">
         <h2>Speech recognition</h2>
         <label>Whisper model{' '}

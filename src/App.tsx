@@ -1,7 +1,7 @@
-import { useEffect, useRef, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { AppProvider, useApp, useLang, updateLangProgress, type Page } from './lib/store';
 import { LANGUAGES } from './languages';
-import { setTtsLocale } from './lib/tts';
+import { setAudioContext } from './lib/tts';
 import { isTauri } from './lib/storage';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
@@ -30,7 +30,13 @@ const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'das
 function Shell() {
   const { state, ready, page, nav, update } = useApp();
   const { lang } = useLang();
-  useEffect(() => setTtsLocale(lang.ttsLocale), [lang.ttsLocale]);
+  useEffect(() => setAudioContext(lang.id, lang.ttsLocale, { settings: state.settings, native: lang.nativeAudio }), [lang, state.settings]);
+  const [audioErr, setAudioErr] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setAudioErr((e as CustomEvent<string>).detail);
+    window.addEventListener('audio-error', on);
+    return () => window.removeEventListener('audio-error', on);
+  }, []);
   useStudyTimer(page);
   useReminder();
   useEffect(() => {
@@ -78,7 +84,16 @@ function Shell() {
           {item('about', 'About')}
         </ul>
       </nav>
-      <main className="content" key={state.settings.language}><Comp /></main>
+      <main className="content" key={state.settings.language}>
+        {audioErr && (
+          <div className="banner error" role="alert">
+            Couldn't play audio: {audioErr}
+            <button className="btn small" onClick={() => { setAudioErr(null); nav('settings'); }}>Audio settings</button>
+            <button className="btn small" onClick={() => setAudioErr(null)}>Dismiss</button>
+          </div>
+        )}
+        <Comp />
+      </main>
       {!state.settings.onboarded && <Onboarding />}
     </div>
   );

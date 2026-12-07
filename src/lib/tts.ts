@@ -28,17 +28,21 @@ export function waitForVoice(locale: string, timeoutMs = 2000): Promise<SpeechSy
   });
 }
 
-let currentLocale = 'ja-JP';
-/** The app sets this when the active language changes. */
-export function setTtsLocale(locale: string) { currentLocale = locale; }
+import type { PlayContext } from './audio';
 
-export function speak(text: string, rate = 0.9, locale = currentLocale): void {
-  if (!ttsSupported()) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = locale;
-  u.rate = rate;
-  const v = getVoice(locale);
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
+let currentLocale = 'ja-JP';
+let currentLang = 'ja';
+let ctx: PlayContext | null = null;
+/** The app sets the active language and audio settings here. */
+export function setTtsLocale(locale: string) { currentLocale = locale; }
+export function setAudioContext(lang: string, locale: string, c: PlayContext) { currentLang = lang; currentLocale = locale; ctx = c; }
+
+/**
+ * Play `text` with the best available source (native recording → offline voice → OS voice).
+ * `key` is the written form used to find a native recording (e.g. 食べる while text is たべる).
+ */
+export function speak(text: string, rate = 1, key?: string): void {
+  if (!ctx) return;
+  import('./audio').then(({ play }) => play({ text, key, lang: currentLang, locale: currentLocale, rate }, ctx!))
+    .catch((e) => window.dispatchEvent(new CustomEvent('audio-error', { detail: String(e?.message ?? e) })));
 }

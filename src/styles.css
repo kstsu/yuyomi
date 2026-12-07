@@ -223,3 +223,5 @@ details > summary { cursor: pointer; }
 :lang(ko) { font-family: "Noto Sans KR", "Malgun Gothic", var(--font); word-break: keep-all; }
 :lang(ja) { font-family: "Noto Sans JP", "Yu Gothic UI", var(--font); }
 .example-word { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-bottom: 6px; }
+.credit { font-size: 0.75rem; color: var(--muted); text-decoration: none; margin-left: 4px; }
+.credit:hover { color: var(--info); text-decoration: underline; }

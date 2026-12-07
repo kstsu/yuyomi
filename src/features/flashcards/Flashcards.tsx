@@ -104,11 +104,11 @@ export function Flashcards() {
         <div className={`fc-front jp ${content.frontLarge ? 'xxl' : 'xl'}`} lang={lang.id}>{content.front}</div>
         {shown && (
           <div className="fc-back">
-            <div className="row center"><JpText w={content.word} r={content.reading} size="lg" /><SpeakButton text={content.speak} /></div>
+            <div className="row center"><JpText w={content.word} r={content.reading} size="lg" /><SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit /></div>
             <p className="meaning">{content.meaning}</p>
             {content.example && (
               <div className="example">
-                <div className="row center"><span className="jp" lang={lang.id}>{content.example.text}</span><SpeakButton text={content.example.text} /></div>
+                <div className="row center"><span className="jp" lang={lang.id}>{content.example.text}</span><SpeakButton text={content.example.reading && lang.id === 'ja' ? content.example.reading : content.example.text} nativeKey={content.example.text} credit /></div>
                 {state.settings.showFurigana && content.example.reading && content.example.reading !== content.example.text && <div className="muted jp small">{content.example.reading}</div>}
                 {state.settings.showRomaji && <div className="muted small">{lang.romanize(content.example.reading ?? content.example.text)}</div>}
                 <div className="muted">{content.example.en}</div>

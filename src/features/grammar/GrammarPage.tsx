@@ -71,7 +71,7 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
         <h2>Examples</h2>
         {lesson.examples.map((e) => (
           <div key={e.ja} className="example">
-            <div className="row"><span className="jp lg" lang={lang.id}>{e.ja}</span><SpeakButton text={e.ja} /></div>
+            <div className="row"><span className="jp lg" lang={lang.id}>{e.ja}</span><SpeakButton text={e.ja} credit /></div>
             {state.settings.showRomaji && <div className="romaji">{e.r}</div>}
             <div className="muted">{e.en}</div>
           </div>

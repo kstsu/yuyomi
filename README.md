@@ -11,7 +11,7 @@ Tauri 2, React and TypeScript.
 - **Content**:
   - Japanese: JLPT N5 and N4 vocabulary (1,384 words), 245 kanji with readings, example words and stroke order, and 27 N5 grammar lessons.
   - Korean: 3,011 words with example sentences (beginner and intermediate) and 24 beginner grammar lessons.
-- **Listening** quizzes using your OS text-to-speech voices.
+- **Audio that doesn't depend on Windows voices**: native-speaker recordings (Lingua Libre, Tatoeba) where available, then a free offline voice engine (Supertonic 3, Japanese + Korean) downloaded on first use, then OS voices as a last resort. Listening quizzes use the same chain.
 - **Pronunciation check** with local Whisper, offline and free. It scores 0–100 and marks each sound (Japanese morae, Korean letters).
 - **Activity heatmap** in the style of GitHub, with Year, Month and Day views. Also streaks, daily goal rings and totals. You can view one language or all of them.
 - System **tray** icon ("Study now"), a daily **reminder** notification, **levels**, and progress export and import as JSON.
@@ -22,7 +22,7 @@ Tauri 2, React and TypeScript.
 2. **Rust** (stable, MSVC toolchain) — https://rustup.rs → run `rustup-init.exe`, accept the default `x86_64-pc-windows-msvc`.
 3. **Microsoft C++ Build Tools** — https://visualstudio.microsoft.com/visual-cpp-build-tools/ → select **"Desktop development with C++"** (MSVC + Windows 10/11 SDK).
 4. **WebView2 Runtime** — already included in Windows 11.
-5. **Japanese / Korean voices** for audio: Settings → Time & language → Language & region → Add a language → 日本語 and/or 한국어, with "Text-to-speech" checked. Restart the app afterwards.
+5. (Optional) Windows Japanese/Korean speech voices are only a last-resort fallback. The app downloads its own offline voice instead (Settings → Audio).
 
 See also https://tauri.app/start/prerequisites/.
 
@@ -52,6 +52,20 @@ npm run data    # re-download and regenerate src/data/*/ from the upstream sourc
    - **Japanese:** the target's kana reading and the transcript are converted to hiragana with WanaKana (katakana and romaji too, and ー is expanded). For kanji targets the stored reading is used, and a transcript that matches the kanji spelling is mapped to the reading. They are then split into morae and compared with Levenshtein distance.
    - **Korean:** both sides are converted to their **pronunciation form**. The rules are liaison 연음, nasal assimilation 비음화, ㄹ assimilation, ㅎ aspiration and dropping, palatalization, final-consonant neutralization and tensification. Then they are split into letters (jamo) and compared. Correct speech is not marked wrong just because the spelling differs from the sound (한국말 = [한궁말]).
    - Score = 100 × (1 − distance / max length). Each unit is marked ok / wrong / missing / extra. You can replay the TTS reference and your own recording.
+
+## How audio works
+
+Order (see `src/lib/audio.ts`, `chooseSource`):
+1. **Native recording.** `src/data/<lang>/audio.json` maps words and sentences to openly licensed recordings with speaker credits. These are Lingua Libre files on Wikimedia Commons and Tatoeba audio; NC/ND licenses are excluded. Files are fetched on demand by the Rust command `audio_fetch` (host allowlist: upload.wikimedia.org, tatoeba.org) and cached in `%APPDATA%\com.learnjapanese.desktop\native-audio\`. Settings → Audio → "Download native audio pack" fetches them all for offline use.
+2. **Offline voice engine.** [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (int8 ONNX, 31 languages including Japanese and Korean, 10 voices) runs through the sherpa-onnx C API.
+   - Rust loads `sherpa-onnx-c-api.dll` at runtime with `libloading` (`src-tauri/src/sherpa.rs`). The CLI isn't used because it receives its text through the ANSI code page on Windows, which turns Japanese/Korean into `???`.
+   - First use downloads the runtime (~32 MB) and the model (~129 MB), with a progress bar. They unpack to ~170 MB in `...\tts\`.
+   - Generated audio is cached as WAV in `...\tts-cache\`, keyed by model, language, voice, speed and text.
+   - Japanese words are spoken from their kana reading, so kanji are read correctly.
+   - You can download or delete it, and see the disk size, in Settings → Audio.
+3. **OS speechSynthesis**, only if no engine is installed and a ja-JP / ko-KR voice exists.
+
+`npm run data` (or `node scripts/build-data.mjs audio` for just the audio manifests) re-matches recordings to the vocabulary and sentences.
 
 ## Data storage
 

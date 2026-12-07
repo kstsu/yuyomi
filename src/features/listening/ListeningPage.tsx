@@ -6,6 +6,7 @@ import { JpText } from '../../components/common';
 
 type Mode = 'meaning' | 'type' | 'sentence';
 interface Item { audio: string; display: string; reading: string; answer: string }
+// audio = text to synthesize (kana reading where it helps); display = written form, also the native-recording key.
 
 function shuffle<T>(a: T[]): T[] {
   const b = [...a];
@@ -25,7 +26,7 @@ export function ListeningPage() {
   const pool: Item[] = useMemo(() => {
     if (mode === 'sentence') {
       const s = [
-        ...lang.vocab.filter((v) => v.ex).map((v) => ({ audio: v.ex!.s, display: v.ex!.s, reading: v.ex!.r, answer: v.ex!.en })),
+        ...lang.vocab.filter((v) => v.ex).map((v) => ({ audio: lang.id === 'ja' ? v.ex!.r : v.ex!.s, display: v.ex!.s, reading: v.ex!.r, answer: v.ex!.en })),
         ...lang.grammar.flatMap((g) => g.examples.map((e) => ({ audio: e.ja, display: e.ja, reading: e.ja, answer: e.en }))),
       ];
       return s;
@@ -45,7 +46,7 @@ export function ListeningPage() {
   };
   const next = () => { setResult(null); setInput(''); setN((x) => x + 1); };
   // Auto-play each new item.
-  useEffect(() => { if (item) speak(item.audio); }, [item]);
+  useEffect(() => { if (item) speak(item.audio, 1, item.display); }, [item]);
 
   if (!item) return <section><h1>Listening</h1><p>No items for this level yet.</p></section>;
 
@@ -60,8 +61,8 @@ export function ListeningPage() {
       </div>
       <div className="card quiz">
         <p className="muted">Score {score.right}/{score.total}</p>
-        <button className="btn primary big-play" onClick={() => speak(item.audio)} autoFocus aria-label="Play audio">▶ Play</button>
-        <button className="btn small" onClick={() => speak(item.audio, 0.6)}>Slow</button>
+        <button className="btn primary big-play" onClick={() => speak(item.audio, 1, item.display)} autoFocus aria-label="Play audio">▶ Play</button>
+        <button className="btn small" onClick={() => speak(item.audio, 0.7, item.display)}>Slow</button>
         {mode === 'type' ? (
           <form onSubmit={(e) => {
             e.preventDefault();

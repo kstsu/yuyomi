@@ -16,11 +16,28 @@ export function JpText({ w, r, size }: { w: string; r: string; size?: 'lg' | 'xl
   );
 }
 
-export function SpeakButton({ text, label = 'Play audio' }: { text: string; label?: string }) {
+/** Plays `text`; `nativeKey` (the written form) is used to find a native-speaker recording. */
+export function SpeakButton({ text, nativeKey, label = 'Play audio', credit = false }: { text: string; nativeKey?: string; label?: string; credit?: boolean }) {
   return (
-    <button type="button" className="icon-btn" onClick={() => speak(text)} aria-label={`${label}: ${text}`} title={label}>
+    <>
+    <button type="button" className="icon-btn" onClick={() => speak(text, 1, nativeKey)} aria-label={`${label}: ${text}`} title={label}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
     </button>
+    {credit && <NativeCredit k={nativeKey ?? text} />}
+    </>
+  );
+}
+
+/** Speaker credit for a native recording, if one exists for this text. */
+export function NativeCredit({ k }: { k: string }) {
+  const { state } = useApp();
+  const { lang } = useLang();
+  const rec = lang.nativeAudio[k]?.[0];
+  if (!rec || state.settings.audioSource !== 'auto') return null;
+  return (
+    <a className="credit" href={rec.page} target="_blank" rel="noreferrer" title={`Native recording from ${rec.src}`}>
+      Recording: {rec.speaker || rec.author} · {rec.license} · {rec.src}
+    </a>
   );
 }
 

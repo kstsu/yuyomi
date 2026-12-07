@@ -1,6 +1,8 @@
 import { toHiragana, toRomaji } from 'wanakana';
 import type { LanguageConfig } from '../types';
 import { GRAMMAR } from '../../data/ja/grammar';
+import nativeAudio from '../../data/ja/audio.json';
+import type { NativeRecording } from '../../lib/types';
 import { GREETINGS, VOCAB, kanjiById, kanjiCardId, kanjiFor, kanjiSpeakReading, vocabById, vocabCardId, vocabFor } from './content';
 import { normalizeKana, toMorae } from './normalize';
 import { JA_PATH } from './path';
@@ -31,6 +33,7 @@ export const japanese: LanguageConfig = {
   romanize: (r) => toRomaji(r),
   toNativeInput: (s) => toHiragana(s, { passRomaji: false }),
   vocab: VOCAB,
+  nativeAudio: nativeAudio as Record<string, NativeRecording[]>,
   vocabFor,
   vocabCardId,
   decks: [
@@ -39,9 +42,9 @@ export const japanese: LanguageConfig = {
   ],
   cardView: (id) => {
     const v = vocabById.get(id);
-    if (v) return { front: v.w, word: v.w, reading: v.r, meaning: v.m, speak: v.r, example: v.ex && { text: v.ex.s, reading: v.ex.r, en: v.ex.en } };
+    if (v) return { front: v.w, word: v.w, reading: v.r, meaning: v.m, speak: v.r, speakKey: v.w, example: v.ex && { text: v.ex.s, reading: v.ex.r, en: v.ex.en } };
     const k = kanjiById.get(id);
-    if (k) return { front: k.k, frontLarge: true, word: k.k, reading: kanjiSpeakReading(k), meaning: k.meanings.join(', '), speak: kanjiSpeakReading(k), extra: <KanjiCardExtra k={k} /> };
+    if (k) return { front: k.k, frontLarge: true, word: k.k, reading: kanjiSpeakReading(k), meaning: k.meanings.join(', '), speak: kanjiSpeakReading(k), speakKey: kanjiSpeakReading(k), extra: <KanjiCardExtra k={k} /> };
     return null;
   },
   grammar: GRAMMAR,

@@ -29,6 +29,21 @@ The kanji example words are vocabulary entries from the list above that contain 
 Grade A is treated as TOPIK 1–2 and grade B as TOPIK 3–4. This is an estimate (PZDA's mapping); the
 NIKL list has grades, not TOPIK levels.
 
+## Audio
+
+### Native-speaker recordings (not bundled; downloaded on demand)
+- **Lingua Libre** word recordings hosted on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation-jpn)
+  ([Korean](https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation-kor)). Only files licensed CC0, CC BY or CC BY-SA are used.
+- **Tatoeba** sentence audio ([tatoeba.org](https://tatoeba.org)). Only recordings licensed CC0 1.0, CC BY 4.0 or CC BY-SA 4.0 are used. NC/ND recordings are skipped.
+- Each recording's speaker, license and source page are stored in `src/data/<lang>/audio.json`. The app shows them next to the play button and links to the file page.
+  The recordings keep their original licenses and are not modified.
+
+### Offline voice engine (downloaded on first use, not bundled)
+- [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone Inc. The sample code is MIT; the **model is under the OpenRAIL-M license**,
+  which allows use and redistribution but carries use-based restrictions (no harmful or deceptive uses, e.g. impersonation).
+  The model is downloaded from the [sherpa-onnx tts-models release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models) (int8 ONNX export).
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) runtime with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
+
 ## Software
 
 - [Tauri](https://tauri.app) (MIT/Apache-2.0), [React](https://react.dev) (MIT), [Vite](https://vite.dev) (MIT)

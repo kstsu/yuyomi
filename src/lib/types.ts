@@ -12,6 +12,10 @@ export interface Settings {
   showRomaji: boolean; // "romanization" generically
   showFurigana: boolean; // "reading aids" generically
   whisperModel: 'base' | 'small';
+  /** auto = native recording → offline voice engine → OS voice; engine = skip native recordings; system = OS voices only. */
+  audioSource: 'auto' | 'engine' | 'system';
+  /** Offline voice engine speaker per language (0–9). */
+  voices: Partial<Record<LangId, number>>;
   onboarded: boolean;
 }
 
@@ -76,4 +80,15 @@ export interface Kanji {
   on: string[];
   kun: string[];
   examples: { w: string; r: string; m: string }[];
+}
+
+/** One openly licensed native-speaker recording (see scripts/audio-data.mjs). */
+export interface NativeRecording {
+  url: string;
+  page: string;
+  license: string;
+  author: string;
+  speaker: string;
+  src: 'Lingua Libre' | 'Tatoeba';
+  b?: number;
 }

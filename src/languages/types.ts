@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { AppState, LangId, LangProgress, Level, Vocab } from '../lib/types';
+import type { AppState, LangId, LangProgress, Level, NativeRecording, Vocab } from '../lib/types';
 
 /** Exam level, e.g. JLPT N5 (rank 5) or TOPIK 1. */
 export interface ExamLevel { rank: number; label: string }
@@ -30,6 +30,8 @@ export interface CardView {
   /** Language-specific extras on the back (e.g. kanji readings + stroke order). */
   extra?: ReactNode;
   speak: string;
+  /** Written form for native-recording lookup. */
+  speakKey?: string;
 }
 
 export interface Deck { id: string; label: string; cardIds: (level: Level) => string[] }
@@ -75,6 +77,8 @@ export interface LanguageConfig {
   /** Convert typed input (e.g. romaji) to the native phonetic script. */
   toNativeInput: (input: string) => string;
   vocab: Vocab[];
+  /** Native-speaker recordings keyed by written form (word or sentence). */
+  nativeAudio: Record<string, NativeRecording[]>;
   vocabFor: (level: Level) => Vocab[];
   decks: Deck[];
   cardView: (cardId: string) => CardView | null;

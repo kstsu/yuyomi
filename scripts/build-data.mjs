@@ -1,6 +1,21 @@
 // Regenerates src/data/ja/*.json from openly-licensed upstream sources.
 // Run: npm run data   (needs internet). See CREDITS.md for licenses.
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { buildAudio } from './audio-data.mjs';
+
+// `node scripts/build-data.mjs audio` rebuilds only the native-audio manifests.
+const audioOnly = process.argv[2] === 'audio';
+if (audioOnly) { await audioManifests(); process.exit(0); }
+
+async function audioManifests() {
+  const grammarSentences = (file) => [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/\{ ja: '((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]);
+  for (const lang of ['ja', 'ko']) {
+    const dir = new URL(`../src/data/${lang}/`, import.meta.url);
+    const vocab = JSON.parse(readFileSync(new URL('vocab.json', dir), 'utf8'));
+    const sentences = [...new Set([...vocab.filter((v) => v.ex).map((v) => v.ex.s), ...grammarSentences(`../src/data/${lang}/grammar.ts`)])];
+    await buildAudio(lang, vocab, sentences, new URL('audio.json', dir));
+  }
+}
 
 const OUT = new URL('../src/data/ja/', import.meta.url);
 const OUT_KO = new URL('../src/data/ko/', import.meta.url);
@@ -106,3 +121,5 @@ async function worker() {
 await Promise.all(Array.from({ length: 12 }, worker));
 writeFileSync(new URL('strokes.json', OUT), JSON.stringify(strokes));
 console.log('strokes', Object.keys(strokes).length, 'of', chars.length);
+
+await audioManifests();

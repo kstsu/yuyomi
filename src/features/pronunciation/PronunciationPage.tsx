@@ -6,7 +6,7 @@ import { scorePronunciation, type PronunciationResult } from '../../lib/scoring'
 import { speak } from '../../lib/tts';
 import { isTauri } from '../../lib/storage';
 import { VoiceCheck } from '../../components/VoiceCheck';
-import { JpText, ProgressBar } from '../../components/common';
+import { JpText, NativeCredit, ProgressBar } from '../../components/common';
 
 export function PronunciationPage() {
   const { state, params } = useApp();
@@ -71,9 +71,10 @@ export function PronunciationPage() {
         <p className="muted">Say this:</p>
         <div lang={lang.id}><JpText w={target.text} r={target.reading} size="xl" /></div>
         {target.meaning && <p className="muted">{target.meaning}</p>}
+        <NativeCredit k={target.text} />
         <div className="row center">
-          <button className="btn" onClick={() => speak(target.reading)}>▶ Native reference</button>
-          <button className="btn" onClick={() => speak(target.reading, 0.6)}>Slow</button>
+          <button className="btn" onClick={() => speak(target.reading, 1, target.text)}>▶ Reference audio</button>
+          <button className="btn" onClick={() => speak(target.reading, 0.7, target.text)}>Slow</button>
           <button className="btn" onClick={random}>Another word</button>
         </div>
       </div>
@@ -119,7 +120,7 @@ export function PronunciationPage() {
           </div>
           <p className="muted small"><span className="unit ok">ok</span> <span className="unit wrong">wrong</span> <span className="unit missing">missing</span> <span className="unit extra">extra</span></p>
           <div className="row">
-            <button className="btn" onClick={() => speak(target.reading)}>▶ Reference</button>
+            <button className="btn" onClick={() => speak(target.reading, 1, target.text)}>▶ Reference</button>
             {myAudio && <audio controls src={myAudio} aria-label="Your recording" />}
           </div>
         </div>

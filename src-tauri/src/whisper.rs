@@ -66,9 +66,21 @@ pub fn whisper_status(app: AppHandle, model: String) -> Result<WhisperStatus, St
     })
 }
 
+pub(crate) fn http() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent("learn-languages-desktop/0.1 (open-source study app)")
+        .build()
+        .map_err(|e| e.to_string())
+}
+
 async fn download(app: &AppHandle, url: &str, dest: &Path, stage: &str) -> Result<(), String> {
+    download_with_event(app, url, dest, stage, "whisper-progress").await
+}
+
+/// Streams `url` to `dest` (via a .part file), emitting progress events named `event`.
+pub(crate) async fn download_with_event(app: &AppHandle, url: &str, dest: &Path, stage: &str, event: &str) -> Result<(), String> {
     let tmp = dest.with_extension("part");
-    let resp = reqwest::get(url).await.map_err(|e| e.to_string())?;
+    let resp = http()?.get(url).send().await.map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!("download failed: HTTP {} for {url}", resp.status()));
     }
@@ -84,7 +96,7 @@ async fn download(app: &AppHandle, url: &str, dest: &Path, stage: &str) -> Resul
         if downloaded - last_emit > 512 * 1024 || downloaded == total {
             last_emit = downloaded;
             let _ = app.emit(
-                "whisper-progress",
+                event,
                 Progress { stage: stage.into(), downloaded, total },
             );
         }

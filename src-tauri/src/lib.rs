@@ -1,3 +1,5 @@
+mod sherpa;
+mod tts;
 mod whisper;
 
 use tauri::{
@@ -22,10 +24,17 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
+        .manage(tts::TtsState::default())
         .invoke_handler(tauri::generate_handler![
             whisper::whisper_status,
             whisper::whisper_setup,
-            whisper::transcribe
+            whisper::transcribe,
+            tts::tts_status,
+            tts::tts_setup,
+            tts::tts_delete,
+            tts::tts_speak,
+            tts::audio_fetch,
+            tts::audio_clear_native
         ])
         .setup(|app| {
             let study = MenuItem::with_id(app, "study", "Study now", true, None::<&str>)?;

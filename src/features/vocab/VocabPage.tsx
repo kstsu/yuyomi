@@ -54,7 +54,7 @@ export function VocabPage() {
                 <td>{v.m}{v.ex && <div className="muted small" lang={lang.id}>{v.ex.s} — {v.ex.en}</div>}</td>
                 <td><span className="chip">{examLabel(v.level)}</span></td>
                 <td className="actions">
-                  <SpeakButton text={v.r} />
+                  <SpeakButton text={v.r} nativeKey={v.w} />
                   <PracticeButton text={v.w} reading={v.r} meaning={v.m} />
                   <button className="btn small" disabled={!!progress.cards[id]} onClick={() => updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: newCard() } }))}>
                     {progress.cards[id] ? 'In deck' : 'Learn'}
