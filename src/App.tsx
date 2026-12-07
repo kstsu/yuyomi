@@ -1,8 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
-import {
-  BookOpenText, CalendarDots, Cards, GearSix, Headphones, House, Info, Microphone, Notebook, Path, PenNib, Question, TextAa,
-  WarningCircle, IconContext, type Icon,
-} from './components/icons';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { WarningCircle, IconContext } from './components/icons';
 import { AppProvider, useApp, useLang, updateLangProgress, type Page } from './lib/store';
 import { LANGUAGES } from './languages';
 import { setAudioContext } from './lib/tts';
@@ -10,12 +7,16 @@ import { isTauri } from './lib/storage';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import { accentVars } from './lib/color';
+import { MAIN_SECTIONS, landingPage, railSections, sectionOf, type RailSection, type SectionId } from './lib/nav';
 import type { LangId, Theme } from './lib/types';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { Onboarding } from './features/onboarding/Onboarding';
 import { Recovery } from './components/Recovery';
 import { PageSkeleton } from './components/common';
-import { MotionButton, NavPill, PageTransition, Skel } from './components/motion';
+import { MotionButton, PageTransition, Skel } from './components/motion';
+import { TitleBar } from './components/TitleBar';
+import { Rail } from './components/Rail';
+import { SubNav } from './components/SubNav';
 
 // Everything except the home page is split into its own chunk and fetched when first opened.
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -39,32 +40,36 @@ const PAGES: Record<string, ComponentType> = {
 
 const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard']);
 
-/** One icon per page (Phosphor, regular weight everywhere). Language modules are looked up by id. */
-const NAV_ICONS: Record<string, Icon> = {
-  dashboard: House, path: Path, flashcards: Cards, vocab: BookOpenText, grammar: Notebook, listening: Headphones,
-  pronunciation: Microphone, activity: CalendarDots, settings: GearSix, help: Question, about: Info,
-  'ja-kana': TextAa, 'ja-kanji': PenNib, 'ko-hangul': TextAa,
-};
-
 /** Icons inherit the text size and are hidden from screen readers (the visible label names the control). */
 const ICONS = { weight: 'regular', size: '1em', 'aria-hidden': true } as const;
 
-/** Before settings and language data are ready: the app's shape, without content. */
+/** Before settings and language data are ready: the app's shape (content and rail), without content. */
 const ShellSkeleton = () => (
-  <div className="skeleton-shell" role="status" aria-label="Loading">
-    <aside>{[60, 80, 70, 75, 65, 70, 80, 60].map((w, i) => <Skel key={i} className="line" style={{ width: `${w}%` }} />)}</aside>
-    <div><PageSkeleton /></div>
+  <div className="app skeleton-shell" role="status" aria-label="Loading">
+    <div className="content"><PageSkeleton /></div>
+    <aside className="rail">{[0, 1, 2, 3, 4, 5, 6].map((i) => <Skel key={i} className="rail-skel" />)}</aside>
   </div>
 );
 
+/** The window: a title bar the app draws itself, then whatever state the app is in. */
 function Shell() {
-  const { ready, activeLang, langError, loadProblem, page, nav } = useApp();
+  const { ready, state } = useApp();
+  const meta = LANGUAGES.find((l) => l.id === state.settings.language) ?? LANGUAGES[0];
+  useTheme();
+  return (
+    <div className="window">
+      <TitleBar title={`Learn ${meta.name}`} />
+      {ready ? <Body /> : <ShellSkeleton />}
+    </div>
+  );
+}
+
+function Body() {
+  const { activeLang, langError, loadProblem, page, nav } = useApp();
   useStudyTimer(page);
   useReminder();
   useNavigateEvent(nav);
-  useTheme();
 
-  if (!ready) return <ShellSkeleton />;
   if (loadProblem) return <Recovery />;
   if (langError && !activeLang) return <div className="content"><div className="banner error" role="alert"><WarningCircle />The language data could not be loaded: {langError}</div></div>;
   if (!activeLang) return <ShellSkeleton />;
@@ -83,60 +88,56 @@ function Loaded() {
     return () => window.removeEventListener('audio-error', on);
   }, []);
 
-  const Comp = PAGES[page] ?? lang.modules.find((m) => m.id === page)?.component ?? Dashboard;
+  // Sections of the rail; pages this build does not have are left out.
+  const sections = useMemo(() => railSections(lang.modules)
+    .map((s) => ({ ...s, pages: s.pages.filter((p) => p.id in PAGES || lang.modules.some((m) => m.id === p.id)) }))
+    .filter((s) => s.pages.length > 0), [lang.modules]);
+  const section = sectionOf(sections, page);
+  const lastVisited = useRef<Partial<Record<SectionId, string>>>({});
+  useEffect(() => { lastVisited.current[section.id] = page; }, [section.id, page]);
+  const pick = useCallback((s: RailSection) => nav(s.id === section.id ? s.pages[0].id : landingPage(s, lastVisited.current)), [nav, section.id]);
+  useSectionShortcuts(sections, pick);
 
-  const item = (id: Page, label: string) => {
-    const NavIcon = NAV_ICONS[id] ?? TextAa;
-    return (
-      <li key={id}><MotionButton className={page === id ? 'nav-item active' : 'nav-item'} aria-current={page === id ? 'page' : undefined} onClick={() => nav(id)}>{page === id && <NavPill />}<NavIcon /><span>{label}</span></MotionButton></li>
-    );
-  };
+  const Comp = PAGES[page] ?? lang.modules.find((m) => m.id === page)?.component ?? Dashboard;
+  const setLanguage = (id: LangId) => update((s) => ({ ...s, settings: { ...s.settings, language: id } }));
 
   return (
     <div className="app">
-      <nav className="sidebar" aria-label="Main">
-        <div className="brand"><span className="logo" lang={lang.id}>{lang.nativeName.slice(0, 1)}</span> Learn {lang.name}</div>
-        <label className="lang-switch">
-          <span>Language</span>
-          <select value={state.settings.language} onChange={(e) => update((s) => ({ ...s, settings: { ...s.settings, language: e.target.value as LangId } }))}>
-            {LANGUAGES.map((l) => <option key={l.id} value={l.id} disabled={!l.available}>{l.nativeName} {l.name}{l.available ? '' : ' (coming soon)'}</option>)}
-          </select>
-        </label>
-        <ul>
-          {item('dashboard', 'Home')}
-          {item('path', 'Learning path')}
-        </ul>
-        <h2 className="nav-h">Study</h2>
-        <ul>
-          {lang.modules.map((m) => item(m.id, m.label))}
-          {item('flashcards', 'Flashcards')}
-          {item('vocab', 'Vocabulary')}
-          {item('grammar', 'Grammar')}
-          {item('listening', 'Listening')}
-          {item('pronunciation', 'Pronunciation')}
-        </ul>
-        <h2 className="nav-h">You</h2>
-        <ul>
-          {item('activity', 'Activity')}
-          {item('settings', 'Settings')}
-          {item('help', 'Help')}
-          {item('about', 'About')}
-        </ul>
-      </nav>
-      <main className="content" key={lang.id}>
-        {audioErr && (
-          <div className="banner error" role="alert">
-            <WarningCircle />
-            <span className="banner-body">The audio could not be played: {audioErr}</span>
-            <MotionButton className="btn small" onClick={() => { setAudioErr(null); nav('settings'); }}>Audio settings</MotionButton>
-            <MotionButton className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</MotionButton>
-          </div>
-        )}
-        <PageTransition id={page}><Suspense fallback={<PageSkeleton />}><Comp /></Suspense></PageTransition>
+      <main className="content" key={lang.id} aria-label={section.label}>
+        <div className="content-inner">
+          {audioErr && (
+            <div className="banner error" role="alert">
+              <WarningCircle />
+              <span className="banner-body">The audio could not be played: {audioErr}</span>
+              <MotionButton className="btn small" onClick={() => { setAudioErr(null); nav('settings'); }}>Audio settings</MotionButton>
+              <MotionButton className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</MotionButton>
+            </div>
+          )}
+          <SubNav section={section} page={page} onPick={(id) => nav(id)} />
+          <PageTransition id={page}><Suspense fallback={<PageSkeleton />}><Comp /></Suspense></PageTransition>
+        </div>
       </main>
+      <Rail sections={sections} active={section.id} langId={lang.id} languages={LANGUAGES} onPick={pick} onLanguage={setLanguage} />
       {!state.settings.onboarded && <Onboarding />}
     </div>
   );
+}
+
+/** Ctrl+1 to Ctrl+7 open the seven rail sections from anywhere. */
+function useSectionShortcuts(sections: RailSection[], pick: (s: RailSection) => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) return;
+      const n = Number(e.key);
+      if (!Number.isInteger(n) || n < 1 || n > MAIN_SECTIONS.length) return;
+      const s = sections.find((x) => x.id === MAIN_SECTIONS[n - 1]);
+      if (!s) return;
+      e.preventDefault();
+      pick(s);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sections, pick]);
 }
 
 /** The tray menu emits "navigate"; the async listen() may resolve after the component is already gone. */

@@ -32,7 +32,7 @@ export function Onboarding() {
         {step === 0 && (
           <>
             <h1 id="ob-title">Welcome! Which language do you want to start with?</h1>
-            <p className="muted">You can study both. Each language keeps its own progress, and you can switch at any time from the sidebar or Settings.</p>
+            <p className="muted">You can study both. Each language keeps its own progress, and you can switch at any time with the language button at the top right, or in Settings.</p>
             <div className="radio-cards">
               {LANGUAGES.map((l) => (
                 <label key={l.id} className={`radio-card ${s.language === l.id ? 'sel' : ''} ${l.available ? '' : 'disabled'}`}>
