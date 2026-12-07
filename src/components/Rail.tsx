@@ -63,7 +63,7 @@ export function Rail({ sections, active, langId, languages, onPick, onLanguage }
                 onClick={() => { onPick(s); hide(); }}
                 onMouseEnter={(e) => show(e.currentTarget, s, keys)} onFocus={(e) => showOnFocus(e.currentTarget, s, keys)} onBlur={hide}>
                 {isActive && <RailSeal />}
-                <span className="rail-glyph" lang={langId} aria-hidden="true">{s.glyph[langId]}</span>
+                <span className="rail-glyph" lang={langId} aria-hidden="true">{s.glyph[langId] ?? s.label.slice(0, 1)}</span>
               </m.button>
             </li>
           );

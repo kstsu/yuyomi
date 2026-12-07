@@ -9,8 +9,11 @@ const GENERAL: Faq[] = [
   { q: 'How many new cards should I learn per day?', a: 'Start with 10. Every new card creates reviews for weeks, so a small number you keep up beats a big number you give up on. You can change it in Settings.' },
   { q: 'How does the pronunciation check work?', a: 'Open Pronunciation practice, or press "Practice saying it" on any card. Listen to the example, press Record, say the word and press Stop. The Whisper speech recognizer, running offline on your computer, writes down what it heard. The app compares that sound by sound with the word and gives you a score from 0 to 100, marking each sound as matched, different, missing or extra. The first time, it downloads the speech engine and model (about 160 MB). Speak clearly in a quiet room. Very short words, such as a single sound, are harder to recognize.' },
   { q: 'Where does the audio come from?', a: 'Many words have a recording by a native speaker, and those play first. Everything else is spoken by the free offline voice, which you can download in Settings. If neither is available, the app uses a Windows voice for the language, if one is installed.' },
-  { q: 'How do daily goals and streaks work?', a: 'Your daily goal has two rings: minutes studied (counted while you actively use the study pages) and reviews (flashcard and quiz answers). Any study on a day keeps your streak going: a review, a lesson, a pronunciation attempt or a minute of study. The activity graph gets darker the more you do.' },
-  { q: 'What do the levels change?', a: 'Beginner shows romanization and only the first exam level. Intermediate hides romanization, so you read the native script, and adds the next levels. Advanced lets you turn all reading help off. Change your level in Settings. The Home page tells you when you are ready to move up.' },
+  { q: 'How do I find my way around?', a: 'The characters on the right edge of the window are the sections: Today, Study, Grammar, Listen, Speak, Notes and Record. Hover one, or move to it with the keyboard, to see its name. Sections with more than one page list them as text links above the page. Settings, Help and About are the small icons at the bottom of the rail, and the language switch is at the top.' },
+  { q: 'How do daily goals and streaks work?', a: 'Your daily goal has two parts: minutes studied (counted while you actively use the study pages) and reviews (flashcard and quiz answers). Any study on a day keeps your streak going: a review, a lesson, a journal sentence, a pronunciation attempt or a minute of study. Each studied day gets a stamp in your study record, and the stamp grows with how much you did.' },
+  { q: 'What is the mistakes notebook?', a: 'Notes > Mistakes collects what you got wrong: flashcards you marked Again, wrong quiz, listening and grammar answers, and pronunciation scores under 60. They are grouped by day. Practice them in short rounds and they leave the notebook once you mark them as learned.' },
+  { q: 'Can I save a picture of my year?', a: 'Yes. Open Record and press "Make my year poster". Pick the year and a light or dark look, then Save as PNG.' },
+  { q: 'What do the levels change?', a: 'Beginner shows romanization and only the first exam level. Intermediate hides romanization, so you read the native script, and adds the next levels. Advanced lets you turn all reading help off. Change your level in Settings. The Today page tells you when you are ready to move up.' },
   { q: 'Can I practice stroke order without a mouse?', a: 'Drawing a character needs a mouse, a pen or a touch screen. The stroke order animation and its Replay button work with the keyboard alone.' },
   { q: 'Is my data private?', a: 'Yes. Everything is stored on your computer. Nothing is sent to the internet except the downloads you start yourself (voices, recordings and the speech model). You can export a backup in Settings.' },
 ];
@@ -47,6 +50,9 @@ export function HelpPage() {
         <dt><kbd>Space</kbd></dt><dd>Show the flashcard answer</dd>
         <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>Rate a flashcard: Again, Hard, Good or Easy</dd>
         <dt><kbd>Enter</kbd></dt><dd>Check your answer, then go to the next question, in typing quizzes</dd>
+        <dt><kbd>1</kbd><kbd>2</kbd></dt><dd>In mistakes practice: still learning, or I knew it</dd>
+        <dt><kbd>Ctrl</kbd><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Open Today, Study, Grammar, Listen, Speak, Notes or Record</dd>
+        <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Move between the characters in the rail</dd>
       </dl>
     </section>
   );

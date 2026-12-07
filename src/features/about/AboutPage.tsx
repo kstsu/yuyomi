@@ -20,6 +20,8 @@ export function AboutPage() {
         <p>Tauri, React and TypeScript. Scheduling by <ExternalLink href="https://github.com/open-spaced-repetition/ts-fsrs">ts-fsrs</ExternalLink> (MIT).
           Speech recognition by <ExternalLink href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</ExternalLink> (MIT) with OpenAI Whisper models (MIT), downloaded on first use.
           Kana conversion by <ExternalLink href="https://github.com/WaniKani/WanaKana">WanaKana</ExternalLink> (MIT). Icons by <ExternalLink href="https://phosphoricons.com">Phosphor</ExternalLink> (MIT).
+          Animation by <ExternalLink href="https://motion.dev">Motion</ExternalLink> (MIT). The poster Save dialog uses tauri-plugin-dialog (MIT/Apache-2.0).
+          Sounds are made in the app with Web Audio, so there are no audio files.
           Fonts: Geist, Noto Sans JP and Noto Sans KR (SIL Open Font License 1.1).</p>
       </div>
       {configs.length === 0 && <div className="card"><LineSkeleton lines={3} label="Loading credits" /></div>}
