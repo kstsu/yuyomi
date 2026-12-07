@@ -3,6 +3,8 @@
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 
 const OUT = new URL('../src/data/ja/', import.meta.url);
+const OUT_KO = new URL('../src/data/ko/', import.meta.url);
+const PZDA_URL = (f) => `https://raw.githubusercontent.com/munhkuu/pzda/HEAD/assets/js/data/${f}.js`;
 const KANJI_URL = 'https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json';
 const VOCAB_URL = (n) => `https://raw.githubusercontent.com/jamsinclair/open-anki-jlpt-decks/main/src/n${n}.csv`;
 const KVG_URL = (cp) => `https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/${cp}.svg`;
@@ -48,7 +50,7 @@ for (const n of [5, 4]) {
 // hand-written example sentences (see src/data/ja/vocab-examples.json)
 const exPath = new URL('vocab-examples.json', OUT);
 const examples = existsSync(exPath) ? JSON.parse(readFileSync(exPath, 'utf8')) : {};
-for (const v of vocab) if (examples[v.w]) v.ex = examples[v.w];
+for (const v of vocab) if (examples[v.w]) { const e = examples[v.w]; v.ex = { s: e.ja, r: e.r, en: e.en }; }
 writeFileSync(new URL('vocab.json', OUT), JSON.stringify(vocab));
 console.log('vocab', vocab.length);
 
@@ -67,6 +69,22 @@ for (const [k, d] of Object.entries(all)) {
 kanji.sort((a, b) => b.level - a.level || a.freq - b.freq);
 writeFileSync(new URL('kanji.json', OUT), JSON.stringify(kanji));
 console.log('kanji', kanji.length);
+
+// ---------- Korean vocabulary (PZDA, MIT; headwords from NIKL list, KOGL Type 1) ----------
+// Grade A (≈TOPIK 1–2) → level 1, grade B (≈TOPIK 3–4) → level 3.
+const ko = [];
+const koSeen = new Set();
+for (const [file, level] of [['vocabulary-12', 1], ['vocabulary-34', 3]]) {
+  const src = await text(PZDA_URL(file));
+  const arr = JSON.parse(src.slice(src.indexOf('= [') + 2, src.lastIndexOf(']') + 1));
+  for (const x of arr) {
+    if (!x.ko || !x.en || koSeen.has(x.ko + '|' + x.en)) continue;
+    koSeen.add(x.ko + '|' + x.en);
+    ko.push({ id: `k${level}-${ko.length}`, w: x.ko, r: x.ko, m: x.en, level, ...(x.ex ? { ex: { s: x.ex, r: x.ex, en: x.exEn } } : {}) });
+  }
+}
+writeFileSync(new URL('vocab.json', OUT_KO), JSON.stringify(ko));
+console.log('ko vocab', ko.length);
 
 // ---------- strokes (KanjiVG) ----------
 const chars = [];

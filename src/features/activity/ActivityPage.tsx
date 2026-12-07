@@ -51,7 +51,7 @@ export function ActivityPage() {
         <div className="card">
           <h2>Streak</h2>
           <p className="big">{streak.current} day{streak.current === 1 ? '' : 's'}</p>
-          <p className="muted">Longest: {streak.longest} days</p>
+          <p className="muted">Longest: {streak.longest} day{streak.longest === 1 ? "" : "s"}</p>
         </div>
         <div className="card"><h2>Totals</h2><StatsRow /></div>
       </div>

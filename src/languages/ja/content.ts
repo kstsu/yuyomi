@@ -3,7 +3,8 @@ import vocabData from '../../data/ja/vocab.json';
 import type { Kanji, Level, Vocab } from '../../lib/types';
 
 export const KANJI = kanjiData as Kanji[];
-export const VOCAB = vocabData as Vocab[];
+/** Words with hand-written example sentences are the most common ones, so they are introduced first. */
+export const VOCAB = (vocabData as Vocab[]).slice().sort((a, b) => b.level - a.level || Number(!!b.ex) - Number(!!a.ex));
 
 /** JLPT levels (5 = N5 … 1 = N1) for a learner level. We ship N5 + N4 data. */
 export function jlptLevelsFor(level: Level): number[] {

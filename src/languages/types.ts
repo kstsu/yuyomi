@@ -70,6 +70,8 @@ export interface LanguageConfig {
   normalize: (text: string) => string;
   toUnits: (normalized: string) => string[];
   romanize: (reading: string) => string;
+  /** Optional pronunciation hint shown with the reading aid (ko: [한궁말] for 한국말). */
+  pronunciationHint?: (word: string) => string | null;
   /** Convert typed input (e.g. romaji) to the native phonetic script. */
   toNativeInput: (input: string) => string;
   vocab: Vocab[];

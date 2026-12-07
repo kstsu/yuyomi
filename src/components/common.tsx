@@ -8,8 +8,9 @@ export function JpText({ w, r, size }: { w: string; r: string; size?: 'lg' | 'xl
   const { showFurigana, showRomaji } = state.settings;
   const cls = `jp ${size ?? ''}`;
   return (
-    <span className="jptext">
+    <span className="jptext" lang={lang.id}>
       {showFurigana && w !== r ? <ruby className={cls}>{w}<rt>{r}</rt></ruby> : <span className={cls}>{w}</span>}
+      {showFurigana && lang.pronunciationHint?.(w) && <span className="romaji" title="How it is pronounced">[{lang.pronunciationHint(w)}]</span>}
       {showRomaji && <span className="romaji">{lang.romanize(r)}</span>}
     </span>
   );
@@ -37,12 +38,14 @@ export function Ring({ value, max, label, size = 96 }: { value: number; max: num
   const r = size / 2 - 8, c = 2 * Math.PI * r;
   return (
     <figure className="ring" style={{ width: size }} aria-label={`${label}: ${value} of ${max}`}>
+      <div className="ring-wrap">
       <svg width={size} height={size} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} className="ring-bg" />
         <circle cx={size / 2} cy={size / 2} r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - pct)}
           transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </svg>
-      <div className="ring-val">{value}<small>/{max}</small></div>
+      <div className="ring-val"><span>{value}<small>/{max}</small></span></div>
+      </div>
       <figcaption>{label}</figcaption>
     </figure>
   );

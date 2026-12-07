@@ -51,7 +51,7 @@ export function VocabPage() {
             return (
               <tr key={v.id}>
                 <td lang={lang.id}><JpText w={v.w} r={v.r} /></td>
-                <td>{v.m}{v.ex && <div className="muted small" lang={lang.id}>{v.ex.ja} — {v.ex.en}</div>}</td>
+                <td>{v.m}{v.ex && <div className="muted small" lang={lang.id}>{v.ex.s} — {v.ex.en}</div>}</td>
                 <td><span className="chip">{examLabel(v.level)}</span></td>
                 <td className="actions">
                   <SpeakButton text={v.r} />

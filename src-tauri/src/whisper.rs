@@ -150,10 +150,9 @@ pub async fn transcribe(
     language: String,
 ) -> Result<String, String> {
     let model = sanitize_model(&model)?;
-    let language = match language.as_str() {
-        "ja" | "ko" => language,
-        _ => return Err(format!("unsupported language '{language}'")),
-    };
+    if !matches!(language.as_str(), "ja" | "ko") {
+        return Err(format!("unsupported language '{language}'"));
+    }
     let dir = whisper_dir(&app)?;
     let cli = cli_path(&dir);
     let mp = model_path(&dir, &model);

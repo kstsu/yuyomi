@@ -39,7 +39,7 @@ export const japanese: LanguageConfig = {
   ],
   cardView: (id) => {
     const v = vocabById.get(id);
-    if (v) return { front: v.w, word: v.w, reading: v.r, meaning: v.m, speak: v.r, example: v.ex && { text: v.ex.ja, reading: v.ex.r, en: v.ex.en } };
+    if (v) return { front: v.w, word: v.w, reading: v.r, meaning: v.m, speak: v.r, example: v.ex && { text: v.ex.s, reading: v.ex.r, en: v.ex.en } };
     const k = kanjiById.get(id);
     if (k) return { front: k.k, frontLarge: true, word: k.k, reading: kanjiSpeakReading(k), meaning: k.meanings.join(', '), speak: kanjiSpeakReading(k), extra: <KanjiCardExtra k={k} /> };
     return null;

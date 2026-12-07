@@ -63,10 +63,10 @@ export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: P
           const next = [...done, { pts, ok: res.ok }];
           const m = mistakes + (res.ok ? 0 : 1);
           setDone(next); setMistakes(m);
-          if (!res.ok) setMsg(res.reversed ? `Stroke ${i + 1}: right shape, wrong direction.` : `Stroke ${i + 1} doesn't match — check the animation.`);
-          else setMsg(`Stroke ${i + 1} ✓`);
+          const strokeMsg = res.ok ? `Stroke ${i + 1} ✓` : res.reversed ? `Stroke ${i + 1}: right shape, wrong direction.` : `Stroke ${i + 1} doesn't match — check the animation.`;
+          setMsg(strokeMsg);
           if (next.length >= paths.length) {
-            setMsg(m === 0 ? 'Perfect! All strokes correct.' : `Finished with ${m} stroke mistake${m > 1 ? 's' : ''}.`);
+            setMsg(m === 0 ? 'Perfect! All strokes correct.' : `${res.ok ? '' : strokeMsg + ' '}Finished with ${m} stroke mistake${m > 1 ? 's' : ''}.`);
             onComplete?.(m);
           }
         }} />

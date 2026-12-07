@@ -25,7 +25,7 @@ export function ListeningPage() {
   const pool: Item[] = useMemo(() => {
     if (mode === 'sentence') {
       const s = [
-        ...lang.vocab.filter((v) => v.ex).map((v) => ({ audio: v.ex!.ja, display: v.ex!.ja, reading: v.ex!.r, answer: v.ex!.en })),
+        ...lang.vocab.filter((v) => v.ex).map((v) => ({ audio: v.ex!.s, display: v.ex!.s, reading: v.ex!.r, answer: v.ex!.en })),
         ...lang.grammar.flatMap((g) => g.examples.map((e) => ({ audio: e.ja, display: e.ja, reading: e.ja, answer: e.en }))),
       ];
       return s;
@@ -70,7 +70,7 @@ export function ListeningPage() {
             grade(typed === lang.normalize(item.reading));
           }}>
             <input className="input center" lang={lang.id} value={input} onChange={(e) => setInput(e.target.value)} readOnly={!!result}
-              placeholder={`Type in ${lang.scripts[0]} or ${lang.id === 'ja' ? 'romaji' : 'romanization'}`} aria-label="What you heard" />
+              placeholder={lang.id === 'ja' ? 'Type in hiragana or romaji' : `Type in ${lang.scripts[0]} (needs the ${lang.name} keyboard)`} aria-label="What you heard" />
             {input && !result && <div className="muted jp">{lang.toNativeInput(input)}</div>}
             <button className="btn primary" type="submit">{result ? 'Next' : 'Check'}</button>
           </form>

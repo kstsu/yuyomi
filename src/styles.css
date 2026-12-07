@@ -2,7 +2,7 @@
   --bg: #0d1117; --surface: #161b22; --surface-2: #1c2128; --border: #30363d;
   --text: #e6edf3; --muted: #8b949e; --accent: #2ea043; --accent-hi: #3fb950; --accent-fg: #ffffff;
   --danger: #f85149; --warn: #d29922; --info: #58a6ff;
-  --hm0: #161b22; --hm1: #0e4429; --hm2: #006d32; --hm3: #26a641; --hm4: #39d353;
+  --hm0: #262c36; --hm1: #0e4429; --hm2: #006d32; --hm3: #26a641; --hm4: #39d353;
   --radius: 8px; --space: 16px;
   --font: "Noto Sans JP", "Noto Sans KR", "Malgun Gothic", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
@@ -96,10 +96,12 @@ ruby rt { font-size: 0.5em; color: var(--muted); }
 .romaji { color: var(--muted); font-size: 0.9rem; }
 
 /* ring */
-.ring { position: relative; margin: 0; text-align: center; }
+.ring { position: relative; margin: 0; text-align: center; display: inline-block; }
 .ring-bg { fill: none; stroke: var(--bg); stroke-width: 8; }
 .ring-fg { fill: none; stroke: var(--accent-hi); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .5s; }
-.ring-val { position: absolute; top: 0; left: 0; right: 0; height: var(--size, 96px); display: grid; place-items: center; font-weight: 700; margin-top: 34px; }
+.ring-wrap { position: relative; }
+.ring-wrap svg { display: block; }
+.ring-val { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; }
 .ring-val small { color: var(--muted); font-weight: 400; }
 .ring figcaption { color: var(--muted); font-size: 0.8rem; }
 
@@ -216,3 +218,8 @@ details > summary { cursor: pointer; }
 .steps li.active { border-color: var(--accent); color: var(--text); }
 .steps li.done { border-color: var(--hm2); }
 .mini-path { columns: 2; }
+.jamo-pick { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.jamo-pick .btn { min-width: 36px; font-size: 1.05rem; }
+:lang(ko) { font-family: "Noto Sans KR", "Malgun Gothic", var(--font); word-break: keep-all; }
+:lang(ja) { font-family: "Noto Sans JP", "Yu Gothic UI", var(--font); }
+.example-word { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-bottom: 6px; }

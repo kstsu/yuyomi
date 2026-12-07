@@ -9,7 +9,7 @@ export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6 }: { 
   let idx = 0;
   return (
     <div className="stroke-order">
-      <div className="stroke-row" key={run}>
+      <div className="stroke-row" key={`${text}-${run}`}>
         {chars.map((c, ci) => (
           <svg key={ci} viewBox="0 0 109 109" width={size} height={size} role="img" aria-label={`Stroke order for ${c}`} className="stroke-svg">
             <line x1="54.5" y1="0" x2="54.5" y2="109" className="guide" />

@@ -63,7 +63,8 @@ export interface Vocab {
   r: string;
   m: string;
   level: number;
-  ex?: { ja: string; r: string; en: string };
+  /** Example sentence: s = sentence, r = reading (kana for ja; same as s for ko), en = translation. */
+  ex?: { s: string; r: string; en: string };
 }
 
 export interface Kanji {
