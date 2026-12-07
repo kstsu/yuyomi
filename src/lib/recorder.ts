@@ -68,8 +68,12 @@ export class Recorder {
 
 export async function toWav16k(encoded: ArrayBuffer): Promise<Blob> {
   const ctx = new AudioContext();
-  const decoded = await ctx.decodeAudioData(encoded);
-  await ctx.close();
+  let decoded: AudioBuffer;
+  try {
+    decoded = await ctx.decodeAudioData(encoded);
+  } finally {
+    await ctx.close().catch(() => undefined); // a failed decode must not leave the context (and the audio service) open
+  }
   const rate = 16000;
   const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * rate), rate);
   const src = offline.createBufferSource();

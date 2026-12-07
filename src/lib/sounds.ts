@@ -94,11 +94,32 @@ export function renderSound(name: SoundName, c: Ctx, out: AudioNode): number {
   }
 }
 
+/**
+ * An open AudioContext keeps the browser's audio service and a render thread alive, which costs memory and
+ * power. It is created on the first sound and closed after this long without one; the next sound makes a new one.
+ */
+export const SOUND_IDLE_MS = 30_000;
+
 let ctx: AudioContext | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+function closeContext(): void {
+  clearTimeout(idleTimer);
+  idleTimer = undefined;
+  const c = ctx;
+  ctx = null;
+  if (c && c.state !== 'closed') void c.close().catch(() => undefined);
+}
+
+/** Frees the audio context now (it is recreated on demand). */
+export const releaseSounds = closeContext;
+
 function context(): AudioContext | null {
   if (typeof window === 'undefined' || typeof window.AudioContext !== 'function') return null;
   ctx ??= new window.AudioContext();
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(closeContext, SOUND_IDLE_MS);
   return ctx;
 }
 

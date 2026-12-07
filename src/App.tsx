@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { WarningCircle, IconContext } from './components/icons';
 import { AppProvider, useApp, useLang, updateLangProgress, type Page } from './lib/store';
-import { LANGUAGES } from './languages';
+import { LANGUAGES, loadNativeAudio } from './languages';
 import { setAudioContext } from './lib/tts';
 import { isTauri } from './lib/storage';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import { accentVars } from './lib/color';
-import { playSound, setSoundConfig } from './lib/sounds';
+import { playSound, releaseSounds, setSoundConfig } from './lib/sounds';
 import { MAIN_SECTIONS, landingPage, railSections, sectionOf, type RailSection, type SectionId } from './lib/nav';
 import type { LangId, Theme } from './lib/types';
 import { Dashboard } from './features/dashboard/Dashboard';
@@ -83,9 +83,10 @@ function Body() {
 function Loaded() {
   const { state, page, nav, update } = useApp();
   const { lang } = useLang();
-  useEffect(() => setAudioContext(lang.id, lang.ttsLocale, { settings: state.settings, native: lang.nativeAudio }), [lang, state.settings]);
+  useEffect(() => setAudioContext(lang.id, lang.ttsLocale, { settings: state.settings, native: () => loadNativeAudio(lang.id) }), [lang, state.settings]);
   useEffect(() => setSoundConfig(state.settings.sounds, state.settings.soundVolume), [state.settings.sounds, state.settings.soundVolume]);
   useGoalSound();
+  useReleaseWhenHidden();
   const [audioErr, setAudioErr] = useState<string | null>(null);
   useEffect(() => {
     const on = (e: Event) => setAudioErr((e as CustomEvent<string>).detail);
@@ -127,6 +128,15 @@ function Loaded() {
       {!state.settings.onboarded && <Onboarding />}
     </div>
   );
+}
+
+/** When the window is hidden (closed to the tray, minimized), free what only matters while someone is looking. */
+function useReleaseWhenHidden() {
+  useEffect(() => {
+    const on = () => { if (document.visibilityState === 'hidden') releaseSounds(); };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
 }
 
 /**
