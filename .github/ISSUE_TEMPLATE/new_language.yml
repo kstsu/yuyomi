@@ -1,0 +1,48 @@
+name: New language request
+description: Ask for a new language to be added
+labels: [new-language]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The app currently supports Japanese and Korean, and more languages are planned. Tell us what you'd like next.
+  - type: input
+    id: language
+    attributes:
+      label: Language name
+      placeholder: "Mandarin Chinese"
+    validations:
+      required: true
+  - type: textarea
+    id: writing-systems
+    attributes:
+      label: Writing systems
+      description: Which scripts does the language use?
+      placeholder: "Simplified and Traditional characters, Pinyin"
+    validations:
+      required: true
+  - type: textarea
+    id: levels
+    attributes:
+      label: Proficiency exam or levels
+      description: For example JLPT, TOPIK, HSK or CEFR.
+      placeholder: "HSK 1-6"
+    validations:
+      required: false
+  - type: textarea
+    id: sources
+    attributes:
+      label: Openly-licensed data sources you know of
+      description: Word lists, sentences or audio with a license that allows reuse (for example CC BY or CC0). Links are great.
+    validations:
+      required: false
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      description: Totally optional, but it makes a new language much more likely.
+      options:
+        - label: I can help find or check vocabulary and grammar data
+        - label: I can help check pronunciation and audio
+        - label: I can help test the language once it's added
+        - label: I can help with code

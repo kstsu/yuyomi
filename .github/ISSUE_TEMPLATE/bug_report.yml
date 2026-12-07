@@ -1,0 +1,85 @@
+name: Bug report
+description: Something isn't working the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make the app better! You don't need to be technical. Just tell us what you saw in your own words.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem. What did you see on screen?
+      placeholder: "When I opened the flashcards, the app froze."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you click or do right before the problem appeared?
+      placeholder: |
+        1. Open Flashcards
+        2. Choose JLPT N5
+        3. Click "Start"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: You can find this in Settings or the installer file name.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      description: Press Win + R, type "winver" and press Enter.
+      placeholder: "Windows 11 23H2"
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      description: Which language were you studying?
+      options:
+        - Japanese
+        - Korean
+        - Both / Not language-specific
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area of the app
+      options:
+        - Flashcards
+        - Kana/Hangul trainer
+        - Kanji
+        - Grammar
+        - Listening
+        - Pronunciation check
+        - Audio/voices
+        - Heatmap & stats
+        - Settings
+        - Installer/updates
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots (optional)
+      description: Drag and drop screenshots here, or paste any error text you saw.
+    validations:
+      required: false

@@ -117,6 +117,17 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - heatmap aggregation, streaks and month grids
 - stroke checking
 
+## Reporting issues
+
+Found a bug, a mistake in the lessons, or have an idea? Open a new issue and pick the matching form:
+
+- **Bug report**: something isn't working
+- **Feature request**: an idea or improvement
+- **New language request**: a language you'd like added
+- **Content error**: a wrong reading, translation, sentence or recording
+
+For questions and help, please use GitHub Discussions. The forms live in `.github/ISSUE_TEMPLATE/`.
+
 ## Known limitations
 
 - Reminders only fire while the app is running. Closing the window hides it to the tray; use the tray menu → Quit to exit.

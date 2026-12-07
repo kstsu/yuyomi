@@ -1,0 +1,58 @@
+name: Content error
+description: Report a wrong word, translation, sentence or recording
+labels: [content]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Spotted a mistake in the learning material? Thank you! Native speakers and teachers are especially welcome.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - Japanese
+        - Korean
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type of error
+      options:
+        - Wrong reading
+        - Wrong meaning / translation
+        - Example sentence
+        - Grammar explanation
+        - Audio / recording
+        - Stroke order
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: item
+    attributes:
+      label: The word or item
+      description: Which word, kanji, sentence or lesson is affected?
+      placeholder: "食べる"
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: What it says now
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What it should say
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source or reference (optional)
+      description: A dictionary link, textbook or other reference helps us verify the fix.
+    validations:
+      required: false
