@@ -76,7 +76,7 @@ export function MistakesPage() {
                       </dl>
                       <span className="mistake-source muted small">{SOURCE_LABEL[m.source]}{m.count > 1 ? `, missed ${m.count} times` : ''}</span>
                       <span className="mistake-actions">
-                        {speakable(m) && <SpeakButton text={speakable(m)!} nativeKey={m.item} label="Listen" />}
+                        <ListenButton m={m} />
                         <MotionButton className="icon-btn" onClick={() => learned([m.id])} aria-label={`Mark ${m.item} as learned`} title="Mark as learned"><Check /></MotionButton>
                       </span>
                     </Reveal>
@@ -90,6 +90,11 @@ export function MistakesPage() {
       )}
     </section>
   );
+}
+
+function ListenButton({ m }: { m: Mistake }) {
+  const text = speakable(m);
+  return text ? <SpeakButton text={text} nativeKey={m.item} label="Listen" /> : null;
 }
 
 /** A short round: see the item, recall, reveal, then keep it or mark it as learned. */
@@ -149,7 +154,7 @@ function Practice({ items, onDone }: { items: Mistake[]; onDone: () => void }) {
               <p className="meaning" lang={m.source === 'grammar' || m.source === 'pronunciation' ? lang.id : undefined}>{m.answer}</p>
               {m.reading && m.reading !== m.item && <p className="muted" lang={lang.id}>{m.reading}</p>}
               {m.given && <p className="muted small">Last time you answered: {m.given}</p>}
-              {speakable(m) && <SpeakButton text={speakable(m)!} nativeKey={m.item} label="Listen" />}
+              <ListenButton m={m} />
             </Reveal>
           )}
         </div>

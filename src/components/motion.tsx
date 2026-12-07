@@ -159,3 +159,11 @@ export function Pop(props: HTMLMotionProps<'div'>) {
       exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.08 } }} {...props} />
   );
 }
+
+/** A modal: the backdrop fades in and the panel settles from slightly smaller (200ms, ease-out). */
+export function ModalBackdrop(props: HTMLMotionProps<'div'>) {
+  return <m.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.2 } }} {...props} />;
+}
+export function ModalPanel(props: HTMLMotionProps<'div'>) {
+  return <m.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1, transition: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }} {...props} />;
+}

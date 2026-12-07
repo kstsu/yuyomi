@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp, useLang } from '../../lib/store';
 import { isTauri } from '../../lib/storage';
 import { FloppyDisk, X } from '../../components/icons';
-import { MotionButton } from '../../components/motion';
+import { ModalBackdrop, ModalPanel, MotionButton } from '../../components/motion';
 import { POSTER_H, POSTER_W, drawPoster, loadPosterFonts, posterData, posterYears } from './poster';
 
 type Variant = 'light' | 'dark';
@@ -39,7 +40,9 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
   const s = state.settings;
   const [variant, setVariant] = useState<Variant>(s.theme === 'system' ? (prefersDark() ? 'dark' : 'light') : s.theme);
   const [status, setStatus] = useState<Status>({ kind: 'idle', text: '' });
-  const [drawn, setDrawn] = useState(false);
+  // The preview is an <img> of the drawn canvas: browsers scale images down more cleanly than a canvas.
+  const [preview, setPreview] = useState<string | null>(null);
+  const drawn = preview !== null;
   const canvas = useRef<HTMLCanvasElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -52,13 +55,16 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
     if (!ctx) return;
     let live = true;
     const look = { theme: variant, accent: s.accent, langName: lang.name, nativeName: lang.nativeName, lang: lang.id, made: new Date() };
-    void loadPosterFonts(data, look).then(() => { if (live) { drawPoster(ctx, data, look); setDrawn(true); } });
+    void loadPosterFonts(data, look).then(() => { if (live) { drawPoster(ctx, data, look); setPreview(ctx.canvas.toDataURL('image/png')); } });
     return () => { live = false; };
   }, [data, variant, s.accent, lang]);
 
-  // A modal: focus starts inside, Escape closes, and focus returns to the button that opened it.
+  // A modal: the app behind it is inert, focus starts inside and stays there, Escape closes, and focus returns
+  // to the button that opened it.
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const shell = document.querySelector('.window');
+    shell?.setAttribute('inert', '');
     closeBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
@@ -71,7 +77,7 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     window.addEventListener('keydown', onKey, true);
-    return () => { window.removeEventListener('keydown', onKey, true); opener?.focus?.(); };
+    return () => { window.removeEventListener('keydown', onKey, true); shell?.removeAttribute('inert'); opener?.focus(); };
   }, [onClose]);
 
   const save = async () => {
@@ -87,12 +93,17 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
 
   const empty = data.stats.daysStudied === 0;
 
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={dialog} className="modal poster-modal" role="dialog" aria-modal="true" aria-labelledby="poster-title">
+  // Rendered into <body>, outside the app shell, so it is not made inert with it and no transformed ancestor
+  // can trap its fixed position.
+  return createPortal(
+    <ModalBackdrop className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <ModalPanel ref={dialog} className="modal poster-modal" role="dialog" aria-modal="true" aria-labelledby="poster-title">
         <div className="poster-preview">
-          <canvas ref={canvas} width={POSTER_W} height={POSTER_H} role="img" className={drawn ? '' : 'drawing'}
-            aria-label={`Poster for ${year}: ${data.stats.daysStudied} days studied, longest streak ${data.stats.longestStreak} days, ${data.chars.length} characters learned`} />
+          <canvas ref={canvas} width={POSTER_W} height={POSTER_H} hidden />
+          {preview
+            ? <img src={preview} width={POSTER_W} height={POSTER_H}
+                alt={`Poster for ${year}: ${data.stats.daysStudied} days studied, longest streak ${data.stats.longestStreak} days, ${data.chars.length} characters learned`} />
+            : <div className="poster-placeholder" role="status">Drawing the poster</div>}
         </div>
         <div className="poster-side form">
           <h1 id="poster-title">Your year poster</h1>
@@ -122,7 +133,8 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
           </div>
           <p className={`small poster-status ${status.kind === 'error' ? 'bad' : 'muted'}`} role="status" aria-live="polite">{status.text}</p>
         </div>
-      </div>
-    </div>
+      </ModalPanel>
+    </ModalBackdrop>,
+    document.body,
   );
 }

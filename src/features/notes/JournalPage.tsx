@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { dayKey, parseDayKey } from '../../lib/dates';
 import { JOURNAL_MAX, findKnownWords, usedWords } from '../../lib/notebook';
-import { CheckCircle, NotePencil, PencilSimpleLine } from '../../components/icons';
+import { CheckCircle, NotePencil, PencilSimpleLine, WarningCircle } from '../../components/icons';
 import { EmptyState, PageHeader } from '../../components/common';
 import { MotionButton, RevealText } from '../../components/motion';
 import type { LanguageConfig } from '../../languages/types';
@@ -52,6 +52,7 @@ export function JournalPage() {
   const entry = progress.journal[today];
   const [draft, setDraft] = useState<string | null>(entry ? null : '');
   const [saved, setSaved] = useState(false);
+  const [blank, setBlank] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const words = useMemo(() => knownWords(lang, progress), [lang, progress]);
   const prompt = useMemo(() => promptWords(lang, progress, state.settings.level), [lang, progress, state.settings.level]);
@@ -69,7 +70,7 @@ export function JournalPage() {
 
   const save = () => {
     const clean = text.trim().slice(0, JOURNAL_MAX);
-    if (!clean) return;
+    if (!clean) { setBlank(true); area.current?.focus(); return; }
     const first = !progress.journal[today];
     updateProgress((p) => ({ ...p, journal: { ...p.journal, [today]: { text: clean } } }));
     if (first) logActivity({ writing: 1 });
@@ -106,13 +107,16 @@ export function JournalPage() {
               <span className="field-label">Today's sentence</span>
             </label>
             <textarea id="journal-text" ref={area} lang={lang.id} rows={3} maxLength={JOURNAL_MAX} value={text}
-              onChange={(e) => { setDraft(e.target.value); setSaved(false); }} aria-describedby="journal-help"
+              onChange={(e) => { setDraft(e.target.value); setSaved(false); setBlank(false); }} aria-describedby="journal-help journal-err" aria-invalid={blank}
               placeholder={lang.id === 'ja' ? '例: 毎朝、水を飲みます。' : '예: 매일 아침 물을 마셔요.'} />
             <span className="field-help" id="journal-help">
               {lang.id === 'ja' ? 'Type with the Japanese keyboard (IME).' : 'Type with the Korean keyboard.'} {text.length} of {JOURNAL_MAX} characters. Pick a word above to insert it.
             </span>
+            <div id="journal-err">
+              {blank && <p className="field-error" role="alert"><WarningCircle />Write a sentence first. A few words are enough.</p>}
+            </div>
             <div className="row">
-              <MotionButton className="btn primary" type="submit" disabled={!text.trim()}><NotePencil />Save sentence</MotionButton>
+              <MotionButton className="btn primary" type="submit"><NotePencil />Save sentence</MotionButton>
               {entry && <MotionButton className="btn ghost" type="button" onClick={() => setDraft(null)}>Cancel</MotionButton>}
             </div>
           </form>

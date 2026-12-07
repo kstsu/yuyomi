@@ -49,7 +49,7 @@ export function Rail({ sections, active, langId, languages, onPick, onLanguage }
   };
 
   return (
-    <nav className="rail" aria-label="Sections" ref={navRef} onKeyDown={onKeyDown} onMouseLeave={hide}>
+    <nav id="rail" className="rail" aria-label="Sections" ref={navRef} onKeyDown={onKeyDown} onMouseLeave={hide}>
       <LanguageSwitch langId={langId} languages={languages} onLanguage={onLanguage} />
       <ul className="rail-main">
         {main.map((s, i) => {

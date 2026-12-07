@@ -62,6 +62,19 @@ describe('posterData', () => {
     expect(d.chars).toEqual(['あ', '学', '校', '水', '日', '本', '語']);
   });
 
+  it('gives an empty, all-zero year when nothing was studied', () => {
+    const empty = posterData(2027, emptyProgress(), 'ja', cardView, NOW);
+    expect(empty.stats).toEqual({ daysStudied: 0, longestStreak: 0, answers: 0, minutes: 0, sentences: 0 });
+    expect(empty.chars).toEqual([]);
+    expect(empty.days.every((x) => x.future && x.level === 0)).toBe(true);
+  });
+
+  it('has 366 days in a leap year', () => {
+    const leap = posterData(2028, emptyProgress(), 'ja', cardView, NOW);
+    expect(leap.days).toHaveLength(366);
+    expect(leap.days[365].key).toBe('2028-12-31');
+  });
+
   it('caps the character grid', () => {
     const many = emptyProgress();
     for (let k = 1; k < 10; k++) many.activity[`2026-01-0${k}`] = { ...emptyDay(), reviews: 1, learned: Array.from({ length: 40 }, (_, i) => String.fromCodePoint(0x4e00 + k * 40 + i)) };

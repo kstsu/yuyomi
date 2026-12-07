@@ -108,6 +108,7 @@ function Loaded() {
 
   return (
     <div className="app">
+      <a className="skip-link btn small" href="#rail" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('#rail [aria-current="page"]')?.focus(); }}>Go to sections</a>
       <main className="content" key={lang.id} aria-label={section.label}>
         <div className="content-inner">
           {audioErr && (
