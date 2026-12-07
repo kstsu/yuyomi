@@ -101,6 +101,27 @@ Progress is stored by `tauri-plugin-store` in `progress.json` in the app data di
 `localStorage` instead. Each language has its own SRS cards, letter stats, grammar results and daily activity
 (`state.progress[lang]`). The heatmap can show one language or all of them combined. Use Settings → Backup to export or import JSON.
 
+## Memory
+
+The app is meant to fit small PCs. In a release build (WebView2 included, Windows 11) it uses about **130 MB** of private
+memory idle on Today, about **160-175 MB** after browsing every section, and it settles back to that level instead of
+growing. The renderer process stays under about 65 MB at idle. For comparison, the same build without the settings below
+used about 240 MB idle and about 350 MB at its peak. Speaking with the offline voice loads a ~260 MB model into the app
+process; it is released again after two minutes without use.
+
+What keeps it small:
+
+- WebView2 runs with GPU acceleration off (`--disable-gpu` in `additionalBrowserArgs` in `src-tauri/tauri.conf.json`). The GPU
+  process alone took 110-170 MB; the animations and the theme blend run just as smoothly on the CPU.
+  The network service runs in-process, and low-end-device mode keeps Chromium's caches small.
+- Only the active language's data is held. Recording indexes and stroke-order data load when first needed.
+- The sound effects' audio context is closed after 30 seconds without a sound, and when the window is hidden.
+
+Measure it yourself: start the app, then run `powershell -File scripts/measure-ram.ps1` (add `-Watch -IntervalSec 10` to
+sample, `-RootPid <id>` when a dev build is also running). It lists every process of the app (Rust, WebView2 renderer,
+GPU, utilities) with private memory and working set. Private memory is what Task Manager's "Memory" column shows;
+working set includes pages shared with other processes.
+
 ## Project structure
 
 ```
