@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { CaretLeft, CaretRight } from '../../components/icons';
+import { CaretLeft, CaretRight, ImageSquare } from '../../components/icons';
 import { useApp, useLang } from '../../lib/store';
 import { LANGUAGES } from '../../languages';
 import type { DayActivity } from '../../lib/types';
 import { StudyRecord } from './StudyRecord';
+import { PosterDialog } from './PosterDialog';
 import { STAMP, dayLine } from './Heatmap';
 import { activityCount, computeStreak, levelFor, mergeActivity, monthGrid } from '../../lib/activity';
 import { dayKey, formatLong, parseDayKey } from '../../lib/dates';
@@ -25,6 +26,7 @@ export function ActivityPage() {
   const sel = parseDayKey(selected);
   const [ym, setYm] = useState({ y: sel.getFullYear(), m: sel.getMonth() });
   const streak = computeStreak(activity);
+  const [poster, setPoster] = useState(false);
 
   const openDay = (k: string) => { setSelected(k); setView('day'); };
 
@@ -57,6 +59,14 @@ export function ActivityPage() {
         </div>
         <div className="card"><h2>What you know</h2><StatsRow /></div>
       </div>
+      <div className="card poster-cta">
+        <div>
+          <h2>Year in review</h2>
+          <p className="muted">Turn your {lang.name} year into a poster: the stamps, your streak, totals and every character you learned.</p>
+        </div>
+        <MotionButton className="btn" onClick={() => setPoster(true)}><ImageSquare />Make my year poster</MotionButton>
+      </div>
+      {poster && <PosterDialog onClose={() => setPoster(false)} />}
     </section>
   );
 }

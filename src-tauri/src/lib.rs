@@ -1,4 +1,5 @@
 mod cache;
+mod export;
 mod install;
 mod net;
 mod sherpa;
@@ -62,6 +63,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(http)
         .manage(install::Busy::default())
         .manage(tts::TtsState::default())
@@ -75,7 +77,8 @@ pub fn run() {
             tts::tts_delete,
             tts::tts_speak,
             tts::audio_fetch,
-            tts::audio_clear_native
+            tts::audio_clear_native,
+            export::save_png
         ])
         .setup(|app| {
             // Remove leftovers of interrupted downloads/installs and old temp files. Holding the

@@ -86,19 +86,23 @@ export function checkAccent(hex: string): AccentCheck {
   return { light, dark, ok: light >= 3 && dark >= 3 };
 }
 
+/** The accent as a fill (3:1) and as text (4.5:1) on one theme's paper, e.g. for drawing the year poster. */
+export function accentFor(input: string, theme: 'light' | 'dark'): { solid: string; text: string; on: string } {
+  const hex = normalizeHex(input) ?? DEFAULT_ACCENT;
+  const solid = ensureContrast(hex, PAPER[theme], 3, INK[theme]);
+  return { solid, text: ensureContrast(solid, PAPER[theme], 4.5, INK[theme]), on: textOn(solid) };
+}
+
 /**
  * CSS custom properties for an accent, written as light-dark(light, dark) so the "system" theme keeps working.
  * Applied inline on <html> by the app; tokens.css holds the same values for the default seal red.
  */
 export function accentVars(input: string): Record<string, string> {
-  const hex = normalizeHex(input) ?? DEFAULT_ACCENT;
   const ld = (l: string, d: string) => `light-dark(${l}, ${d})`;
   // Filled shapes (buttons, stamps): the color itself, made just distinct enough from the paper if needed.
-  const solidL = ensureContrast(hex, PAPER.light, 3, INK.light);
-  const solidD = ensureContrast(hex, PAPER.dark, 3, INK.dark);
   // Text and icons: 4.5:1 on the paper.
-  const textL = ensureContrast(solidL, PAPER.light, 4.5, INK.light);
-  const textD = ensureContrast(solidD, PAPER.dark, 4.5, INK.dark);
+  const { solid: solidL, text: textL } = accentFor(input, 'light');
+  const { solid: solidD, text: textD } = accentFor(input, 'dark');
   const hoverL = mix(solidL, INK.light, 0.14);
   const hoverD = mix(solidD, INK.dark, 0.14);
   return {
