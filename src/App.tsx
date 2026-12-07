@@ -236,15 +236,42 @@ function useTheme() {
   const { state } = useApp();
   const theme: Theme = state.settings.theme;
   const accent = state.settings.accent;
+  const { morph, markReady } = useThemeMorph();
   useEffect(() => {
     const root = document.documentElement;
+    morph();
     if (theme === 'system') delete root.dataset.theme;
     else root.dataset.theme = theme;
-  }, [theme]);
+  }, [theme, morph]);
   useEffect(() => {
     const root = document.documentElement;
+    morph();
     for (const [k, v] of Object.entries(accentVars(accent))) root.style.setProperty(k, v);
-  }, [accent]);
+  }, [accent, morph]);
+  // Runs after the two effects above on first render, so the app opens without a blend.
+  useEffect(markReady, [markReady]);
+}
+
+/** How long colours take to blend when the theme or accent changes (keep in sync with tokens.css .theme-morph). */
+const THEME_MORPH_MS = 500;
+
+/**
+ * Smooth theme/accent switch: for a moment every element blends its colours instead of snapping,
+ * so switching to light mode never flashes. Skipped on first render (no animation on app start).
+ */
+function useThemeMorph() {
+  const ready = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const morph = useCallback(() => {
+    if (!ready.current) return;
+    const root = document.documentElement;
+    root.classList.add('theme-morph');
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => root.classList.remove('theme-morph'), THEME_MORPH_MS + 50);
+  }, []);
+  const markReady = useCallback(() => { ready.current = true; }, []);
+  return { morph, markReady };
 }
 
 export default function App() {

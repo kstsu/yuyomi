@@ -109,12 +109,13 @@
   /*
    * ---- z-index scale (the only z-index values in the app) ----
    * sticky: sticky detail panels; rail: the navigation rail and its label; overlay: modal backdrop;
-   * modal: dialog; tooltip: heatmap tooltip.
+   * modal: dialog; popup: dropdown lists (above a dialog they open from); tooltip: heatmap tooltip.
    */
   --z-sticky: 10;
   --z-rail: 20;
   --z-overlay: 100;
   --z-modal: 110;
+  --z-popup: 120;
   --z-tooltip: 200;
 
   /* ---- motion: movement is done by Motion in React; CSS only fades colours on hover ---- */
@@ -139,4 +140,19 @@
 }
 @media (max-width: 960px) {
   :root { --content-pad-x: var(--space-6); }
+}
+
+/* Theme/accent switch: blend colours for 500ms instead of snapping (class added briefly by useThemeMorph in App.tsx). */
+.theme-morph,
+.theme-morph *,
+.theme-morph *::before,
+.theme-morph *::after {
+  transition:
+    background-color 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    color 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    outline-color 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    fill 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    stroke 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 500ms cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
