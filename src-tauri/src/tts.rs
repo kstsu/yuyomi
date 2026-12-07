@@ -10,6 +10,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use url::Url;
 
@@ -54,12 +55,70 @@ const TTS_CACHE_MAX: u64 = 200 * 1024 * 1024;
 const NATIVE_CACHE_MAX: u64 = 300 * 1024 * 1024;
 const NATIVE_FILE_MAX: u64 = 10 * 1024 * 1024;
 
-#[derive(Default)]
-pub struct TtsState(pub Mutex<Option<Engine>>);
+/// The loaded engine holds ~130 MB of model weights, so it is dropped after this long without use
+/// and reloaded (about a second) by the next request.
+pub const ENGINE_IDLE: Duration = Duration::from_secs(120);
+/// How often the idle check runs.
+pub const IDLE_CHECK_EVERY: Duration = Duration::from_secs(20);
+
+pub struct TtsState {
+    pub engine: Mutex<Option<Engine>>,
+    /// When the engine last finished (or started) work; the idle timer counts from here.
+    last_used: Mutex<Instant>,
+}
+
+impl Default for TtsState {
+    fn default() -> Self {
+        Self { engine: Mutex::new(None), last_used: Mutex::new(Instant::now()) }
+    }
+}
+
+impl TtsState {
+    fn touch(&self) {
+        *self.last_used.lock().unwrap_or_else(|p| p.into_inner()) = Instant::now();
+    }
+    fn idle_for(&self, now: Instant) -> Duration {
+        let t = *self.last_used.lock().unwrap_or_else(|p| p.into_inner());
+        now.saturating_duration_since(t)
+    }
+}
+
+/// Drops the engine if it has been idle for `limit`. Never waits: a busy (locked) engine is in
+/// use by definition. Returns true when something was unloaded.
+fn unload_if_idle<T>(m: &Mutex<Option<T>>, idle: Duration, limit: Duration) -> bool {
+    if idle < limit {
+        return false;
+    }
+    match m.try_lock() {
+        Ok(mut g) => g.take().is_some(),
+        Err(std::sync::TryLockError::Poisoned(p)) => {
+            // Same recovery as lock_engine: a poisoned engine is dropped, not reused.
+            let mut g = p.into_inner();
+            let had = g.take().is_some();
+            m.clear_poison();
+            had
+        }
+        Err(std::sync::TryLockError::WouldBlock) => false,
+    }
+}
+
+/// Background loop that frees the voice engine when it has not been used for a while.
+pub fn spawn_idle_unloader(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let mut tick = tokio::time::interval(IDLE_CHECK_EVERY);
+        loop {
+            tick.tick().await;
+            let state = app.state::<TtsState>();
+            if unload_if_idle(&state.engine, state.idle_for(Instant::now()), ENGINE_IDLE) {
+                eprintln!("voice engine unloaded after {}s idle", ENGINE_IDLE.as_secs());
+            }
+        }
+    });
+}
 
 /// Locks the engine. If a previous holder panicked, the engine is dropped (it may be in an
 /// unknown state) and the lock recovered, so one failure never disables speech for the session.
-fn lock_engine(m: &Mutex<Option<Engine>>) -> MutexGuard<'_, Option<Engine>> {
+fn lock_engine<T>(m: &Mutex<Option<T>>) -> MutexGuard<'_, Option<T>> {
     match m.lock() {
         Ok(g) => g,
         Err(poisoned) => {
@@ -143,7 +202,7 @@ pub async fn tts_setup(app: AppHandle, http: State<'_, Http>, busy: State<'_, Bu
             continue;
         }
         // Make sure no loaded engine holds files we are about to replace.
-        *lock_engine(&app.state::<TtsState>().0) = None;
+        *lock_engine(&app.state::<TtsState>().engine) = None;
         let archive = dir.join(archive_name);
         let result = async {
             let app2 = app.clone();
@@ -174,7 +233,7 @@ pub async fn tts_delete(app: AppHandle, busy: State<'_, Busy>) -> Result<(), Str
     tauri::async_runtime::spawn_blocking(move || {
         let state = app2.state::<TtsState>();
         // Hold the engine lock for the whole delete so tts_speak cannot reload the DLLs midway.
-        let mut engine = lock_engine(&state.0);
+        let mut engine = lock_engine(&state.engine);
         *engine = None; // unloads sherpa-onnx and onnxruntime
         // Invalidate the install first, so a partial delete is never mistaken for an install.
         for sub in ["lib", "model"] {
@@ -227,7 +286,8 @@ pub async fn tts_speak(app: AppHandle, text: String, lang: String, voice: i32, s
             return Ok(bytes);
         }
         let state = app2.state::<TtsState>();
-        let mut guard = lock_engine(&state.0);
+        let mut guard = lock_engine(&state.engine);
+        state.touch();
         if guard.is_none() {
             if !installed(&dir) {
                 return Err("Voice engine not installed".into());
@@ -248,6 +308,7 @@ pub async fn tts_speak(app: AppHandle, text: String, lang: String, voice: i32, s
                 return Err("speech generation failed unexpectedly; the voice engine was reset".into());
             }
         };
+        state.touch(); // the idle timer counts from the end of the work
         drop(guard);
         let wav = sherpa::wav_bytes(&audio);
         if cache::write_atomic(&file, &wav).is_ok() {
@@ -357,12 +418,47 @@ mod tests {
     fn poisoned_engine_lock_recovers() {
         let state = TtsState::default();
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _g = state.0.lock().unwrap();
+            let _g = state.engine.lock().unwrap();
             panic!("boom");
         }));
-        assert!(state.0.is_poisoned());
-        assert!(lock_engine(&state.0).is_none());
-        assert!(!state.0.is_poisoned());
+        assert!(state.engine.is_poisoned());
+        assert!(lock_engine(&state.engine).is_none());
+        assert!(!state.engine.is_poisoned());
+    }
+    #[test]
+    fn idle_engine_is_unloaded_only_after_the_limit() {
+        let m = Mutex::new(Some(1u8));
+        let limit = Duration::from_secs(120);
+        assert!(!unload_if_idle(&m, Duration::from_secs(119), limit));
+        assert!(m.lock().unwrap().is_some());
+        assert!(unload_if_idle(&m, Duration::from_secs(120), limit));
+        assert!(m.lock().unwrap().is_none());
+        // Nothing loaded: nothing to unload.
+        assert!(!unload_if_idle(&m, Duration::from_secs(999), limit));
+    }
+    #[test]
+    fn busy_engine_is_never_unloaded() {
+        let m = Mutex::new(Some(1u8));
+        let _held = m.lock().unwrap(); // a synthesis in progress
+        std::thread::scope(|s| {
+            let r = s.spawn(|| unload_if_idle(&m, Duration::from_secs(999), Duration::from_secs(1))).join().unwrap();
+            assert!(!r);
+        });
+    }
+    #[test]
+    fn poisoned_idle_engine_is_dropped_and_lock_recovered() {
+        let m = Mutex::new(Some(1u8));
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let _g = m.lock().unwrap(); panic!("boom"); }));
+        assert!(unload_if_idle(&m, Duration::from_secs(999), Duration::from_secs(1)));
+        assert!(!m.is_poisoned());
+    }
+    #[test]
+    fn touch_resets_the_idle_timer() {
+        let st = TtsState::default();
+        let later = Instant::now() + Duration::from_secs(300);
+        assert!(st.idle_for(later) >= Duration::from_secs(299));
+        *st.last_used.lock().unwrap() = later;
+        assert_eq!(st.idle_for(later), Duration::ZERO);
     }
     #[test]
     fn pinned_sizes_match_bundles() {

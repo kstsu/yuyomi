@@ -91,6 +91,7 @@ pub fn run() {
                     let _ = tauri::async_runtime::spawn_blocking(move || install::cleanup_stale(&data)).await;
                 });
             }
+            tts::spawn_idle_unloader(app.handle().clone());
             match build_tray(app) {
                 Ok(()) => app.state::<TrayReady>().0.store(true, Ordering::SeqCst),
                 Err(e) => eprintln!("system tray unavailable, closing the window will quit: {e}"),
