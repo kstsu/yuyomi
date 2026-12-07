@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { buildQueue } from './queue';
 import { newCard, previewIntervals, review, Rating, type Grade } from '../../lib/srs';
-import { JpText, PracticeButton, SpeakButton } from '../../components/common';
+import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
+import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Again, label: 'Again', key: '1', cls: 'again' },
@@ -11,8 +12,11 @@ const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Easy, label: 'Easy', key: '4', cls: 'easy' },
 ];
 
+/** Long words get a smaller display size so they stay on one line. */
+const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' : n <= 7 ? 'len-m' : 'len-l'; };
+
 export function Flashcards() {
-  const { state } = useApp();
+  const { state, nav } = useApp();
   const { lang, progress, updateProgress, logActivity } = useLang();
   const [deck, setDeck] = useState('all');
   // Snapshot the session queue when it starts so ratings don't reshuffle it.
@@ -66,22 +70,38 @@ export function Flashcards() {
   }, [session, content, shown, rate]);
 
   if (!session) {
+    const nothing = !preview.due.length && !preview.newCards.length;
     return (
       <section>
-        <h1>Flashcards</h1>
-        <div className="card">
-          <p>Spaced repetition shows each card right before you would forget it. Rate honestly: <b>Again</b> if you forgot, <b>Good</b> if you remembered.</p>
-          <div className="row">
-            <label>Deck{' '}
+        <PageHeader title="Flashcards" sub={<>Each card comes back right before you would forget it. Rate yourself honestly: <b>Again</b> if you forgot, <b>Good</b> if you remembered.</>} />
+        <div className="card raised fc-start">
+          {lang.decks.length > 1 && (
+            <label className="field deck-field">
+              <span className="field-label">Deck</span>
               <select value={deck} onChange={(e) => setDeck(e.target.value)}>
-                {lang.decks.length > 1 && <option value="all">All ({lang.decks.map((d) => d.label).join(' + ')})</option>}
+                <option value="all">All ({lang.decks.map((d) => d.label).join(' and ')})</option>
                 {lang.decks.map((d) => <option key={d.id} value={d.id}>{d.label} only</option>)}
               </select>
             </label>
-          </div>
-          <p><b>{preview.due.length}</b> reviews due · <b>{preview.newCards.length}</b> new cards (limit {state.settings.newPerDay}/day)</p>
-          <button className="btn primary" onClick={start} disabled={!preview.due.length && !preview.newCards.length}>Start session</button>
-          <p className="muted small">Keyboard: Space = show answer, 1 Again · 2 Hard · 3 Good · 4 Easy</p>
+          )}
+          {nothing ? (
+            <EmptyState icon={<CheckCircle />} title="You are all caught up"
+              actions={<>
+                <button className="btn" onClick={() => nav('vocab')}><BookOpenText />Add words</button>
+                <button className="btn ghost" onClick={() => nav('settings')}><GearSix />New cards per day</button>
+              </>}>
+              No reviews are due and today's new cards are used up. Come back tomorrow, add words from Vocabulary, or allow more new cards per day in Settings.
+            </EmptyState>
+          ) : (
+            <>
+              <div className="fc-counts">
+                <div><p className="big">{preview.due.length}</p><span>reviews due</span></div>
+                <div><p className="big">{preview.newCards.length}</p><span>new cards (up to {state.settings.newPerDay} a day)</span></div>
+              </div>
+              <button className="btn primary large" onClick={start}>Start session</button>
+              <p className="shortcut-hint">Shortcuts: <kbd>Space</kbd> shows the answer, then <kbd>1</kbd> to <kbd>4</kbd> rate the card.</p>
+            </>
+          )}
         </div>
       </section>
     );
@@ -90,11 +110,12 @@ export function Flashcards() {
   if (!content || !stored) {
     return (
       <section>
-        <h1>Flashcards</h1>
-        <div className="card center">
-          <p className="big">Well done!</p>
-          <p>Session complete — {doneCount} reviews. Come back tomorrow for more.</p>
-          <button className="btn" onClick={() => setSession(null)}>Back</button>
+        <PageHeader title="Flashcards" />
+        <div className="card raised fc-stage">
+          <EmptyState icon={<Confetti />} title="Session complete"
+            actions={<button className="btn" onClick={() => setSession(null)}><ArrowLeft />Back to flashcards</button>}>
+            You rated {doneCount} {doneCount === 1 ? 'card' : 'cards'}. The next reviews will be ready tomorrow.
+          </EmptyState>
         </div>
       </section>
     );
@@ -105,9 +126,14 @@ export function Flashcards() {
 
   return (
     <section>
-      <div className="row between"><h1>Flashcards</h1><span className="muted">{remaining} left {newSet.has(id!) && !progress.cards[id!] && <span className="chip now">new</span>}</span></div>
-      <div className="card flashcard" aria-live="polite">
-        <div className={`fc-front jp ${content.frontLarge ? 'xxl' : 'xl'}`} lang={lang.id}>{content.front}</div>
+      <PageHeader title="Flashcards" />
+      <div className="fc-stage">
+      <div className="fc-meta">
+        <span>{remaining} {remaining === 1 ? 'card' : 'cards'} left</span>
+        {newSet.has(id!) && !progress.cards[id!] && <span className="chip ok">New card</span>}
+      </div>
+      <div className="card raised flashcard" aria-live="polite">
+        <div key={`${id}-${idx}`} className={`fc-front fc-card-enter jp ${content.frontLarge ? 'xxl' : frontSize(content.front)}`} lang={lang.id}>{content.front}</div>
         {shown && (
           <div className="fc-back">
             <div className="row center"><JpText w={content.word} r={content.reading} size="lg" /><SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit /></div>
@@ -126,16 +152,17 @@ export function Flashcards() {
         )}
       </div>
       {!shown ? (
-        <button className="btn primary wide" onClick={() => setShown(true)}>Show answer <kbd>Space</kbd></button>
+        <button className="btn primary large wide" onClick={() => setShown(true)}>Show answer <kbd>Space</kbd></button>
       ) : (
-        <div className="grades">
+        <div className="grades" role="group" aria-label="How well did you remember it?">
           {GRADES.map((g) => (
-            <button key={g.g} className={`btn grade ${g.cls}`} onClick={() => rate(g.g)}>
-              <span>{g.label}</span><small>{iv[g.g]}</small><kbd>{g.key}</kbd>
+            <button key={g.g} className={`btn grade ${g.cls}`} onClick={() => rate(g.g)} aria-keyshortcuts={g.key}>
+              <span className="g-label">{g.label}</span><small>Next in {iv[g.g]}</small><kbd>{g.key}</kbd>
             </button>
           ))}
         </div>
       )}
+      </div>
     </section>
   );
 }

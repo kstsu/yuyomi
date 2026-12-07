@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { JpText, PracticeButton, SpeakButton } from '../../components/common';
+import { CaretDown, CaretLeft, CaretRight, Check, MagnifyingGlass, Plus } from '../../components/icons';
+import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { newCard } from '../../lib/srs';
 
 const PAGE = 50;
@@ -25,24 +26,38 @@ export function VocabPage() {
 
   return (
     <section>
-      <h1>Vocabulary</h1>
-      <details className="card" open={state.settings.level === 'beginner'}>
-        <summary><h2 className="inline">Greetings & first phrases</h2></summary>
+      <PageHeader title="Vocabulary" sub="Every word for your level. Listen to it, practice saying it, or add it to your flashcards." />
+      <details className="card disclosure" open={state.settings.level === 'beginner'}>
+        <summary><h2>Greetings and first phrases</h2><CaretDown /></summary>
         <div className="phrase-list">
           {greetings.map((g) => (
-            <div key={g.text} className="row"><span className="jp lg" lang={lang.id}>{g.text}</span>
-              {state.settings.showRomaji && <span className="romaji">{lang.romanize(g.reading)}</span>}
-              <span className="muted">{g.meaning}</span><SpeakButton text={g.reading} /></div>
+            <div key={g.text} className="phrase">
+              <span><span className="jp" lang={lang.id}>{g.text}</span>{state.settings.showRomaji && <span className="romaji"> {lang.romanize(g.reading)}</span>}</span>
+              <SpeakButton text={g.reading} />
+              <span className="muted">{g.meaning}</span>
+            </div>
           ))}
         </div>
       </details>
-      <div className="row">
-        <select value={scope} onChange={(e) => { setScope(e.target.value as 'level' | 'all'); setPage(0); }} aria-label="Word set">
-          <option value="level">My level</option><option value="all">All levels</option>
-        </select>
-        <input className="input" placeholder="Search word, reading or meaning" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} aria-label="Search vocabulary" />
-        <span className="muted">{list.length} words</span>
+      <div className="toolbar">
+        <label className="field">
+          <span className="field-label">Show</span>
+          <select value={scope} onChange={(e) => { setScope(e.target.value as 'level' | 'all'); setPage(0); }}>
+            <option value="level">My level</option><option value="all">All levels</option>
+          </select>
+        </label>
+        <label className="field grow">
+          <span className="field-label">Search</span>
+          <input className="input" type="search" placeholder="Word, reading or English meaning" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+        </label>
+        <span className="muted small count">{list.length} words</span>
       </div>
+      {list.length === 0 ? (
+        <EmptyState icon={<MagnifyingGlass />} title="No words match your search"
+          actions={scope === 'level' ? <button className="btn" onClick={() => { setScope('all'); setPage(0); }}>Search all levels</button> : undefined}>
+          Try an English meaning, romaji or a shorter part of the word.
+        </EmptyState>
+      ) : (<>
       <table className="vocab-table">
         <caption className="sr-only">{lang.name} vocabulary: word, meaning, {lang.examName} level and actions</caption>
         <thead><tr><th>Word</th><th>Meaning</th><th>{lang.examName}</th><th><span className="sr-only">Actions</span></th></tr></thead>
@@ -52,13 +67,13 @@ export function VocabPage() {
             return (
               <tr key={v.id}>
                 <td lang={lang.id}><JpText w={v.w} r={v.r} /></td>
-                <td>{v.m}{v.ex && <div className="muted small" lang={lang.id}>{v.ex.s} — {v.ex.en}</div>}</td>
+                <td>{v.m}{v.ex && <div className="muted small"><span lang={lang.id}>{v.ex.s}</span> {v.ex.en}</div>}</td>
                 <td><span className="chip">{examLabel(v.level)}</span></td>
                 <td className="actions">
                   <SpeakButton text={v.r} nativeKey={v.w} />
-                  <PracticeButton text={v.w} reading={v.r} meaning={v.m} />
+                  <PracticeButton text={v.w} reading={v.r} meaning={v.m} compact />
                   <button className="btn small" disabled={!!progress.cards[id]} onClick={() => updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: newCard() } }))}>
-                    {progress.cards[id] ? 'In deck' : 'Learn'}
+                    {progress.cards[id] ? <><Check />In flashcards</> : <><Plus />Add to flashcards</>}
                   </button>
                 </td>
               </tr>
@@ -66,11 +81,12 @@ export function VocabPage() {
           })}
         </tbody>
       </table>
-      <div className="row center">
-        <button className="btn small" disabled={page === 0} onClick={() => setPage(page - 1)}>‹ Prev</button>
-        <span className="muted">Page {page + 1} / {Math.max(1, Math.ceil(list.length / PAGE))}</span>
-        <button className="btn small" disabled={(page + 1) * PAGE >= list.length} onClick={() => setPage(page + 1)}>Next ›</button>
+      <div className="pager">
+        <button className="btn small" disabled={page === 0} onClick={() => setPage(page - 1)}><CaretLeft />Previous</button>
+        <span className="muted small num">Page {page + 1} of {Math.max(1, Math.ceil(list.length / PAGE))}</span>
+        <button className="btn small" disabled={(page + 1) * PAGE >= list.length} onClick={() => setPage(page + 1)}>Next<CaretRight /></button>
       </div>
+      </>)}
     </section>
   );
 }

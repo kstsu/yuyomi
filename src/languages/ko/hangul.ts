@@ -1,6 +1,6 @@
 /**
  * Hangul utilities: syllable (de)composition, standard pronunciation rules
- * (표준 발음법 — the main ones) and Revised Romanization.
+ * (표준 발음법, the main ones) and Revised Romanization.
  *
  * Index order follows Unicode: syllable = 0xAC00 + (L * 21 + V) * 28 + T.
  */

@@ -3,6 +3,7 @@ import { useLang } from '../lib/store';
 import { waitForVoice } from '../lib/tts';
 import { isTauri } from '../lib/storage';
 import { setupEngine, ttsStatus, type TtsProgress } from '../lib/audio';
+import { DownloadSimple, Info, WarningCircle } from './icons';
 import { ProgressBar } from './common';
 
 const mb = (n: number) => `${Math.round(n / 1e6)} MB`;
@@ -20,12 +21,12 @@ export function EngineSetup({ onDone }: { onDone?: () => void }) {
     <div>
       {busy ? (
         <>
-          <p>Downloading {p?.stage === 'model' ? 'voice model' : 'voice engine'}… {p ? `${mb(p.downloaded)} / ${p.total ? mb(p.total) : '?'}` : ''}</p>
+          <p>Downloading the {p?.stage === 'model' ? 'voice model' : 'voice engine'}… {p ? `${mb(p.downloaded)} of ${p.total ? mb(p.total) : '?'}` : ''}</p>
           <ProgressBar value={p?.downloaded ?? 0} max={p?.total || 1} label="Voice download progress" />
           {p && p.total > 0 && p.downloaded >= p.total && <p className="muted small">Unpacking…</p>}
         </>
-      ) : <button className="btn primary" onClick={go}>Download offline voice (~161 MB)</button>}
-      {err && <p className="bad" role="alert">{err}</p>}
+      ) : <button className="btn primary" onClick={go}><DownloadSimple />Download the voice (161 MB)</button>}
+      {err && <p className="field-error" role="alert"><WarningCircle />{err}</p>}
     </div>
   );
 }
@@ -41,13 +42,13 @@ export function VoiceCheck() {
   };
   useEffect(check, [lang.ttsLocale]); // eslint-disable-line react-hooks/exhaustive-deps
   if (state === 'ok') return null;
-  if (state === 'needVoice') return <div className="banner warn" role="alert">{lang.voiceHelp}</div>;
+  if (state === 'needVoice') return <div className="banner warn" role="alert"><WarningCircle /><span className="banner-body">{lang.voiceHelp}</span></div>;
   return (
     <div className="banner warn" role="status">
-      <div>
-        <b>Get offline audio.</b> Download the free offline voice (Japanese and Korean, works without internet; saved in the app data folder).
-        Words with a native-speaker recording play that recording instead.
-        If you had it installed before an app update, it needs a one-time re-download.
+      <Info />
+      <div className="banner-body">
+        <p><b>Get the offline voice.</b> It is free, speaks Japanese and Korean, and works without internet. Words that have a native speaker recording still play that recording.
+        If you installed it before an app update, download it once more.</p>
       </div>
       <EngineSetup onDone={check} />
     </div>

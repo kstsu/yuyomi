@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CaretLeft, CaretRight, Fire } from '../../components/icons';
 import { useApp, useLang } from '../../lib/store';
 import { LANGUAGES } from '../../languages';
 import type { DayActivity } from '../../lib/types';
@@ -6,6 +7,7 @@ import { Heatmap } from './Heatmap';
 import { activityCount, computeStreak, levelFor, mergeActivity, monthGrid } from '../../lib/activity';
 import { dayKey, formatLong, parseDayKey } from '../../lib/dates';
 import { StatsRow } from '../dashboard/StatsRow';
+import { PageHeader } from '../../components/common';
 
 type View = 'year' | 'month' | 'day';
 
@@ -26,15 +28,13 @@ export function ActivityPage() {
 
   return (
     <section>
-      <div className="row between">
-        <h1>Activity</h1>
-        {LANGUAGES.filter((l) => l.available).length > 1 && (
+      <PageHeader title="Activity" sub="Every review, lesson and practice session counts. Pick a day to see what you did."
+        actions={LANGUAGES.filter((l) => l.available).length > 1 && (
           <div className="seg" role="group" aria-label="Languages shown">
             <button className={scope === 'current' ? 'active' : ''} onClick={() => setScope('current')}>{lang.name}</button>
             <button className={scope === 'all' ? 'active' : ''} onClick={() => setScope('all')}>All languages</button>
           </div>
-        )}
-      </div>
+        )} />
       <div className="tabs" role="tablist">
         {(['year', 'month', 'day'] as View[]).map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab active' : 'tab'} onClick={() => setView(v)}>
@@ -50,8 +50,13 @@ export function ActivityPage() {
       <div className="grid2">
         <div className="card">
           <h2>Streak</h2>
-          <p className="big">{streak.current} day{streak.current === 1 ? '' : 's'}</p>
-          <p className="muted">Longest: {streak.longest} day{streak.longest === 1 ? "" : "s"}</p>
+          <div className="streak">
+            <Fire />
+            <div>
+              <p className="big">{streak.current} day{streak.current === 1 ? '' : 's'}</p>
+              <span className="muted small">Longest: {streak.longest} day{streak.longest === 1 ? '' : 's'}</span>
+            </div>
+          </div>
         </div>
         <div className="card"><h2>Totals</h2><StatsRow /></div>
       </div>
@@ -66,10 +71,10 @@ function MonthView({ activity, y, m, onChange, onSelect }: { activity: Record<st
   const shift = (n: number) => { const d = new Date(y, m + n, 1); onChange(d.getFullYear(), d.getMonth()); };
   return (
     <div>
-      <div className="row between">
-        <button className="btn small" onClick={() => shift(-1)} aria-label="Previous month">‹</button>
+      <div className="period-nav">
+        <button className="icon-btn" onClick={() => shift(-1)} aria-label="Previous month" title="Previous month"><CaretLeft /></button>
         <h2>{new Date(y, m, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</h2>
-        <button className="btn small" onClick={() => shift(1)} aria-label="Next month">›</button>
+        <button className="icon-btn" onClick={() => shift(1)} aria-label="Next month" title="Next month"><CaretRight /></button>
       </div>
       <table className="month">
         <thead><tr>{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <th key={d}>{d}</th>)}</tr></thead>
@@ -81,7 +86,7 @@ function MonthView({ activity, y, m, onChange, onSelect }: { activity: Record<st
               return (
                 <td key={j}>
                   <button className={`mcell hm-cell l${levelFor(c, max)}`} onClick={() => onSelect(k)}
-                    title={`${a?.reviews ?? 0} reviews / ${Math.floor((a?.seconds ?? 0) / 60)} minutes`}>
+                    title={`${a?.reviews ?? 0} reviews, ${Math.floor((a?.seconds ?? 0) / 60)} minutes`}>
                     <span>{d.getDate()}</span>{c > 0 && <small>{c}</small>}
                   </button>
                 </td>
@@ -99,7 +104,7 @@ function DayView({ activity, k, onChange }: { activity: Record<string, DayActivi
   const a = activity[k];
   const shift = (n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); onChange(dayKey(x)); };
   const rows: [string, number][] = [
-    ['Flashcard & quiz reviews', a?.reviews ?? 0],
+    ['Flashcard and quiz answers', a?.reviews ?? 0],
     ['New cards learned', a?.newCards ?? 0],
     ['Lessons completed', a?.lessons ?? 0],
     ['Pronunciation attempts', a?.pron ?? 0],
@@ -107,10 +112,10 @@ function DayView({ activity, k, onChange }: { activity: Record<string, DayActivi
   ];
   return (
     <div>
-      <div className="row between">
-        <button className="btn small" onClick={() => shift(-1)} aria-label="Previous day">‹</button>
+      <div className="period-nav">
+        <button className="icon-btn" onClick={() => shift(-1)} aria-label="Previous day" title="Previous day"><CaretLeft /></button>
         <h2>{formatLong(d)}</h2>
-        <button className="btn small" onClick={() => shift(1)} aria-label="Next day">›</button>
+        <button className="icon-btn" onClick={() => shift(1)} aria-label="Next day" title="Next day"><CaretRight /></button>
       </div>
       <table className="breakdown"><tbody>
         {rows.map(([l, v]) => <tr key={l}><th scope="row">{l}</th><td>{v}</td></tr>)}

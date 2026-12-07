@@ -3,7 +3,8 @@ import { useApp, useLang } from '../../../lib/store';
 import { JAMO, JAMO_LEARNED_THRESHOLD, rrMatches, type JamoEntry, type JamoGroup } from '../jamo';
 import { FINALS, INITIALS, VOWELS, compose, romanize } from '../hangul';
 import { KO_STROKES } from '../strokes';
-import { PracticeButton, SpeakButton } from '../../../components/common';
+import { ArrowRight, CaretLeft, CaretRight, CheckCircle, XCircle } from '../../../components/icons';
+import { PageHeader, PracticeButton, SpeakButton } from '../../../components/common';
 import { StrokeOrder } from '../../../components/StrokeOrder';
 import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { speak } from '../../../lib/tts';
@@ -18,7 +19,7 @@ export function HangulTrainer() {
   const [sel, setSel] = useState<JamoEntry>(JAMO[0]);
   return (
     <section>
-      <h1>Hangul trainer <span className="muted small" lang="ko">한글</span></h1>
+      <PageHeader title="Hangul trainer" sub={<>Learn the Korean alphabet, <span lang="ko">한글</span>. Pick a letter to hear it and see how it is written.</>} />
       <div className="tabs" role="tablist">
         {([['letters', 'Letters'], ['quiz', 'Quiz'], ['build', 'Build syllables'], ['write', 'Write']] as [Tab, string][]).map(([t, l]) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>{l}</button>
@@ -35,12 +36,12 @@ export function HangulTrainer() {
 function Detail({ e }: { e: JamoEntry }) {
   return (
     <aside className="card kana-detail">
-      <div className="jp xxl" lang="ko">{e.jamo}</div>
-      <div className="romaji big">{e.rr[0]}</div>
-      <p className="muted" lang="ko">Name: {e.name}</p>
+      <div className="glyph" lang="ko">{e.jamo}</div>
+      <p className="romaji big">{e.rr[0]}</p>
+      <p className="muted">Name: <span lang="ko">{e.name}</span></p>
       {e.note && <p className="small">{e.note}</p>}
       <div className="row center">
-        <span lang="ko">Sound: {e.sound}</span><SpeakButton text={e.sound} />
+        <span>Sound: <span lang="ko">{e.sound}</span></span><SpeakButton text={e.sound} />
         <PracticeButton text={e.sound} reading={e.sound} />
       </div>
       <StrokeOrder text={e.jamo} data={KO_STROKES} size={140} />
@@ -53,21 +54,21 @@ function Letters({ sel, onSelect }: { sel: JamoEntry; onSelect: (e: JamoEntry) =
   return (
     <div className="kana-layout">
       <div>
-        <p className="lead">Hangul is an alphabet: each block (syllable) is built from letters. 가 = ㄱ (g) + ㅏ (a). Learn the 14 basic consonants and 10 basic vowels first — most people can read hangul within a few days.</p>
+        <p className="lead intro">Hangul is an alphabet: each block is one syllable built from letters, so 가 = ㄱ (g) + ㅏ (a). Learn the 14 basic consonants and 10 basic vowels first. Most people can read hangul within a few days.</p>
         {(['consonant', 'vowel', 'double', 'compound'] as JamoGroup[]).map((g) => (
           <div key={g} className="kana-section">
             <h3>{GROUP_TITLE[g]}</h3>
             <div className="kana-grid" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
               {JAMO.filter((j) => j.group === g).map((j) => (
                 <button key={j.jamo} lang="ko" className={`kana-cell ${sel.jamo === j.jamo ? 'sel' : ''} ${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? 'learned' : ''}`}
-                  onClick={() => { onSelect(j); speak(j.sound); }} aria-label={`${j.jamo} ${j.rr[0]}`}>
+                  onClick={() => { onSelect(j); speak(j.sound); }} aria-label={`${j.jamo} ${j.rr[0]}${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? ', learned' : ''}`} aria-pressed={sel.jamo === j.jamo}>
                   <span className="jp">{j.jamo}</span><small>{j.rr[0]}</small>
                 </button>
               ))}
             </div>
           </div>
         ))}
-        <p className="muted small">Green border = learned (answered correctly {JAMO_LEARNED_THRESHOLD}+ times in quizzes).</p>
+        <p className="tile-note"><i aria-hidden="true" />A green border means learned: you answered it correctly {JAMO_LEARNED_THRESHOLD} or more times in quizzes.</p>
       </div>
       <Detail e={sel} />
     </div>
@@ -113,43 +114,48 @@ function Quiz() {
   if (!round) return (
     <div className="card">
       <h2>Letter quiz</h2>
-      <fieldset className="row"><legend>Include</legend>
+      <p className="muted">Ten questions. Letters you miss come back more often.</p>
+      <fieldset className="row"><legend>Letters to include</legend>
         {(Object.keys(GROUP_TITLE) as JamoGroup[]).map((g) => (
           <label key={g} className="check"><input type="checkbox" checked={groups.includes(g)} onChange={(e) => setGroups((gs) => e.target.checked ? [...gs, g] : gs.filter((x) => x !== g))} /> {GROUP_TITLE[g]}</label>
         ))}
       </fieldset>
-      <fieldset className="row"><legend>Mode</legend>
-        <label className="check"><input type="radio" checked={mode === 'j2r'} onChange={() => setMode('j2r')} /> Letter → romanization (type)</label>
-        <label className="check"><input type="radio" checked={mode === 'r2j'} onChange={() => setMode('r2j')} /> Romanization → letter (choose)</label>
+      <fieldset className="row"><legend>Question type</legend>
+        <label className="check"><input type="radio" checked={mode === 'j2r'} onChange={() => setMode('j2r')} /> See the letter, type its sound</label>
+        <label className="check"><input type="radio" checked={mode === 'r2j'} onChange={() => setMode('r2j')} /> See the sound, pick the letter</label>
       </fieldset>
+      {!pool.length && <p className="field-error" role="alert">Choose at least one group of letters.</p>}
       <button className="btn primary" onClick={start} disabled={!pool.length}>Start 10 questions</button>
     </div>
   );
   if (!item) return (
-    <div className="card center">
+    <div className="card quiz">
+      <p className="quiz-meta">Round complete</p>
       <p className="big">{score} / {round.length}</p>
-      <button className="btn primary" onClick={start}>Another round</button> <button className="btn" onClick={() => setRound(null)}>Change settings</button>
+      <p>{score === round.length ? 'Perfect score.' : 'Good work. The ones you missed will come up more often.'}</p>
+      <div className="row center"><button className="btn primary" onClick={start}>Another round</button><button className="btn" onClick={() => setRound(null)}>Change quiz options</button></div>
     </div>
   );
   return (
     <div className="card quiz">
-      <p className="muted">Question {i + 1} / {round.length} · Score {score}</p>
+      <p className="quiz-meta">Question {i + 1} of {round.length}. Score: {score}</p>
       {mode === 'j2r' ? (
         <form onSubmit={(e) => { e.preventDefault(); if (fb) next(); else submit(rrMatches(item, answer)); }}>
-          <div className="jp xxl center" lang="ko">{item.jamo}</div>
-          <input autoFocus className="input center" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="e.g. g, eo, ng" aria-label="Romanization" readOnly={!!fb} />
-          <button className="btn primary" type="submit">{fb ? 'Next (Enter)' : 'Check'}</button>
+          <div className="quiz-prompt" lang="ko">{item.jamo}</div>
+          <label className="field" htmlFor="jamo-answer"><span className="field-label">Type its sound in Latin letters</span></label>
+          <input id="jamo-answer" autoFocus className="input center" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="for example: g, eo, ng" readOnly={!!fb} autoComplete="off" />
+          <button className="btn primary" type="submit">{fb ? <>Next<ArrowRight /></> : 'Check'}</button>
         </form>
       ) : (
         <>
-          <div className="romaji xxl center">{item.rr[0]}</div>
+          <div className="quiz-prompt latin">{item.rr[0]}</div>
           <div className="options">
             {options.map((o) => <button key={o.jamo} lang="ko" className={`btn option ${fb && o.jamo === item.jamo ? 'right' : ''}`} disabled={!!fb} onClick={() => submit(o.jamo === item.jamo)}>{o.jamo}</button>)}
           </div>
-          {fb && <button className="btn primary" autoFocus onClick={next}>Next</button>}
+          {fb && <button className="btn primary" autoFocus onClick={next}>Next<ArrowRight /></button>}
         </>
       )}
-      {fb && <p className={fb.ok ? 'ok' : 'bad'} role="status">{fb.ok ? 'Correct!' : `It's ${item.jamo} = ${item.rr.join(' / ')} (as in ${item.sound})`}</p>}
+      {fb && <p className={`feedback ${fb.ok ? 'ok' : 'bad'}`} role="status">{fb.ok ? <><CheckCircle />Correct</> : <><XCircle />Not quite. It is <span lang="ko">{item.jamo}</span> = {item.rr.join(' / ')}, as in <span lang="ko">{item.sound}</span>.</>}</p>}
     </div>
   );
 }
@@ -164,21 +170,21 @@ function Builder() {
     <div>
       <h3>{label}</h3>
       <div className="jamo-pick" role="group" aria-label={label}>
-        {list.map((x) => <button key={x || 'none'} lang="ko" className={`btn small ${cur === x ? 'primary' : ''}`} onClick={() => set(x)}>{x || '—'}</button>)}
+        {list.map((x) => <button key={x || 'none'} lang={x ? 'ko' : undefined} aria-pressed={cur === x} className={`btn small ${cur === x ? 'primary' : ''}`} onClick={() => set(x)}>{x || 'None'}</button>)}
       </div>
     </div>
   );
   return (
     <div className="kana-layout">
       <div className="card">
-        <p>Every syllable block = <b>initial consonant</b> + <b>vowel</b> + optional <b>final consonant</b> (받침, batchim). A syllable never starts with a vowel sound written alone — the silent ㅇ fills the spot: 아 = ㅇ + ㅏ.</p>
-        {pick(INITIALS, l, setL, '1. Initial consonant')}
-        {pick(VOWELS, v, setV, '2. Vowel')}
-        {pick(FINALS, t, setT, '3. Final consonant (optional)')}
+        <p className="prose">Every syllable block is a <b>first consonant</b> + a <b>vowel</b> + an optional <b>final consonant</b> (<span lang="ko">받침</span>, batchim). A vowel is never written alone: the silent ㅇ takes the first spot, so 아 = ㅇ + ㅏ.</p>
+        {pick(INITIALS, l, setL, 'First consonant')}
+        {pick(VOWELS, v, setV, 'Vowel')}
+        {pick(FINALS, t, setT, 'Final consonant (optional)')}
       </div>
       <aside className="card kana-detail">
-        <div className="jp xxl" lang="ko">{syl}</div>
-        {state.settings.showRomaji && <div className="romaji big">{romanize(syl)}</div>}
+        <div className="glyph" lang="ko">{syl}</div>
+        {state.settings.showRomaji && <p className="romaji big">{romanize(syl)}</p>}
         <p className="muted" lang="ko">{l} + {v}{t ? ` + ${t}` : ''}</p>
         <div className="row center"><SpeakButton text={syl} /><PracticeButton text={syl} reading={syl} /></div>
       </aside>
@@ -192,17 +198,17 @@ function Write({ sel, onSelect }: { sel: JamoEntry; onSelect: (e: JamoEntry) => 
   return (
     <div className="kana-layout">
       <div className="card">
-        <div className="row between">
-          <button className="btn small" onClick={() => onSelect(JAMO[(idx - 1 + JAMO.length) % JAMO.length])}>‹ Prev</button>
-          <h2 lang="ko">{sel.jamo} <small className="romaji">{sel.rr[0]}</small></h2>
-          <button className="btn small" onClick={() => onSelect(JAMO[(idx + 1) % JAMO.length])}>Next ›</button>
+        <div className="write-head">
+          <button className="btn small" onClick={() => onSelect(JAMO[(idx - 1 + JAMO.length) % JAMO.length])}><CaretLeft />Previous</button>
+          <h2><span lang="ko">{sel.jamo}</span> <small className="romaji">{sel.rr[0]}</small></h2>
+          <button className="btn small" onClick={() => onSelect(JAMO[(idx + 1) % JAMO.length])}>Next<CaretRight /></button>
         </div>
         <DrawingCanvas char={sel.jamo} data={KO_STROKES} onComplete={() => logActivity({ reviews: 1 })} />
       </div>
       <aside className="card kana-detail">
         <h3>Stroke order</h3>
         <StrokeOrder text={sel.jamo} data={KO_STROKES} size={160} />
-        <p className="muted small">Hangul is written top to bottom, left to right. ㅇ is drawn counter-clockwise from the top.</p>
+        <p className="muted small">Hangul is written from top to bottom and left to right. ㅇ is drawn counter-clockwise, starting at the top.</p>
       </aside>
     </div>
   );

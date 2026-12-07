@@ -22,8 +22,8 @@ export const japanese: LanguageConfig = {
   exams: [5, 4, 3, 2, 1].map((n) => ({ rank: n, label: `N${n}` })),
   levels: [
     { id: 'beginner', label: 'Beginner (N5)', description: 'Romaji shown, N5 words and kanji.', exams: [5], showRomanization: true, showReadingAid: true },
-    { id: 'intermediate', label: 'Intermediate (N4–N3)', description: 'Romaji hidden, furigana on. Adds N4 content.', exams: [5, 4, 3], showRomanization: false, showReadingAid: true },
-    { id: 'advanced', label: 'Advanced (N2–N1)', description: 'Furigana toggleable; all content.', exams: [5, 4, 3, 2, 1], showRomanization: false, showReadingAid: false },
+    { id: 'intermediate', label: 'Intermediate (N4-N3)', description: 'Romaji hidden, furigana on. Adds N4 content.', exams: [5, 4, 3], showRomanization: false, showReadingAid: true },
+    { id: 'advanced', label: 'Advanced (N2-N1)', description: 'Furigana toggleable; all content.', exams: [5, 4, 3, 2, 1], showRomanization: false, showReadingAid: false },
   ],
   ttsLocale: 'ja-JP',
   whisperLanguage: 'ja',
@@ -62,8 +62,8 @@ export const japanese: LanguageConfig = {
     </>
   ),
   faq: [
-    { q: 'Should I start with hiragana or kanji?', a: 'Hiragana. It is 46 sound symbols you can learn in 1–2 weeks, and everything else (katakana, kanji readings, dictionaries, textbooks) is built on it. Kanji come later, once you know some words they spell.' },
-    { q: 'What are kana, kanji and romaji?', a: 'Kana are the two phonetic alphabets: hiragana (native words, grammar endings) and katakana (foreign loanwords, emphasis). Kanji are Chinese-origin characters that carry meaning (日 = sun/day). Romaji is Japanese written in the Latin alphabet — handy at the very start, but drop it as soon as you can read kana.' },
+    { q: 'Should I start with hiragana or kanji?', a: 'Hiragana. It is 46 sound symbols you can learn in 1-2 weeks, and everything else (katakana, kanji readings, dictionaries, textbooks) is built on it. Kanji come later, once you know some words they spell.' },
+    { q: 'What are kana, kanji and romaji?', a: 'Kana are the two phonetic alphabets: hiragana (native words, grammar endings) and katakana (foreign loanwords, emphasis). Kanji are Chinese-origin characters that carry meaning (日 = sun/day). Romaji is Japanese written in the Latin alphabet. It is handy at the very start, but drop it as soon as you can read kana.' },
     { q: 'What is furigana?', a: 'Small kana printed above kanji to show how they are read: 日本(にほん). It is on by default up to Intermediate.' },
     { q: 'What are JLPT levels?', a: 'The Japanese-Language Proficiency Test has five levels from N5 (easiest) to N1. This app ships N5 and N4 vocabulary and kanji.' },
     { q: 'Why does は sound like "wa"?', a: 'When は is the topic particle it is pronounced "wa"; へ as a direction particle is "e"; を is "o". Everywhere else they keep their normal sounds.' },

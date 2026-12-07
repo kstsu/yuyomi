@@ -3,6 +3,7 @@ import { useApp, useLang } from '../../lib/store';
 import { LANGUAGES } from '../../languages';
 import { VoiceCheck } from '../../components/VoiceCheck';
 import { speak } from '../../lib/tts';
+import { ArrowRight, Play } from '../../components/icons';
 import type { LangId, Settings } from '../../lib/types';
 
 const GOALS = [
@@ -30,12 +31,12 @@ export function Onboarding() {
         {step === 0 && (
           <>
             <h1 id="ob-title">Welcome! Which language do you want to start with?</h1>
-            <p>You can study more than one — each keeps its own progress, and you can switch any time in Settings or the sidebar.</p>
+            <p className="muted">You can study both. Each language keeps its own progress, and you can switch at any time from the sidebar or Settings.</p>
             <div className="radio-cards">
               {LANGUAGES.map((l) => (
                 <label key={l.id} className={`radio-card ${s.language === l.id ? 'sel' : ''} ${l.available ? '' : 'disabled'}`}>
                   <input type="radio" name="ob-lang" disabled={!l.available} checked={s.language === l.id} onChange={() => set({ language: l.id as LangId })} />
-                  <b lang={l.id} className="lg">{l.nativeName}</b><span>{l.name}</span>
+                  <b lang={l.id} className="lg">{l.nativeName}</b><small>{l.name}</small>
                 </label>
               ))}
             </div>
@@ -63,7 +64,7 @@ export function Onboarding() {
             <ol className="mini-path">
               {lang.path.map((p) => <li key={p.id}><b>{p.title}</b></li>)}
             </ol>
-            <p>Each day the dashboard tells you exactly what to do next. You don't need to plan anything.</p>
+            <p>Each day the Home page tells you what to do next, so there is nothing to plan.</p>
           </>
         )}
 
@@ -75,29 +76,32 @@ export function Onboarding() {
                 <label key={g.label} className={`radio-card ${s.dailyGoalMinutes === g.minutes ? 'sel' : ''}`}>
                   <input type="radio" name="ob-goal" checked={s.dailyGoalMinutes === g.minutes}
                     onChange={() => set({ dailyGoalMinutes: g.minutes, dailyGoalReviews: g.reviews, newPerDay: g.newPerDay })} />
-                  <b>{g.label}</b><small>{g.minutes} min/day · {g.newPerDay} new cards</small>
+                  <b>{g.label}</b><small>{g.minutes} minutes and {g.newPerDay} new cards a day</small>
                 </label>
               ))}
             </div>
-            <label className="check"><input type="checkbox" checked={s.reminderEnabled} onChange={(e) => set({ reminderEnabled: e.target.checked })} /> Remind me every day at</label>{' '}
-            <input type="time" value={s.reminderTime} onChange={(e) => set({ reminderTime: e.target.value })} aria-label="Reminder time" />
+            <label className="check"><input type="checkbox" checked={s.reminderEnabled} onChange={(e) => set({ reminderEnabled: e.target.checked })} /> Remind me every day</label>
+            <div className="fields">
+              <label className="field"><span className="field-label">Reminder time</span>
+                <input type="time" value={s.reminderTime} onChange={(e) => set({ reminderTime: e.target.value })} disabled={!s.reminderEnabled} /></label>
+            </div>
           </>
         )}
 
         {step === 4 && (
           <>
             <h1 id="ob-title">Check your audio</h1>
-            <p>Press play — you should hear a native {lang.name} voice.</p>
-            <button className="btn" onClick={() => speak(lang.pronunciationPool()[0]?.reading ?? '')}>▶ Play a greeting</button>
+            <p>Press play. You should hear a greeting in {lang.name}.</p>
+            <div className="row"><button className="btn" onClick={() => speak(lang.pronunciationPool()[0]?.reading ?? '')}><Play />Play a greeting</button></div>
             <VoiceCheck />
-            <p className="muted small">Pronunciation checking needs a one-time ~160 MB download; you'll be asked the first time you use it.</p>
+            <p className="muted small">Checking your pronunciation needs a one-time download of about 160 MB. The app asks the first time you use it.</p>
           </>
         )}
 
         <div className="row between modal-actions">
           <button className="btn" onClick={() => (step === 0 ? finish() : setStep(step - 1))}>{step === 0 ? 'Skip' : 'Back'}</button>
           {step < steps.length - 1
-            ? <button className="btn primary" onClick={() => setStep(step + 1)}>Next</button>
+            ? <button className="btn primary" onClick={() => setStep(step + 1)}>Next<ArrowRight /></button>
             : <button className="btn primary" onClick={finish}>Start learning</button>}
         </div>
       </div>

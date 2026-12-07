@@ -3,7 +3,7 @@ import type { GrammarLesson } from '../../languages/types';
 
 export const GRAMMAR: GrammarLesson[] = [
   {
-    id: 'desu', title: 'X は Y です — "X is Y"', pattern: 'Noun は Noun です',
+    id: 'desu', title: 'X は Y です: "X is Y"', pattern: 'Noun は Noun です',
     explanation: 'です is the polite "is / am / are". は (written with the hiragana "ha" but pronounced "wa") marks the topic: what you are talking about. Japanese puts the verb at the end of the sentence.',
     examples: [
       { ja: 'わたしは がくせいです。', r: 'watashi wa gakusei desu.', en: 'I am a student.' },
@@ -16,7 +16,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'ja-arimasen', title: 'じゃありません — "is not"', pattern: 'Noun じゃありません / ではありません',
+    id: 'ja-arimasen', title: 'じゃありません: "is not"', pattern: 'Noun じゃありません / ではありません',
     explanation: 'To make です negative, use じゃありません (casual-polite) or ではありません (a bit more formal). Both mean "is not".',
     examples: [
       { ja: 'わたしは せんせいじゃありません。', r: 'watashi wa sensei ja arimasen.', en: 'I am not a teacher.' },
@@ -27,7 +27,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'ka', title: 'か — making questions', pattern: 'Sentence + か',
+    id: 'ka', title: 'か: making questions', pattern: 'Sentence + か',
     explanation: 'Add か to the end of a polite sentence to make it a yes/no question. No question mark is needed in Japanese (but you will often see one).',
     examples: [
       { ja: 'がくせいですか。', r: 'gakusei desu ka.', en: 'Are you a student?' },
@@ -38,7 +38,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'no', title: 'の — possession / linking nouns', pattern: 'Noun の Noun',
+    id: 'no', title: 'の: possession / linking nouns', pattern: 'Noun の Noun',
     explanation: 'の links two nouns. Most often it means "\'s" (possession): わたしの = my. It can also describe: にほんごの ほん = a Japanese-language book.',
     examples: [
       { ja: 'わたしの ほんです。', r: 'watashi no hon desu.', en: 'It is my book.' },
@@ -49,7 +49,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'kosoado', title: 'これ・それ・あれ・どれ — this / that', pattern: 'これ / それ / あれ / どれ',
+    id: 'kosoado', title: 'これ・それ・あれ・どれ: this / that', pattern: 'これ / それ / あれ / どれ',
     explanation: 'これ = this (near me), それ = that (near you), あれ = that over there (far from both), どれ = which one? Before a noun use この / その / あの / どの: この ほん = this book.',
     examples: [
       { ja: 'それは なんですか。', r: 'sore wa nan desu ka.', en: 'What is that?' },
@@ -60,7 +60,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'mo', title: 'も — "also / too"', pattern: 'Noun も',
+    id: 'mo', title: 'も: "also / too"', pattern: 'Noun も',
     explanation: 'も replaces は (or が / を) to mean "also". わたしも がくせいです = I am a student too.',
     examples: [
       { ja: 'わたしも がくせいです。', r: 'watashi mo gakusei desu.', en: 'I am also a student.' },
@@ -71,7 +71,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'masu', title: 'Verb ます form — polite present/future', pattern: 'Verb-ます',
+    id: 'masu', title: 'Verb ます form: polite present/future', pattern: 'Verb-ます',
     explanation: 'Polite verbs end in ます. The same form covers present habits and the future: たべます = (I) eat / will eat. Japanese has no separate future tense.',
     examples: [
       { ja: 'まいにち パンを たべます。', r: 'mainichi pan o tabemasu.', en: 'I eat bread every day.' },
@@ -82,7 +82,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'masen', title: 'ません — polite negative', pattern: 'Verb-ません',
+    id: 'masen', title: 'ません: polite negative', pattern: 'Verb-ません',
     explanation: 'Change ます to ません to say you do not / will not do something.',
     examples: [
       { ja: 'おさけを のみません。', r: 'osake o nomimasen.', en: 'I do not drink alcohol.' },
@@ -93,7 +93,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'mashita', title: 'ました / ませんでした — past', pattern: 'Verb-ました / Verb-ませんでした',
+    id: 'mashita', title: 'ました / ませんでした: past', pattern: 'Verb-ました / Verb-ませんでした',
     explanation: 'Past tense: ます → ました (did), ません → ませんでした (did not).',
     examples: [
       { ja: 'きのう えいがを みました。', r: 'kinou eiga o mimashita.', en: 'I watched a movie yesterday.' },
@@ -105,7 +105,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'wo', title: 'を — direct object', pattern: 'Noun を Verb',
+    id: 'wo', title: 'を: direct object', pattern: 'Noun を Verb',
     explanation: 'を (pronounced "o") marks the thing the action is done to: パンを たべます = eat bread.',
     examples: [
       { ja: 'みずを のみます。', r: 'mizu o nomimasu.', en: 'I drink water.' },
@@ -116,7 +116,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'ni-e', title: 'に / へ — direction "to"', pattern: 'Place に/へ 行きます・来ます・帰ります',
+    id: 'ni-e', title: 'に / へ: direction "to"', pattern: 'Place に/へ 行きます・来ます・帰ります',
     explanation: 'With movement verbs (いく go, くる come, かえる return), に or へ marks the destination. へ is pronounced "e".',
     examples: [
       { ja: 'がっこうへ いきます。', r: 'gakkou e ikimasu.', en: 'I go to school.' },
@@ -127,7 +127,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'ni-time', title: 'に — specific time', pattern: 'Time に Verb',
+    id: 'ni-time', title: 'に: specific time', pattern: 'Time に Verb',
     explanation: 'Use に after specific times (7じに = at 7 o\'clock, にちようびに = on Sunday). Do NOT use に with relative words like きょう (today), あした (tomorrow), まいにち (every day).',
     examples: [
       { ja: '7じに おきます。', r: 'shichi-ji ni okimasu.', en: 'I get up at 7.' },
@@ -138,7 +138,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'de-place', title: 'で — place of action', pattern: 'Place で Verb',
+    id: 'de-place', title: 'で: place of action', pattern: 'Place で Verb',
     explanation: 'で marks where an action happens: としょかんで べんきょうします = study at the library. (Compare に, which marks where something exists or where you go.)',
     examples: [
       { ja: 'レストランで ばんごはんを たべます。', r: 'resutoran de bangohan o tabemasu.', en: 'I eat dinner at a restaurant.' },
@@ -149,7 +149,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'de-means', title: 'で — by means of', pattern: 'Tool/Transport で Verb',
+    id: 'de-means', title: 'で: by means of', pattern: 'Tool/Transport で Verb',
     explanation: 'で also marks the tool or method: でんしゃで いきます = go by train; はしで たべます = eat with chopsticks.',
     examples: [
       { ja: 'バスで がっこうへ いきます。', r: 'basu de gakkou e ikimasu.', en: 'I go to school by bus.' },
@@ -160,7 +160,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'to', title: 'と — "and" / "with"', pattern: 'Noun と Noun / Person と Verb',
+    id: 'to', title: 'と: "and" / "with"', pattern: 'Noun と Noun / Person と Verb',
     explanation: 'と joins nouns in a complete list ("A and B") and also means "together with": ともだちと = with a friend.',
     examples: [
       { ja: 'パンと たまごを かいました。', r: 'pan to tamago o kaimashita.', en: 'I bought bread and eggs.' },
@@ -183,7 +183,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'aru-iru', title: 'あります / います — there is', pattern: 'Place に Thing が あります / Living thing が います',
+    id: 'aru-iru', title: 'あります / います: there is', pattern: 'Place に Thing が あります / Living thing が います',
     explanation: 'あります is for things and plants; います is for people and animals. The place takes に.',
     examples: [
       { ja: 'つくえの うえに ほんが あります。', r: 'tsukue no ue ni hon ga arimasu.', en: 'There is a book on the desk.' },
@@ -218,7 +218,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'te-form', title: 'て-form — linking actions', pattern: 'Verb-て, Verb',
+    id: 'te-form', title: 'て-form: linking actions', pattern: 'Verb-て, Verb',
     explanation: 'The て-form links actions in order ("do A and then B"). Group 2 (る-verbs): drop る, add て (たべる → たべて). Group 1 endings: う/つ/る → って, む/ぶ/ぬ → んで, く → いて, ぐ → いで, す → して. Exceptions: いく → いって, する → して, くる → きて.',
     examples: [
       { ja: 'あさ おきて、シャワーを あびます。', r: 'asa okite, shawaa o abimasu.', en: 'In the morning I get up and take a shower.' },
@@ -231,7 +231,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'te-kudasai', title: '～てください — please do', pattern: 'Verb-て ください',
+    id: 'te-kudasai', title: '～てください: please do', pattern: 'Verb-て ください',
     explanation: 'て-form + ください politely asks someone to do something.',
     examples: [
       { ja: 'ここに なまえを かいてください。', r: 'koko ni namae o kaite kudasai.', en: 'Please write your name here.' },
@@ -242,7 +242,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'te-iru', title: '～ている — ongoing action / state', pattern: 'Verb-て います',
+    id: 'te-iru', title: '～ている: ongoing action / state', pattern: 'Verb-て います',
     explanation: 'て-form + いる shows an action in progress (たべています = am eating) or a continuing state (すんでいます = live (in); けっこんしています = am married).',
     examples: [
       { ja: 'いま テレビを みています。', r: 'ima terebi o mite imasu.', en: 'I am watching TV now.' },
@@ -253,7 +253,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'te-mo-ii', title: '～てもいいです — permission', pattern: 'Verb-て も いいですか',
+    id: 'te-mo-ii', title: '～てもいいです: permission', pattern: 'Verb-て も いいですか',
     explanation: 'て-form + もいいです = "it\'s OK to…". As a question it asks for permission: しゃしんを とってもいいですか = May I take a photo?',
     examples: [
       { ja: 'ここで しゃしんを とってもいいですか。', r: 'koko de shashin o tottemo ii desu ka.', en: 'May I take photos here?' },
@@ -264,7 +264,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'tai', title: '～たい — want to', pattern: 'Verb-stem たい です',
+    id: 'tai', title: '～たい: want to', pattern: 'Verb-stem たい です',
     explanation: 'Replace ます with たい to say what you want to do: たべます → たべたいです (I want to eat). たい conjugates like an い-adjective: たべたくないです (don\'t want to eat).',
     examples: [
       { ja: 'にほんへ いきたいです。', r: 'nihon e ikitai desu.', en: 'I want to go to Japan.' },
@@ -275,7 +275,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'mashou', title: '～ましょう / ～ませんか — let\'s / won\'t you?', pattern: 'Verb-ましょう / Verb-ませんか',
+    id: 'mashou', title: '～ましょう / ～ませんか: let\'s / won\'t you?', pattern: 'Verb-ましょう / Verb-ませんか',
     explanation: 'ましょう = "let\'s…". ませんか is a polite invitation: "won\'t you … (with me)?".',
     examples: [
       { ja: 'いっしょに たべましょう。', r: 'issho ni tabemashou.', en: "Let's eat together." },
@@ -286,7 +286,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'kara-made', title: 'から / まで — from / until', pattern: 'A から B まで',
+    id: 'kara-made', title: 'から / まで: from / until', pattern: 'A から B まで',
     explanation: 'から = from (a time or place), まで = until / as far as.',
     examples: [
       { ja: 'ぎんこうは 9じから 3じまでです。', r: 'ginkou wa ku-ji kara san-ji made desu.', en: 'The bank is open from 9 to 3.' },
@@ -297,7 +297,7 @@ export const GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'ne-yo', title: 'ね / よ — sentence-ending particles', pattern: 'Sentence + ね / よ',
+    id: 'ne-yo', title: 'ね / よ: sentence-ending particles', pattern: 'Sentence + ね / よ',
     explanation: 'ね seeks agreement ("…, isn\'t it?"). よ adds emphasis or tells the listener something new ("…, you know!").',
     examples: [
       { ja: 'いい てんきですね。', r: 'ii tenki desu ne.', en: "Nice weather, isn't it?" },

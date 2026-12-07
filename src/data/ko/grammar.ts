@@ -3,7 +3,7 @@ import type { GrammarLesson } from '../../languages/types';
 
 export const KO_GRAMMAR: GrammarLesson[] = [
   {
-    id: 'ieyo', title: '이에요 / 예요 — "is"', pattern: 'Noun + 이에요 (after a consonant) / 예요 (after a vowel)',
+    id: 'ieyo', title: '이에요 / 예요: "is"', pattern: 'Noun + 이에요 (after a consonant) / 예요 (after a vowel)',
     explanation: 'This is the everyday polite way to say "X is Y". Use 이에요 if the noun ends in a consonant (batchim): 학생이에요. Use 예요 if it ends in a vowel: 의사예요. Like Japanese, the verb comes last.',
     examples: [
       { ja: '저는 학생이에요.', r: 'jeoneun haksaengieyo.', en: 'I am a student.' },
@@ -15,7 +15,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'anieyo', title: '아니에요 — "is not"', pattern: 'Noun + 이/가 아니에요',
+    id: 'anieyo', title: '아니에요: "is not"', pattern: 'Noun + 이/가 아니에요',
     explanation: 'To say "X is not Y", mark the noun with 이 (after a consonant) or 가 (after a vowel) and add 아니에요.',
     examples: [
       { ja: '저는 선생님이 아니에요.', r: 'jeoneun seonsaengnimi anieyo.', en: 'I am not a teacher.' },
@@ -26,8 +26,8 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'eun-neun', title: '은 / 는 — topic marker', pattern: 'Noun + 은 (after a consonant) / 는 (after a vowel)',
-    explanation: '은/는 marks the topic — what the sentence is about ("as for X"). It is also used to contrast: 저는 커피를 마셔요 (as for me, I drink coffee — others may not).',
+    id: 'eun-neun', title: '은 / 는: topic marker', pattern: 'Noun + 은 (after a consonant) / 는 (after a vowel)',
+    explanation: '은/는 marks the topic: what the sentence is about ("as for X"). It is also used to contrast: 저는 커피를 마셔요 (as for me, I drink coffee, but others may not).',
     examples: [
       { ja: '저는 한국 사람이에요.', r: 'jeoneun hanguk saramieyo.', en: 'I am Korean.' },
       { ja: '오늘은 날씨가 좋아요.', r: 'oneureun nalssiga joayo.', en: 'The weather is nice today.' },
@@ -38,7 +38,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'i-ga', title: '이 / 가 — subject marker', pattern: 'Noun + 이 (after a consonant) / 가 (after a vowel)',
+    id: 'i-ga', title: '이 / 가: subject marker', pattern: 'Noun + 이 (after a consonant) / 가 (after a vowel)',
     explanation: '이/가 marks the grammatical subject, often new information or the answer to "who/what?". Question words take 이/가: 누가 왔어요? (Who came?). It is also used with 있어요/없어요 and adjectives describing something: 날씨가 좋아요.',
     examples: [
       { ja: '누가 왔어요?', r: 'nuga wasseoyo?', en: 'Who came?' },
@@ -50,8 +50,8 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'eul-reul', title: '을 / 를 — object marker', pattern: 'Noun + 을 (after a consonant) / 를 (after a vowel)',
-    explanation: '을/를 marks the object — the thing an action is done to: 밥을 먹어요 (eat rice/a meal).',
+    id: 'eul-reul', title: '을 / 를: object marker', pattern: 'Noun + 을 (after a consonant) / 를 (after a vowel)',
+    explanation: '을/를 marks the object, the thing an action is done to: 밥을 먹어요 (eat rice/a meal).',
     examples: [
       { ja: '밥을 먹어요.', r: 'babeul meogeoyo.', en: 'I eat (a meal).' },
       { ja: '커피를 마셔요.', r: 'keopireul masyeoyo.', en: 'I drink coffee.' },
@@ -62,7 +62,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'demonstratives', title: '이 / 그 / 저 — this / that', pattern: '이 + noun / 그 + noun / 저 + noun',
+    id: 'demonstratives', title: '이 / 그 / 저: this / that', pattern: '이 + noun / 그 + noun / 저 + noun',
     explanation: '이 = this (near me), 그 = that (near you, or something already mentioned), 저 = that over there. 이것/그것/저것 mean "this thing / that thing", shortened in speech to 이거/그거/저거. 어느 = which.',
     examples: [
       { ja: '이거 얼마예요?', r: 'igeo eolmayeyo?', en: 'How much is this?' },
@@ -73,7 +73,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'itda', title: '있어요 / 없어요 — have, there is', pattern: 'Noun + 이/가 있어요 / 없어요',
+    id: 'itda', title: '있어요 / 없어요: have, there is', pattern: 'Noun + 이/가 있어요 / 없어요',
     explanation: '있어요 means "there is / I have"; 없어요 means "there isn\'t / I don\'t have". The same verb covers both existence and possession.',
     examples: [
       { ja: '동생이 있어요.', r: 'dongsaengi isseoyo.', en: 'I have a younger sibling.' },
@@ -84,7 +84,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'e', title: '에 — to / at / in (place, time)', pattern: 'Place/Time + 에',
+    id: 'e', title: '에: to / at / in (place, time)', pattern: 'Place/Time + 에',
     explanation: '에 marks a destination (학교에 가요 = go to school), the place where something exists (집에 있어요 = is at home), and a point in time (세 시에 = at three o\'clock).',
     examples: [
       { ja: '학교에 가요.', r: 'hakgyoe gayo.', en: 'I go to school.' },
@@ -95,7 +95,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'eseo', title: '에서 — at (place of action), from', pattern: 'Place + 에서 + action verb',
+    id: 'eseo', title: '에서: at (place of action), from', pattern: 'Place + 에서 + action verb',
     explanation: '에서 marks where an action happens: 도서관에서 공부해요 (study at the library). It also means "from" a place: 한국에서 왔어요 (I came from Korea). Compare: 에 for existence/destination, 에서 for actions.',
     examples: [
       { ja: '도서관에서 공부해요.', r: 'doseogwaneseo gongbuhaeyo.', en: 'I study at the library.' },
@@ -107,7 +107,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'ayo-eoyo', title: '아요 / 어요 — polite present tense', pattern: 'Verb stem + 아요 (stem vowel ㅏ/ㅗ) / 어요 (other vowels)',
+    id: 'ayo-eoyo', title: '아요 / 어요: polite present tense', pattern: 'Verb stem + 아요 (stem vowel ㅏ/ㅗ) / 어요 (other vowels)',
     explanation: 'Take the dictionary form (가다, 먹다), drop 다 to get the stem (가, 먹). If the last vowel is ㅏ or ㅗ add 아요, otherwise 어요: 먹다 → 먹어요, 살다 → 살아요. Vowels merge: 가 + 아요 → 가요, 오 + 아요 → 와요, 마시 + 어요 → 마셔요. This 해요-style is the normal polite speech you will use most.',
     examples: [
       { ja: '저는 서울에 살아요.', r: 'jeoneun seoure sarayo.', en: 'I live in Seoul.' },
@@ -131,7 +131,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'past', title: '았어요 / 었어요 — past tense', pattern: 'Stem + 았어요 (ㅏ/ㅗ) / 었어요 (others) / 했어요',
+    id: 'past', title: '았어요 / 었어요: past tense', pattern: 'Stem + 았어요 (ㅏ/ㅗ) / 었어요 (others) / 했어요',
     explanation: 'The past follows the same vowel rule as the present: 먹다 → 먹었어요, 살다 → 살았어요, 가다 → 갔어요, 오다 → 왔어요, 하다 → 했어요.',
     examples: [
       { ja: '어제 영화를 봤어요.', r: 'eoje yeonghwareul bwasseoyo.', en: 'I watched a movie yesterday.' },
@@ -143,7 +143,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'negation', title: '안 / 지 않아요 — not', pattern: '안 + verb / Stem + 지 않아요',
+    id: 'negation', title: '안 / 지 않아요: not', pattern: '안 + verb / Stem + 지 않아요',
     explanation: 'Two ways to make a verb negative. Short: put 안 before the verb (안 가요 = don\'t go). Long: stem + 지 않아요 (가지 않아요). They mean the same; the long form is a bit more formal. With 하다 verbs, 안 goes before 하다: 공부 안 해요.',
     examples: [
       { ja: '오늘은 학교에 안 가요.', r: 'oneureun hakgyoe an gayo.', en: "I'm not going to school today." },
@@ -155,7 +155,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'go-sipda', title: '고 싶어요 — want to', pattern: 'Verb stem + 고 싶어요',
+    id: 'go-sipda', title: '고 싶어요: want to', pattern: 'Verb stem + 고 싶어요',
     explanation: 'Stem + 고 싶어요 = "I want to…". 한국에 가고 싶어요 (I want to go to Korea). For "don\'t want to" use 고 싶지 않아요.',
     examples: [
       { ja: '한국에 가고 싶어요.', r: 'hanguge gago sipeoyo.', en: 'I want to go to Korea.' },
@@ -166,7 +166,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'future', title: '(으)ㄹ 거예요 — will (future / plan)', pattern: 'Stem + ㄹ 거예요 (after a vowel) / 을 거예요 (after a consonant)',
+    id: 'future', title: '(으)ㄹ 거예요: will (future / plan)', pattern: 'Stem + ㄹ 거예요 (after a vowel) / 을 거예요 (after a consonant)',
     explanation: 'Use this for plans and the future: 내일 공부할 거예요 (I will study tomorrow), 먹을 거예요 (will eat).',
     examples: [
       { ja: '주말에 친구를 만날 거예요.', r: 'jumare chingureul mannal geoyeyo.', en: 'I will meet a friend this weekend.' },
@@ -177,7 +177,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'go-and', title: '고 — and (then)', pattern: 'Stem + 고, …',
+    id: 'go-and', title: '고: and (then)', pattern: 'Stem + 고, …',
     explanation: 'Stem + 고 joins two clauses: "…and…". 밥을 먹고 공부해요 (I eat and then study). Tense goes on the last verb.',
     examples: [
       { ja: '샤워하고 잤어요.', r: 'syawohago jasseoyo.', en: 'I showered and went to sleep.' },
@@ -188,7 +188,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'hago', title: '하고 / 와 / 과 — and, with', pattern: 'Noun + 하고 / 와 (after a vowel) / 과 (after a consonant)',
+    id: 'hago', title: '하고 / 와 / 과: and, with', pattern: 'Noun + 하고 / 와 (after a vowel) / 과 (after a consonant)',
     explanation: 'All three join nouns ("A and B") or mean "with": 친구하고 = with a friend. 하고 is the most common in speech; 와/과 are more written.',
     examples: [
       { ja: '빵하고 우유를 샀어요.', r: 'ppanghago uyureul sasseoyo.', en: 'I bought bread and milk.' },
@@ -199,7 +199,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'do', title: '도 — also, too', pattern: 'Noun + 도',
+    id: 'do', title: '도: also, too', pattern: 'Noun + 도',
     explanation: '도 means "also". It replaces 은/는, 이/가 and 을/를: 저도 학생이에요 (I\'m a student too).',
     examples: [
       { ja: '저도 커피를 좋아해요.', r: 'jeodo keopireul joahaeyo.', en: 'I like coffee too.' },
@@ -210,7 +210,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'ui', title: '의 — possessive ("\'s")', pattern: 'Noun + 의 + Noun',
+    id: 'ui', title: '의: possessive ("\'s")', pattern: 'Noun + 의 + Noun',
     explanation: '의 shows possession: 친구의 가방 (a friend\'s bag). As a particle it is usually pronounced 에. With pronouns it contracts: 저의 → 제 (my), 나의 → 내 (my, casual), 너의 → 네 (your, casual).',
     examples: [
       { ja: '이건 제 가방이에요.', r: 'igeon je gabangieyo.', en: 'This is my bag.' },
@@ -235,7 +235,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'seyo', title: '(으)세요 — please / honorific', pattern: 'Stem + 세요 (after a vowel) / 으세요 (after a consonant)',
+    id: 'seyo', title: '(으)세요: please / honorific', pattern: 'Stem + 세요 (after a vowel) / 으세요 (after a consonant)',
     explanation: '(으)세요 is a polite request: 앉으세요 (please sit), 가세요 (please go). It is also the honorific present tense for talking about someone you respect: 어디 가세요? (Where are you going?) 주세요 = "please give me", the most useful word when shopping.',
     examples: [
       { ja: '여기 앉으세요.', r: 'yeogi anjeuseyo.', en: 'Please sit here.' },
@@ -247,7 +247,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'formal', title: '습니다 / ㅂ니다 — formal polite style', pattern: 'Stem + 습니다 (after a consonant) / ㅂ니다 (after a vowel)',
+    id: 'formal', title: '습니다 / ㅂ니다: formal polite style', pattern: 'Stem + 습니다 (after a consonant) / ㅂ니다 (after a vowel)',
     explanation: 'The formal polite style is used in news, presentations, the military, customer service and first meetings: 감사합니다, 반갑습니다. Questions end in 습니까 / ㅂ니까. In daily conversation the softer 아요/어요 style is more common; both are polite.',
     examples: [
       { ja: '만나서 반갑습니다.', r: 'mannaseo bangapseumnida.', en: 'Pleased to meet you.' },
@@ -259,7 +259,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'ege', title: '에게 / 한테 — to (a person)', pattern: 'Person + 에게 / 한테',
+    id: 'ege', title: '에게 / 한테: to (a person)', pattern: 'Person + 에게 / 한테',
     explanation: 'Use 에게 or 한테 (more casual) for "to" a person or animal: 친구한테 전화해요 (I call my friend). For places use 에.',
     examples: [
       { ja: '동생한테 선물을 줬어요.', r: 'dongsaenghante seonmureul jwosseoyo.', en: 'I gave my younger sibling a present.' },
@@ -270,7 +270,7 @@ export const KO_GRAMMAR: GrammarLesson[] = [
     ],
   },
   {
-    id: 'jiman', title: '지만 — but', pattern: 'Stem + 지만, …',
+    id: 'jiman', title: '지만: but', pattern: 'Stem + 지만, …',
     explanation: 'Stem + 지만 = "…but…": 한국어는 어렵지만 재미있어요 (Korean is difficult but fun).',
     examples: [
       { ja: '한국어는 어렵지만 재미있어요.', r: 'hangugeoneun eoryeopjiman jaemiisseoyo.', en: 'Korean is difficult but fun.' },

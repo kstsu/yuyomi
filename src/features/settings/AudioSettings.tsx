@@ -3,7 +3,8 @@ import { useApp, useLang } from '../../lib/store';
 import { cacheNative, clearNativeCache, deleteEngine, play, PlayCancelled, ttsStatus, type TtsStatus } from '../../lib/audio';
 import { isTauri } from '../../lib/storage';
 import { EngineSetup } from '../../components/VoiceCheck';
-import { ProgressBar } from '../../components/common';
+import { DownloadSimple, Play, Trash, WarningCircle, ArrowClockwise } from '../../components/icons';
+import { LineSkeleton, ProgressBar } from '../../components/common';
 import type { NativeRecording, Settings } from '../../lib/types';
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
@@ -17,7 +18,7 @@ function ConfirmButton({ label, question, confirmLabel, onConfirm, disabled }: {
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (!asking) return <button type="button" className="btn small" onClick={() => setAsking(true)} disabled={disabled}>{label}</button>;
+  if (!asking) return <button type="button" className="btn small" onClick={() => setAsking(true)} disabled={disabled}><Trash />{label}</button>;
   return (
     <span className="row" role="group" aria-label={question}>
       <span>{question}</span>
@@ -85,11 +86,11 @@ export function AudioSettings() {
   };
 
   return (
-    <div className="card form">
+    <div className="section form">
       <h2>Audio</h2>
-      <p className="muted small">Order used: native-speaker recording → offline voice → Windows voice (only if installed for this language).</p>
+      <p className="section-desc">Where the app gets its voices. With Best available, a native speaker recording plays first, then the offline voice, then a Windows voice if one is installed for this language.</p>
       <div className="radio-cards">
-        {([['auto', 'Best available', 'Native recordings first, then the offline voice'], ['engine', 'Offline voice only', 'Consistent voice, skip recordings'], ['system', 'Windows voices', 'Needs the language\'s speech pack']] as [Settings['audioSource'], string, string][]).map(([id, l, d]) => (
+        {([['auto', 'Best available', 'Native recordings first, then the offline voice'], ['engine', 'Offline voice only', 'One consistent voice, no recordings'], ['system', 'Windows voices', 'Needs the language\'s speech pack']] as [Settings['audioSource'], string, string][]).map(([id, l, d]) => (
           <label key={id} className={`radio-card ${s.audioSource === id ? 'sel' : ''}`}>
             <input type="radio" name="audio-src" checked={s.audioSource === id} onChange={() => set({ audioSource: id })} />
             <b>{l}</b><small>{d}</small>
@@ -97,19 +98,21 @@ export function AudioSettings() {
         ))}
       </div>
 
-      <h3>Offline voice (Supertonic 3 — Japanese & Korean)</h3>
-      {!isTauri() ? <p className="muted">Available in the desktop app.</p> : !status ? <p className="muted">Checking…</p> : !status.supported ? (
+      <h3>Offline voice (Supertonic 3, for Japanese and Korean)</h3>
+      {!isTauri() ? <p className="muted">Available in the desktop app.</p> : !status ? <LineSkeleton label="Checking the offline voice" /> : !status.supported ? (
         <p className="muted">Only available on Windows (x64).</p>
       ) : status.installed ? (
         <>
-          <p>Installed · {mb(status.engine_bytes)} · generated-audio cache {mb(status.cache_bytes)}</p>
-          <label>{lang.name} voice{' '}
-            <select value={voice} onChange={(e) => set({ voices: { ...s.voices, [lang.id]: Number(e.target.value) } })}>
-              {Array.from({ length: 10 }, (_, i) => <option key={i} value={i}>Voice {i + 1}</option>)}
-            </select>
-          </label>
+          <p>Installed ({mb(status.engine_bytes)}). Saved audio uses {mb(status.cache_bytes)}.</p>
+          <div className="fields">
+            <label className="field"><span className="field-label">{lang.name} voice</span>
+              <select value={voice} onChange={(e) => set({ voices: { ...s.voices, [lang.id]: Number(e.target.value) } })}>
+                {Array.from({ length: 10 }, (_, i) => <option key={i} value={i}>Voice {i + 1}</option>)}
+              </select>
+            </label>
+          </div>
           <div className="row">
-            <button className="btn small" onClick={preview}>▶ Preview voice</button>
+            <button className="btn small" onClick={preview}><Play />Preview voice</button>
             <ConfirmButton label="Delete offline voice" question="Delete the offline voice and its cache?" confirmLabel="Yes, delete"
               onConfirm={async () => {
                 try { await deleteEngine(); } catch (e) { setMsg({ kind: 'error', text: `Could not delete the offline voice: ${errText(e)}` }); }
@@ -123,22 +126,24 @@ export function AudioSettings() {
           <EngineSetup onDone={refresh} />
         </>
       )}
-      {msg && <p className={msg.kind === 'error' ? 'bad' : 'muted'} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
+      {msg && (msg.kind === 'error'
+        ? <p className="field-error" role="alert"><WarningCircle />{msg.text}</p>
+        : <p className="muted" role="status">{msg.text}</p>)}
 
       <h3>Native-speaker recordings ({lang.name})</h3>
-      <p>{Object.keys(lang.nativeAudio).length} words/sentences have a recording ({recs.length} files, about {mb(packBytes)}). They download automatically when played; download them all to use offline.</p>
+      <p className="prose">{Object.keys(lang.nativeAudio).length} words and sentences have a recording ({recs.length} files, about {mb(packBytes)}). Each one downloads the first time you play it. Download them all to use them offline.</p>
       {isTauri() && (
         <>
           {status && <p className="muted small">Cached on disk: {mb(status.native_bytes)}</p>}
           {pack?.running ? (
             <>
-              <p>Downloading {pack.done} / {pack.total}…{pack.errors.length > 0 && ` (${pack.errors.length} failed so far)`}</p>
+              <p>Downloading {pack.done} of {pack.total}…{pack.errors.length > 0 && ` (${pack.errors.length} failed so far)`}</p>
               <ProgressBar value={pack.done} max={pack.total} label="Audio pack progress" />
               <button type="button" className="btn small" onClick={() => abort.current?.abort()}>Cancel download</button>
             </>
           ) : (
             <div className="row">
-              <button className="btn small" onClick={() => void downloadPack(recs)} disabled={!recs.length}>Download native audio pack</button>
+              <button className="btn small" onClick={() => void downloadPack(recs)} disabled={!recs.length}><DownloadSimple />Download all recordings</button>
               <ConfirmButton label="Delete cached recordings" question="Delete all cached recordings?" confirmLabel="Yes, delete"
                 onConfirm={async () => {
                   try { await clearNativeCache(); } catch (e) { setMsg({ kind: 'error', text: `Could not delete the cache: ${errText(e)}` }); }
@@ -154,12 +159,12 @@ export function AudioSettings() {
                 {pack.errors.slice(0, 5).map((f) => <li key={f.rec.url}>{f.rec.page.split('/').pop()}: {f.message}</li>)}
                 {pack.errors.length > 5 && <li>…and {pack.errors.length - 5} more.</li>}
               </ul>
-              <button type="button" className="btn small" onClick={() => void downloadPack(pack.errors.map((f) => f.rec))}>Retry failed files</button>
+              <button type="button" className="btn small" onClick={() => void downloadPack(pack.errors.map((f) => f.rec))}><ArrowClockwise />Retry failed files</button>
             </div>
           )}
         </>
       )}
-      <p className="muted small">Recordings come from Lingua Libre (Wikimedia Commons) and Tatoeba under CC0 / CC BY / CC BY-SA; the speaker is credited next to each recording.</p>
+      <p className="muted small prose">Recordings come from Lingua Libre (Wikimedia Commons) and Tatoeba under CC0, CC BY or CC BY-SA. The speaker is credited next to each recording.</p>
     </div>
   );
 }

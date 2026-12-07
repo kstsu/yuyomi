@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { SpeakButton } from '../../components/common';
+import { ArrowRight, CaretLeft, CheckCircle, XCircle } from '../../components/icons';
+import { PageHeader, SpeakButton } from '../../components/common';
 import { dayKey } from '../../lib/dates';
 import type { GrammarLesson } from '../../languages/types';
 
@@ -15,16 +16,16 @@ export function GrammarPage() {
   }} />;
   return (
     <section>
-      <h1>Grammar</h1>
-      <p className="lead">Short lessons in order. Read the explanation, listen to the examples, then take the quiz. One lesson a day is a great pace.</p>
+      <PageHeader title="Grammar" sub="Short lessons, in order. Read the explanation, listen to the examples, then take the quiz. One lesson a day is a great pace." />
       <ol className="lesson-list">
-        {lang.grammar.map((l) => {
+        {lang.grammar.map((l, n) => {
           const done = progress.grammar[l.id];
           return (
             <li key={l.id}>
               <button className="lesson-item" onClick={() => setOpenId(l.id)}>
+                <span className="lesson-num">{n + 1}</span>
                 <span lang={lang.id}>{l.title}</span>
-                {done ? <span className="chip ok">Best {done.best}%</span> : <span className="chip">New</span>}
+                {done ? <span className="chip ok">Best {done.best}%</span> : <span />}
               </button>
             </li>
           );
@@ -62,16 +63,16 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
   const restart = () => { setI(0); setPicked(null); setCorrect(0); setFinished(false); };
 
   return (
-    <section>
-      <button className="btn small" onClick={onBack}>‹ All lessons</button>
-      <h1 lang={lang.id}>{lesson.title}</h1>
-      <div className="card">
-        <p className="pattern" lang={lang.id}>{lesson.pattern}</p>
-        <p>{lesson.explanation}</p>
-        <h2>Examples</h2>
+    <section className="lesson">
+      <button className="btn small ghost back-link" onClick={onBack}><CaretLeft />All lessons</button>
+      <PageHeader title={lesson.title} titleLang={lang.id} />
+      <p className="pattern" lang={lang.id}>{lesson.pattern}</p>
+      <p className="explain">{lesson.explanation}</p>
+      <h2 className="examples-title">Examples</h2>
+      <div className="examples">
         {lesson.examples.map((e) => (
           <div key={e.ja} className="example">
-            <div className="row"><span className="jp lg" lang={lang.id}>{e.ja}</span><SpeakButton text={e.ja} credit /></div>
+            <div className="row"><span className="jp" lang={lang.id}>{e.ja}</span><SpeakButton text={e.ja} credit /></div>
             {state.settings.showRomaji && <div className="romaji">{e.r}</div>}
             <div className="muted">{e.en}</div>
           </div>
@@ -82,12 +83,13 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
         {finished ? (
           <>
             <p className="big">{correct} / {quiz.length}</p>
-            <div className="row"><button className="btn" onClick={restart}>Try again</button><button className="btn primary" onClick={onNext}>Next lesson ›</button></div>
+            <p className="muted">{correct === quiz.length ? 'Perfect score.' : 'Read the examples again, then try once more.'}</p>
+            <div className="row center"><button className="btn" onClick={restart}>Try again</button><button className="btn primary" onClick={onNext}>Next lesson<ArrowRight /></button></div>
           </>
         ) : (
           <>
-            <p className="muted">Question {i + 1} / {quiz.length} — fill in the blank</p>
-            <p className="jp lg" lang={lang.id}>{q.q}</p>
+            <p className="quiz-meta">Question {i + 1} of {quiz.length}. Fill in the blank.</p>
+            <p className="quiz-sentence" lang={lang.id}>{q.q}</p>
             <p className="muted">{q.en}</p>
             <div className="options">
               {options.map((o) => (
@@ -96,8 +98,8 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
             </div>
             {picked && (
               <>
-                <p className={picked === q.answer ? 'ok' : 'bad'} role="status">{picked === q.answer ? 'Correct!' : `The answer is ${q.answer}.`}</p>
-                <button className="btn primary" autoFocus onClick={next}>{i + 1 < quiz.length ? 'Next' : 'Finish'}</button>
+                <p className={`feedback ${picked === q.answer ? 'ok' : 'bad'}`} role="status">{picked === q.answer ? <><CheckCircle />Correct</> : <><XCircle />Not quite. The answer is <span lang={lang.id}>{q.answer}</span>.</>}</p>
+                <div><button className="btn primary" autoFocus onClick={next}>{i + 1 < quiz.length ? <>Next<ArrowRight /></> : 'Finish'}</button></div>
               </>
             )}
           </>

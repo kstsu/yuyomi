@@ -13,7 +13,7 @@ export function Recovery() {
   return (
     <main className="content" aria-labelledby="rec-title">
       <div className="banner error" role="alert">
-        <div>
+        <div className="banner-body">
           <h1 id="rec-title">Your saved progress could not be loaded</h1>
           <p>{loadProblem.message}</p>
           <p>

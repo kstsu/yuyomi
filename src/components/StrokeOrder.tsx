@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { ArrowCounterClockwise } from './icons';
 import type { StrokeData } from '../lib/strokes';
 
 /** Animated stroke order. Replays on click. */
 export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6 }: { text: string; data: StrokeData; size?: number; speed?: number }) {
   const [run, setRun] = useState(0);
   const chars = [...text].filter((c) => STROKES[c]);
-  if (!chars.length) return <p className="muted">No stroke data for {text}.</p>;
+  if (!chars.length) return <p className="muted">There is no stroke order diagram for {text} yet.</p>;
   let idx = 0;
   return (
     <div className="stroke-order">
@@ -22,7 +23,7 @@ export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6 }: { 
           </svg>
         ))}
       </div>
-      <button type="button" className="btn small" onClick={() => setRun((r) => r + 1)}>Replay strokes</button>
+      <button type="button" className="btn small" onClick={() => setRun((r) => r + 1)}><ArrowCounterClockwise />Replay strokes</button>
     </div>
   );
 }

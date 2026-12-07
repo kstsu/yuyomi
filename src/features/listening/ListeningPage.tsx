@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { speak } from '../../lib/tts';
 import { VoiceCheck } from '../../components/VoiceCheck';
-import { JpText } from '../../components/common';
+import { ArrowRight, CheckCircle, Headphones, Play, XCircle } from '../../components/icons';
+import { EmptyState, JpText, PageHeader } from '../../components/common';
 
 type Mode = 'meaning' | 'type' | 'sentence';
 interface Item { audio: string; display: string; reading: string; answer: string }
@@ -60,21 +61,28 @@ export function ListeningPage() {
   // Auto-play each new item, but not the very first one on page load.
   useEffect(() => { if (item && interacted.current) speak(item.audio, 1, item.display); }, [item]);
 
-  if (!item) return <section><h1>Listening</h1><p>No items for this level yet.</p></section>;
+  if (!item) return (
+    <section>
+      <PageHeader title="Listening" />
+      <div className="card"><EmptyState icon={<Headphones />} title="Nothing to listen to yet">There are no words of this kind at your level. Try the Sentences exercise, or pick another level in Settings.</EmptyState></div>
+    </section>
+  );
 
   return (
     <section>
-      <h1>Listening</h1>
+      <PageHeader title="Listening" sub="Train your ear. Play the audio as often as you like, then answer." />
       <VoiceCheck />
       <div className="tabs" role="group" aria-label="Exercise type">
-        {([['meaning', 'Word → meaning'], ['type', 'Type what you hear'], ['sentence', 'Sentences']] as [Mode, string][]).map(([m, l]) => (
+        {([['meaning', 'Pick the meaning'], ['type', 'Type what you hear'], ['sentence', 'Sentences']] as [Mode, string][]).map(([m, l]) => (
           <button key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'tab active' : 'tab'} onClick={() => { touch(); setMode(m); setPick(Math.random()); setResult(null); setInput(''); }}>{l}</button>
         ))}
       </div>
       <div className="card quiz">
-        <p className="muted">Score {score.right}/{score.total}</p>
-        <button className="btn primary big-play" onClick={() => { touch(); speak(item.audio, 1, item.display); }} autoFocus aria-label="Play audio">▶ Play</button>
-        <button className="btn small" onClick={() => { touch(); speak(item.audio, 0.7, item.display); }}>Slow</button>
+        <p className="quiz-meta">Score: {score.right} of {score.total}</p>
+        <div className="play-row">
+          <button className="btn primary large" onClick={() => { touch(); speak(item.audio, 1, item.display); }} autoFocus aria-label="Play audio"><Play />Play</button>
+          <button className="btn large" onClick={() => { touch(); speak(item.audio, 0.7, item.display); }}>Play slowly</button>
+        </div>
         {mode === 'type' ? (
           <form onSubmit={(e) => {
             e.preventDefault();
@@ -82,10 +90,12 @@ export function ListeningPage() {
             const typed = lang.normalize(lang.toNativeInput(input));
             grade(typed === lang.normalize(item.reading));
           }}>
-            <input className="input center" lang={lang.id} value={input} onChange={(e) => setInput(e.target.value)} readOnly={!!result}
-              placeholder={lang.id === 'ja' ? 'Type in hiragana or romaji' : `Type in ${lang.scripts[0]} (needs the ${lang.name} keyboard)`} aria-label="What you heard" />
+            <label className="field" htmlFor="heard"><span className="field-label">What did you hear?</span></label>
+            <input id="heard" className="input center" lang={lang.id} value={input} onChange={(e) => setInput(e.target.value)} readOnly={!!result} autoComplete="off"
+              placeholder={lang.id === 'ja' ? 'Hiragana or romaji' : `In ${lang.scripts[0]}`} aria-describedby="heard-help" />
+            <span id="heard-help" className="field-help">{lang.id === 'ja' ? 'Romaji turns into hiragana as you type.' : `Needs the ${lang.name} keyboard. See Help for how to add it.`}</span>
             {input && !result && <div className="muted jp">{lang.toNativeInput(input)}</div>}
-            <button className="btn primary" type="submit">{result ? 'Next' : 'Check'}</button>
+            <button className="btn primary" type="submit">{result ? <>Next<ArrowRight /></> : 'Check'}</button>
           </form>
         ) : (
           <div className="options vertical">
@@ -96,10 +106,10 @@ export function ListeningPage() {
         )}
         {result && (
           <div className="reveal" role="status">
-            <p className={result.ok ? 'ok' : 'bad'}>{result.ok ? 'Correct!' : 'Not quite.'}</p>
+            <p className={`feedback ${result.ok ? 'ok' : 'bad'}`}>{result.ok ? <><CheckCircle />Correct</> : <><XCircle />Not quite. Here is the answer:</>}</p>
             <p lang={lang.id}><JpText w={item.display} r={item.reading} size="lg" /></p>
             <p className="muted">{item.answer}</p>
-            {mode !== 'type' && <button className="btn primary" onClick={next}>Next</button>}
+            {mode !== 'type' && <button className="btn primary" onClick={next}>Next<ArrowRight /></button>}
           </div>
         )}
       </div>

@@ -3,7 +3,8 @@ import { useLang } from '../../../lib/store';
 import { BASIC_ROWS, COMBO_ROWS, DAKUTEN_ROWS, allKana, convert, romajiMatches, romajiOf, type KanaEntry, type KanaGroup, type Script } from '../kana';
 import { KANA_LEARNED_THRESHOLD } from '../progress';
 import { JA_STROKES } from '../strokes';
-import { PracticeButton, SpeakButton } from '../../../components/common';
+import { ArrowRight, CaretLeft, CaretRight, CheckCircle, XCircle } from '../../../components/icons';
+import { PageHeader, PracticeButton, SpeakButton } from '../../../components/common';
 import { StrokeOrder } from '../../../components/StrokeOrder';
 import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { speak } from '../../../lib/tts';
@@ -19,19 +20,19 @@ export function KanaTrainer() {
 
   return (
     <section>
-      <h1>Kana trainer</h1>
-      <div className="row between">
-        <div className="tabs" role="tablist">
-          {(['table', 'quiz', 'write'] as Tab[]).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>
-              {t === 'table' ? 'Table' : t === 'quiz' ? 'Quiz' : 'Write'}
-            </button>
-          ))}
-        </div>
-        <div className="seg" role="group" aria-label="Script">
-          <button className={script === 'hiragana' ? 'active' : ''} onClick={() => changeScript('hiragana')}>ひらがな</button>
-          <button className={script === 'katakana' ? 'active' : ''} onClick={() => changeScript('katakana')}>カタカナ</button>
-        </div>
+      <PageHeader title="Kana trainer" sub="Learn to read and write hiragana and katakana. Pick a character to hear it and see how it is written."
+        actions={
+          <div className="seg" role="group" aria-label="Script">
+            <button className={script === 'hiragana' ? 'active' : ''} onClick={() => changeScript('hiragana')}><span lang="ja">ひらがな</span> Hiragana</button>
+            <button className={script === 'katakana' ? 'active' : ''} onClick={() => changeScript('katakana')}><span lang="ja">カタカナ</span> Katakana</button>
+          </div>
+        } />
+      <div className="tabs" role="tablist">
+        {(['table', 'quiz', 'write'] as Tab[]).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>
+            {t === 'table' ? 'Table' : t === 'quiz' ? 'Quiz' : 'Write'}
+          </button>
+        ))}
       </div>
       {tab === 'table' && <KanaTable script={script} selected={selected} onSelect={setSelected} />}
       {tab === 'quiz' && <KanaQuiz script={script} />}
@@ -52,8 +53,8 @@ function KanaTable({ script, selected, onSelect }: { script: Script; selected: s
           const learned = (progress.script[k]?.correct ?? 0) >= KANA_LEARNED_THRESHOLD;
           return (
             <button key={row + i} className={`kana-cell ${selected === k ? 'sel' : ''} ${learned ? 'learned' : ''}`}
-              onClick={() => { onSelect(k); speak(k); }} aria-label={`${k} ${romajiOf(c)}`}>
-              <span className="jp">{k}</span><small>{romajiOf(c)}</small>
+              onClick={() => { onSelect(k); speak(k); }} aria-label={`${k} ${romajiOf(c)}${learned ? ', learned' : ''}`} aria-pressed={selected === k}>
+              <span className="jp" lang="ja">{k}</span><small>{romajiOf(c)}</small>
             </button>
           );
         }))}
@@ -63,14 +64,14 @@ function KanaTable({ script, selected, onSelect }: { script: Script; selected: s
   return (
     <div className="kana-layout">
       <div>
-        {section('Basic (gojūon)', BASIC_ROWS, 5)}
-        {section('Dakuten ゛ and handakuten ゜', DAKUTEN_ROWS, 5)}
-        {section('Combinations (yōon)', COMBO_ROWS, 3)}
-        <p className="muted small">Green border = learned (answered correctly {KANA_LEARNED_THRESHOLD}+ times in quizzes).</p>
+        {section('Basic sounds (gojūon)', BASIC_ROWS, 5)}
+        {section('Voiced sounds: dakuten ゛ and handakuten ゜', DAKUTEN_ROWS, 5)}
+        {section('Combined sounds (yōon)', COMBO_ROWS, 3)}
+        <p className="tile-note"><i aria-hidden="true" />A green border means learned: you answered it correctly {KANA_LEARNED_THRESHOLD} or more times in quizzes.</p>
       </div>
       <aside className="card kana-detail">
-        <div className="jp xxl">{selected}</div>
-        <div className="romaji big">{romajiOf(selected)}</div>
+        <div className="glyph" lang="ja">{selected}</div>
+        <p className="romaji big">{romajiOf(selected)}</p>
         <div className="row center"><SpeakButton text={selected} /><PracticeButton text={selected} reading={selected} /></div>
         <StrokeOrder text={selected} data={JA_STROKES} size={140} />
       </aside>
@@ -127,16 +128,18 @@ function KanaQuiz({ script }: { script: Script }) {
     return (
       <div className="card">
         <h2>Recognition quiz</h2>
-        <fieldset className="row"><legend>Include</legend>
+        <p className="muted">Ten questions. Characters you miss come back more often.</p>
+        <fieldset className="row"><legend>Characters to include</legend>
           {(['basic', 'dakuten', 'combo'] as KanaGroup[]).map((g) => (
             <label key={g} className="check"><input type="checkbox" checked={groups.includes(g)}
-              onChange={(e) => setGroups((gs) => e.target.checked ? [...gs, g] : gs.filter((x) => x !== g))} /> {g}</label>
+              onChange={(e) => setGroups((gs) => e.target.checked ? [...gs, g] : gs.filter((x) => x !== g))} /> {g === 'basic' ? 'Basic sounds' : g === 'dakuten' ? 'Voiced sounds' : 'Combined sounds'}</label>
           ))}
         </fieldset>
-        <fieldset className="row"><legend>Mode</legend>
-          <label className="check"><input type="radio" checked={mode === 'k2r'} onChange={() => setMode('k2r')} /> Kana → romaji (type)</label>
-          <label className="check"><input type="radio" checked={mode === 'r2k'} onChange={() => setMode('r2k')} /> Romaji → kana (choose)</label>
+        <fieldset className="row"><legend>Question type</legend>
+          <label className="check"><input type="radio" checked={mode === 'k2r'} onChange={() => setMode('k2r')} /> See kana, type romaji</label>
+          <label className="check"><input type="radio" checked={mode === 'r2k'} onChange={() => setMode('r2k')} /> See romaji, pick the kana</label>
         </fieldset>
+        {!pool.length && <p className="field-error" role="alert">Choose at least one group of characters.</p>}
         <button className="btn primary" onClick={startRound} disabled={!pool.length}>Start 10 questions</button>
       </div>
     );
@@ -144,35 +147,37 @@ function KanaQuiz({ script }: { script: Script }) {
 
   if (!item) {
     return (
-      <div className="card center">
+      <div className="card quiz">
+        <p className="quiz-meta">Round complete</p>
         <p className="big">{score} / {round.length}</p>
-        <p>{score === round.length ? 'Perfect!' : 'Keep going — the ones you missed will come up more often.'}</p>
-        <button className="btn primary" onClick={startRound}>Another round</button> <button className="btn" onClick={() => setRound(null)}>Change settings</button>
+        <p>{score === round.length ? 'Perfect score.' : 'Good work. The ones you missed will come up more often.'}</p>
+        <div className="row center"><button className="btn primary" onClick={startRound}>Another round</button><button className="btn" onClick={() => setRound(null)}>Change quiz options</button></div>
       </div>
     );
   }
 
   return (
     <div className="card quiz">
-      <p className="muted">Question {i + 1} / {round.length} · Score {score}</p>
+      <p className="quiz-meta">Question {i + 1} of {round.length}. Score: {score}</p>
       {mode === 'k2r' ? (
         <form onSubmit={(e) => { e.preventDefault(); if (feedback) next(); else submit(answer); }}>
-          <div className="jp xxl center">{item.kana}</div>
-          <input autoFocus className="input center" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="type romaji, e.g. ka" aria-label="Romaji answer" readOnly={!!feedback} />
-          <button className="btn primary" type="submit">{feedback ? 'Next (Enter)' : 'Check'}</button>
+          <div className="quiz-prompt" lang="ja">{item.kana}</div>
+          <label className="field" htmlFor="kana-answer"><span className="field-label">Type it in romaji</span></label>
+          <input id="kana-answer" autoFocus className="input center" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="for example: ka" readOnly={!!feedback} autoComplete="off" />
+          <button className="btn primary" type="submit">{feedback ? <>Next<ArrowRight /></> : 'Check'}</button>
         </form>
       ) : (
         <>
-          <div className="romaji xxl center">{item.romaji}</div>
+          <div className="quiz-prompt latin">{item.romaji}</div>
           <div className="options">
             {options.map((o) => (
-              <button key={o.kana} className={`btn option jp ${feedback && o.kana === item.kana ? 'right' : ''}`} onClick={() => submit(o.kana)} disabled={!!feedback}>{o.kana}</button>
+              <button key={o.kana} lang="ja" className={`btn option jp ${feedback && o.kana === item.kana ? 'right' : ''}`} onClick={() => submit(o.kana)} disabled={!!feedback}>{o.kana}</button>
             ))}
           </div>
-          {feedback && <button className="btn primary" autoFocus onClick={next}>Next</button>}
+          {feedback && <button className="btn primary" autoFocus onClick={next}>Next<ArrowRight /></button>}
         </>
       )}
-      {feedback && <p className={feedback.ok ? 'ok' : 'bad'} role="status">{feedback.ok ? 'Correct!' : `Not quite — it's ${feedback.correct}`}</p>}
+      {feedback && <p className={`feedback ${feedback.ok ? 'ok' : 'bad'}`} role="status">{feedback.ok ? <><CheckCircle />Correct</> : <><XCircle />Not quite. The answer is {feedback.correct}.</>}</p>}
     </div>
   );
 }
@@ -185,17 +190,17 @@ function KanaWrite({ script, selected, onSelect }: { script: Script; selected: s
   return (
     <div className="kana-layout">
       <div className="card">
-        <div className="row between">
-          <button className="btn small" onClick={() => onSelect(singles[(idx - 1 + singles.length) % singles.length].kana)}>‹ Prev</button>
-          <h2 className="jp">{cur.kana} <small className="romaji">{cur.romaji}</small></h2>
-          <button className="btn small" onClick={() => onSelect(singles[(idx + 1) % singles.length].kana)}>Next ›</button>
+        <div className="write-head">
+          <button className="btn small" onClick={() => onSelect(singles[(idx - 1 + singles.length) % singles.length].kana)}><CaretLeft />Previous</button>
+          <h2><span lang="ja">{cur.kana}</span> <small className="romaji">{cur.romaji}</small></h2>
+          <button className="btn small" onClick={() => onSelect(singles[(idx + 1) % singles.length].kana)}>Next<CaretRight /></button>
         </div>
         <DrawingCanvas char={cur.kana} data={JA_STROKES} onComplete={() => logActivity({ reviews: 1 })} />
       </div>
       <aside className="card kana-detail">
         <h3>Stroke order</h3>
         <StrokeOrder text={cur.kana} data={JA_STROKES} size={160} />
-        <p className="muted small">Follow the numbered order and direction: generally top to bottom, left to right.</p>
+        <p className="muted small">Follow the order and direction of the animation. Strokes usually go from top to bottom and left to right.</p>
       </aside>
     </div>
   );

@@ -4,7 +4,7 @@ import { jaTotals } from './progress';
 export const JA_PATH: PathStage[] = [
   {
     id: 'hiragana', title: '1. Hiragana (ひらがな)', page: 'ja-kana', cta: 'Open the kana trainer',
-    why: 'Hiragana is the basic Japanese alphabet: 46 symbols, each one a sound. Every word can be written in hiragana, every textbook uses it, and it is how kanji readings are shown. Learn it first — it takes most people 1–2 weeks.',
+    why: 'Hiragana is the basic Japanese alphabet: 46 symbols, each one a sound. Every word can be written in hiragana, every textbook uses it, and it is how kanji readings are shown. Learn it first. It takes most people 1-2 weeks.',
     today: ['Learn one or two rows of the table (e.g. あいうえお, かきくけこ)', 'Watch the stroke animation and write each one 3 times', 'Do a 10-question quiz'],
     progress: (p) => ({ value: jaTotals(p).hiraganaBasic, max: 46 }),
   },
@@ -22,14 +22,14 @@ export const JA_PATH: PathStage[] = [
   },
   {
     id: 'grammar', title: '4. Basic grammar (N5)', page: 'grammar', cta: 'Go to grammar lessons',
-    why: 'Grammar turns words into sentences. N5 grammar covers particles (は, を, に, で), polite verbs (ます), adjectives and the て-form — enough for simple conversations. Do about one lesson a day alongside flashcards.',
+    why: 'Grammar turns words into sentences. N5 grammar covers particles (は, を, に, で), polite verbs (ます), adjectives and the て-form. That is enough for simple conversations. Do about one lesson a day alongside flashcards.',
     today: ['Read one grammar lesson and listen to the examples', 'Finish its quiz', 'Keep doing daily flashcards'],
     progress: (p) => ({ value: jaTotals(p).grammar, max: jaTotals(p).grammarTotal }),
   },
   {
     id: 'kanji5', title: '5. Kanji (N5)', page: 'ja-kanji', cta: 'Browse N5 kanji',
     why: 'Kanji are Chinese-origin characters that carry meaning. There are thousands, which is why we start them only after kana and some vocabulary: you already know many words they spell. N5 has about 80 basic kanji (numbers, days, people, directions).',
-    today: ['Study 3–5 new kanji with stroke order', 'Add them to your flashcards', 'Notice them inside words you already know'],
+    today: ['Study 3-5 new kanji with stroke order', 'Add them to your flashcards', 'Notice them inside words you already know'],
     progress: (p) => ({ value: jaTotals(p).kanjiN5, max: jaTotals(p).kanjiN5Total }),
   },
   {

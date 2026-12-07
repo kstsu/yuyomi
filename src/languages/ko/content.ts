@@ -4,7 +4,7 @@ import { isLearned } from '../../lib/srs';
 import { BASIC_JAMO, JAMO, JAMO_LEARNED_THRESHOLD } from './jamo';
 import { KO_GRAMMAR } from '../../data/ko/grammar';
 
-/** level 1 = NIKL grade A (≈TOPIK 1–2), 3 = grade B (≈TOPIK 3–4). */
+/** level 1 = NIKL grade A (≈TOPIK 1-2), 3 = grade B (≈TOPIK 3-4). */
 export const KO_VOCAB = vocabData as Vocab[];
 
 export function topikLevelsFor(level: Level): number[] {

@@ -15,7 +15,7 @@ export function Heatmap({ activity, end, onSelect }: { activity: Record<string, 
     const reviews = a ? a.reviews : 0;
     const minutes = a ? Math.floor(a.seconds / 60) : 0;
     const date = c.date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-    return `${reviews} review${reviews === 1 ? '' : 's'} / ${minutes} minute${minutes === 1 ? '' : 's'} on ${date}`;
+    return `${reviews} review${reviews === 1 ? '' : 's'}, ${minutes} minute${minutes === 1 ? '' : 's'} on ${date}`;
   };
 
   return (
@@ -40,7 +40,7 @@ export function Heatmap({ activity, end, onSelect }: { activity: Record<string, 
         </svg>
       </div>
       <div className="hm-legend">
-        <span className="muted">{hm.total} activity in the last year</span>
+        <span className="muted">{hm.total} study {hm.total === 1 ? 'action' : 'actions'} in the last year</span>
         <span className="legend">Less {[0, 1, 2, 3, 4].map((l) => <i key={l} className={`hm-cell l${l}`} />)} More</span>
       </div>
       {tip && <div className="tooltip" style={{ left: tip.x + 12, top: tip.y - 36 }}>{tipText(tip.cell)}</div>}

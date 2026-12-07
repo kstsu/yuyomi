@@ -6,7 +6,8 @@ import { scorePronunciation, type PronunciationResult } from '../../lib/scoring'
 import { speak } from '../../lib/tts';
 import { isTauri } from '../../lib/storage';
 import { VoiceCheck } from '../../components/VoiceCheck';
-import { JpText, NativeCredit, ProgressBar } from '../../components/common';
+import { ArrowsClockwise, DownloadSimple, Microphone, SpeakerHigh, Stop, WarningCircle, Info } from '../../components/icons';
+import { JpText, LineSkeleton, NativeCredit, PageHeader, ProgressBar } from '../../components/common';
 
 export function PronunciationPage() {
   const { state, params } = useApp();
@@ -94,55 +95,55 @@ export function PronunciationPage() {
 
   return (
     <section>
-      <h1>Pronunciation practice</h1>
+      <PageHeader title="Pronunciation practice" sub="Listen to a native speaker, record yourself, and see which sounds matched." />
       <VoiceCheck />
-      <div className="card center">
-        <p className="muted">Say this:</p>
+      <div className="card raised pron-target">
+        <p className="say">Say this</p>
         <div lang={lang.id}><JpText w={target.text} r={target.reading} size="xl" /></div>
         {target.meaning && <p className="muted">{target.meaning}</p>}
         <NativeCredit k={target.text} />
-        <div className="row center">
-          <button className="btn" onClick={() => speak(target.reading, 1, target.text)}>▶ Reference audio</button>
-          <button className="btn" onClick={() => speak(target.reading, 0.7, target.text)}>Slow</button>
-          <button className="btn" onClick={random} disabled={recording || busy}>Another word</button>
+        <div className="row">
+          <button className="btn" onClick={() => speak(target.reading, 1, target.text)}><SpeakerHigh />Listen</button>
+          <button className="btn" onClick={() => speak(target.reading, 0.7, target.text)}>Listen slowly</button>
+          <button className="btn ghost" onClick={random} disabled={recording || busy}><ArrowsClockwise />Another word</button>
         </div>
       </div>
 
       {!isTauri() ? (
-        <div className="banner warn">Speech recognition runs in the desktop app (npm run tauri dev). In a plain browser you can still listen to the reference audio.</div>
-      ) : !status ? <p className="muted">Checking speech engine…</p> : !status.supported ? (
-        <div className="banner warn" role="status">Speech recognition is only available on Windows (x64).</div>
+        <div className="banner warn"><Info /><span className="banner-body">Checking your pronunciation works in the desktop app. In a web browser you can still listen to the example.</span></div>
+      ) : !status ? <div className="card"><LineSkeleton label="Checking the speech engine" /></div> : !status.supported ? (
+        <div className="banner warn" role="status"><Info /><span className="banner-body">Checking your pronunciation is only available on Windows (x64).</span></div>
       ) : !ready ? (
         <div className="card">
           <h2>Set up offline speech recognition</h2>
-          <p>Pronunciation checking uses <b>Whisper</b> running entirely on your computer — free, private, no internet needed after setup.
+          <p className="prose">Pronunciation checking uses <b>Whisper</b>, which runs entirely on your computer. It is free and private, and needs no internet after setup.
             The first time, the app downloads the whisper.cpp engine (~9 MB) and the <b>{model}</b> model ({model === 'base' ? '~148 MB' : '~488 MB'}) into:</p>
           <code className="path-code">{status.dir}</code>
           <p className="muted small">If it was installed before an app update, it needs a one-time re-download.</p>
           {progress ? (
             <>
-              <p>Downloading {progress.stage === 'engine' ? 'engine' : 'model'}… {Math.round(progress.downloaded / 1e6)} / {Math.round(progress.total / 1e6) || '?'} MB</p>
+              <p>Downloading the {progress.stage === 'engine' ? 'engine' : 'model'}: {Math.round(progress.downloaded / 1e6)} of {Math.round(progress.total / 1e6) || '?'} MB</p>
               <ProgressBar value={progress.downloaded} max={progress.total || 1} label="Download progress" />
             </>
-          ) : <button className="btn primary" onClick={install}>Download and set up</button>}
+          ) : <button className="btn primary" onClick={install}><DownloadSimple />Download and set up</button>}
         </div>
       ) : (
-        <div className="card center">
-          <button className={`btn mic ${recording ? 'recording' : ''}`} onClick={toggleRecord} disabled={busy} aria-pressed={recording}>
-            {busy ? 'Checking…' : recording ? '■ Stop' : '● Record'}
+        <div className="card record-panel">
+          <button className={`btn mic ${recording ? 'recording' : 'primary'}`} onClick={toggleRecord} disabled={busy} aria-pressed={recording}>
+            {busy ? 'Checking…' : recording ? <><Stop />Stop</> : <><Microphone />Record</>}
           </button>
-          <p className="muted small">Press Record, say the word, press Stop.</p>
+          <p className="muted small">{recording ? 'Recording. Say the word, then press Stop.' : 'Press Record, say the word, then press Stop.'}</p>
         </div>
       )}
-      {error && <div className="banner error" role="alert">{error}</div>}
+      {error && <div className="banner error" role="alert"><WarningCircle /><span className="banner-body">{error}</span></div>}
 
       {result && (
         <div className="card">
-          <div className="row between">
-            <h2>Score</h2>
-            <span className={`score ${result.score >= 80 ? 'ok' : result.score >= 50 ? 'mid' : 'bad'}`}>{result.score}</span>
+          <div className="score-head">
+            <h2>Your score</h2>
+            <span className={`score ${result.score >= 80 ? 'ok' : result.score >= 50 ? 'mid' : 'bad'}`}>{result.score}<span className="muted small"> / 100</span></span>
           </div>
-          <p>Heard: <span className="jp" lang={lang.id}>{result.transcript || '(nothing)'}</span></p>
+          <p>What the app heard: <span className="jp" lang={lang.id}>{result.transcript || '(nothing)'}</span></p>
           <div className="diff" lang={lang.id} aria-label="Sound by sound comparison">
             {result.diff.map((d, i) => (
               <span key={i} className={`unit ${d.status}`} title={d.status === 'wrong' ? `You said ${d.heard}` : d.status}>
@@ -150,9 +151,9 @@ export function PronunciationPage() {
               </span>
             ))}
           </div>
-          <p className="muted small"><span className="unit ok">ok</span> <span className="unit wrong">wrong</span> <span className="unit missing">missing</span> <span className="unit extra">extra</span></p>
+          <p className="unit-legend">Key: <span className="unit ok">matched</span> <span className="unit wrong">different</span> <span className="unit missing">missing</span> <span className="unit extra">extra</span></p>
           <div className="row">
-            <button className="btn" onClick={() => speak(target.reading, 1, target.text)}>▶ Reference</button>
+            <button className="btn" onClick={() => speak(target.reading, 1, target.text)}><SpeakerHigh />Listen again</button>
             {myAudio && <audio controls src={myAudio} aria-label="Your recording" />}
           </div>
         </div>
