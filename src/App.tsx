@@ -1,14 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
+import {
+  BookOpenText, CalendarDots, Cards, GearSix, Headphones, House, Info, Microphone, Notebook, Path, PenNib, Question, TextAa,
+  WarningCircle, IconContext, type Icon,
+} from './components/icons';
 import { AppProvider, useApp, useLang, updateLangProgress, type Page } from './lib/store';
 import { LANGUAGES } from './languages';
 import { setAudioContext } from './lib/tts';
 import { isTauri } from './lib/storage';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
-import type { LangId } from './lib/types';
+import type { LangId, Theme } from './lib/types';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { Onboarding } from './features/onboarding/Onboarding';
 import { Recovery } from './components/Recovery';
+import { PageSkeleton } from './components/common';
 
 // Everything except the home page is split into its own chunk and fetched when first opened.
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -32,18 +37,35 @@ const PAGES: Record<string, ComponentType> = {
 
 const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard']);
 
-const Loading = ({ children = 'Loading…' }: { children?: string }) => <div className="loading" role="status">{children}</div>;
+/** One icon per page (Phosphor, regular weight everywhere). Language modules are looked up by id. */
+const NAV_ICONS: Record<string, Icon> = {
+  dashboard: House, path: Path, flashcards: Cards, vocab: BookOpenText, grammar: Notebook, listening: Headphones,
+  pronunciation: Microphone, activity: CalendarDots, settings: GearSix, help: Question, about: Info,
+  'ja-kana': TextAa, 'ja-kanji': PenNib, 'ko-hangul': TextAa,
+};
+
+/** Icons inherit the text size and are hidden from screen readers (the visible label names the control). */
+const ICONS = { weight: 'regular', size: '1em', 'aria-hidden': true } as const;
+
+/** Before settings and language data are ready: the app's shape, without content. */
+const ShellSkeleton = () => (
+  <div className="skeleton-shell" role="status" aria-label="Loading">
+    <aside>{[60, 80, 70, 75, 65, 70, 80, 60].map((w, i) => <span key={i} className="skel line" style={{ width: `${w}%` }} />)}</aside>
+    <div><PageSkeleton /></div>
+  </div>
+);
 
 function Shell() {
   const { ready, activeLang, langError, loadProblem, page, nav } = useApp();
   useStudyTimer(page);
   useReminder();
   useNavigateEvent(nav);
+  useTheme();
 
-  if (!ready) return <Loading />;
+  if (!ready) return <ShellSkeleton />;
   if (loadProblem) return <Recovery />;
-  if (langError && !activeLang) return <div className="banner error" role="alert">Could not load the language data: {langError}</div>;
-  if (!activeLang) return <Loading />;
+  if (langError && !activeLang) return <div className="content"><div className="banner error" role="alert"><WarningCircle />The language data could not be loaded: {langError}</div></div>;
+  if (!activeLang) return <ShellSkeleton />;
   return <Loaded />;
 }
 
@@ -61,16 +83,19 @@ function Loaded() {
 
   const Comp = PAGES[page] ?? lang.modules.find((m) => m.id === page)?.component ?? Dashboard;
 
-  const item = (id: Page, label: string) => (
-    <li key={id}><button className={page === id ? 'nav-item active' : 'nav-item'} aria-current={page === id ? 'page' : undefined} onClick={() => nav(id)}>{label}</button></li>
-  );
+  const item = (id: Page, label: string) => {
+    const NavIcon = NAV_ICONS[id] ?? TextAa;
+    return (
+      <li key={id}><button className={page === id ? 'nav-item active' : 'nav-item'} aria-current={page === id ? 'page' : undefined} onClick={() => nav(id)}><NavIcon />{label}</button></li>
+    );
+  };
 
   return (
     <div className="app">
       <nav className="sidebar" aria-label="Main">
         <div className="brand"><span className="logo" lang={lang.id}>{lang.nativeName.slice(0, 1)}</span> Learn {lang.name}</div>
         <label className="lang-switch">
-          <span className="sr-only">Language</span>
+          <span>Language</span>
           <select value={state.settings.language} onChange={(e) => update((s) => ({ ...s, settings: { ...s.settings, language: e.target.value as LangId } }))}>
             {LANGUAGES.map((l) => <option key={l.id} value={l.id} disabled={!l.available}>{l.nativeName} {l.name}{l.available ? '' : ' (coming soon)'}</option>)}
           </select>
@@ -99,12 +124,13 @@ function Loaded() {
       <main className="content" key={lang.id}>
         {audioErr && (
           <div className="banner error" role="alert">
-            Couldn't play audio: {audioErr}
+            <WarningCircle />
+            <span className="banner-body">The audio could not be played: {audioErr}</span>
             <button className="btn small" onClick={() => { setAudioErr(null); nav('settings'); }}>Audio settings</button>
-            <button className="btn small" onClick={() => setAudioErr(null)}>Dismiss</button>
+            <button className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</button>
           </div>
         )}
-        <Suspense fallback={<Loading />}><Comp /></Suspense>
+        <Suspense fallback={<PageSkeleton />}><Comp /></Suspense>
       </main>
       {!state.settings.onboarded && <Onboarding />}
     </div>
@@ -169,7 +195,7 @@ function useReminder() {
       const n = await import('@tauri-apps/plugin-notification');
       let ok = await n.isPermissionGranted();
       if (!ok) ok = (await n.requestPermission()) === 'granted';
-      if (ok) n.sendNotification({ title: 'Time to study!', body: `Keep your streak going — ${s.settings.dailyGoalMinutes} minutes today.` });
+      if (ok) n.sendNotification({ title: 'Time to study!', body: `Keep your streak going: study for ${s.settings.dailyGoalMinutes} minutes today.` });
     };
     const id = setInterval(check, 30_000);
     void check();
@@ -177,6 +203,17 @@ function useReminder() {
   }, [update, nav]);
 }
 
+/** Applies Settings > Appearance: "system" follows the OS (no attribute), otherwise html[data-theme] forces one. */
+function useTheme() {
+  const { state } = useApp();
+  const theme: Theme = state.settings.theme;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'system') delete root.dataset.theme;
+    else root.dataset.theme = theme;
+  }, [theme]);
+}
+
 export default function App() {
-  return <AppProvider><Shell /></AppProvider>;
+  return <IconContext.Provider value={ICONS}><AppProvider><Shell /></AppProvider></IconContext.Provider>;
 }

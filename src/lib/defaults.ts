@@ -1,4 +1,4 @@
-import type { AppState, DayActivity, LangId, LangProgress, Level, ScriptStat, Settings, StoredCard } from './types';
+import type { AppState, DayActivity, LangId, LangProgress, Level, ScriptStat, Settings, StoredCard, Theme } from './types';
 
 export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0 });
 export const emptyProgress = (): LangProgress => ({ cards: {}, script: {}, grammar: {}, activity: {} });
@@ -20,6 +20,7 @@ export function defaultState(): AppState {
       audioSource: 'auto',
       voices: { ja: 0, ko: 0 },
       onboarded: false,
+      theme: 'system',
     },
     progress: { ja: emptyProgress() },
   };
@@ -33,6 +34,7 @@ export const LANG_IDS: readonly LangId[] = ['ja', 'ko'];
 const LEVELS: readonly Level[] = ['beginner', 'intermediate', 'advanced'];
 const AUDIO_SOURCES: readonly Settings['audioSource'][] = ['auto', 'engine', 'system'];
 const WHISPER_MODELS: readonly Settings['whisperModel'][] = ['base', 'small'];
+export const THEMES: readonly Theme[] = ['system', 'dark', 'light'];
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Highest save-file version this build understands. */
@@ -119,6 +121,7 @@ function normalizeSettings(v: unknown): Settings {
     audioSource: oneOf(v.audioSource, AUDIO_SOURCES, d.audioSource),
     voices: { ...d.voices, ...voices },
     onboarded: typeof v.onboarded === 'boolean' ? v.onboarded : d.onboarded,
+    theme: oneOf(v.theme, THEMES, d.theme),
   };
 }
 

@@ -58,7 +58,7 @@ describe('normalizeState', () => {
     const s = normalizeState({ settings: {
       language: 'fr', level: 'god', audioSource: 'cloud', whisperModel: 'huge',
       newPerDay: NaN, dailyGoalMinutes: '30', dailyGoalReviews: 99999, reminderTime: '25:99',
-      showRomaji: 'yes', voices: { ja: 4.4, ko: 'x' }, onboarded: true,
+      showRomaji: 'yes', voices: { ja: 4.4, ko: 'x' }, onboarded: true, theme: 'neon',
     } }).settings;
     expect(s.language).toBe(d.language);
     expect(s.level).toBe(d.level);
@@ -71,6 +71,13 @@ describe('normalizeState', () => {
     expect(s.showRomaji).toBe(true);
     expect(s.voices).toEqual({ ja: 4, ko: 0 });
     expect(s.onboarded).toBe(true);
+    expect(s.theme).toBe('system');
+  });
+
+  it('keeps a valid theme choice', () => {
+    expect(normalizeState({ settings: { theme: 'light' } }).settings.theme).toBe('light');
+    expect(normalizeState({ settings: { theme: 'dark' } }).settings.theme).toBe('dark');
+    expect(normalizeState({ settings: {} }).settings.theme).toBe('system');
   });
 
   it('accepts a partial state and ignores unknown languages', () => {

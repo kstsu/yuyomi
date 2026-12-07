@@ -14,10 +14,14 @@ export interface Settings {
   whisperModel: 'base' | 'small';
   /** auto = native recording → offline voice engine → OS voice; engine = skip native recordings; system = OS voices only. */
   audioSource: 'auto' | 'engine' | 'system';
-  /** Offline voice engine speaker per language (0–9). */
+  /** Offline voice engine speaker per language (0-9). */
   voices: Partial<Record<LangId, number>>;
   onboarded: boolean;
+  /** Color theme: follow the operating system, or force dark / light. */
+  theme: Theme;
 }
+
+export type Theme = 'system' | 'dark' | 'light';
 
 export interface DayActivity {
   reviews: number;

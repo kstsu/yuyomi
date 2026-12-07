@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Microphone, SpeakerHigh } from './icons';
 import { speak } from '../lib/tts';
 import { openExternal, isHttpsUrl } from '../lib/openExternal';
 import { useApp, useLang } from '../lib/store';
@@ -13,8 +14,54 @@ export function JpText({ w, r, size }: { w: string; r: string; size?: 'lg' | 'xl
     <span className="jptext" lang={lang.id}>
       {showFurigana && w !== r ? <ruby className={cls}>{w}<rt>{r}</rt></ruby> : <span className={cls}>{w}</span>}
       {showFurigana && lang.pronunciationHint?.(w) && <span className="romaji" title="How it is pronounced">[{lang.pronunciationHint(w)}]</span>}
-      {showRomaji && <span className="romaji">{lang.romanize(r)}</span>}
+      {showRomaji && <span className="romaji" lang="en">{lang.romanize(r)}</span>}
     </span>
+  );
+}
+
+/** The same header on every page: title, an optional one-line description and optional actions. */
+export function PageHeader({ title, sub, actions, titleLang }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; titleLang?: string }) {
+  return (
+    <header className="page-head">
+      <div>
+        <h1 lang={titleLang}>{title}</h1>
+        {sub && <p>{sub}</p>}
+      </div>
+      {actions && <div className="page-actions">{actions}</div>}
+    </header>
+  );
+}
+
+/** A composed empty state that says what to do next. */
+export function EmptyState({ icon, title, children, actions }: { icon: ReactNode; title: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="empty-state">
+      <span className="empty-icon">{icon}</span>
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+      {actions && <div className="row">{actions}</div>}
+    </div>
+  );
+}
+
+/** Loading placeholder shaped like a page: a header and content blocks. */
+export function PageSkeleton() {
+  return (
+    <div className="skeleton-page" role="status" aria-label="Loading">
+      <span className="skel title" />
+      <span className="skel line" style={{ width: '40%' }} />
+      <div className="skeleton-row"><span className="skel tall" /><span className="skel tall" /></div>
+      <span className="skel block" />
+    </div>
+  );
+}
+
+/** Loading placeholder for a few lines of text inside a panel. */
+export function LineSkeleton({ lines = 2, label = 'Loading' }: { lines?: number; label?: string }) {
+  return (
+    <div className="stack" role="status" aria-label={label} style={{ gap: 8, marginBottom: 12 }}>
+      {Array.from({ length: lines }, (_, i) => <span key={i} className="skel line" style={{ width: `${70 - i * 18}%` }} />)}
+    </div>
   );
 }
 
@@ -35,7 +82,7 @@ export function SpeakButton({ text, nativeKey, label = 'Play audio', credit = fa
   return (
     <>
     <button type="button" className="icon-btn" onClick={() => speak(text, 1, nativeKey)} aria-label={`${label}: ${text}`} title={label}>
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+      <SpeakerHigh />
     </button>
     {credit && <NativeCredit k={nativeKey ?? text} />}
     </>
@@ -50,30 +97,35 @@ export function NativeCredit({ k }: { k: string }) {
   if (!rec || state.settings.audioSource !== 'auto') return null;
   return (
     <ExternalLink className="credit" href={rec.page} title={`Native recording from ${rec.src}`}>
-      Recording: {rec.speaker || rec.author} · {rec.license} · {rec.src}
+      Recorded by {rec.speaker || rec.author} ({rec.license}, {rec.src})
     </ExternalLink>
   );
 }
 
-export function PracticeButton({ text, reading, meaning }: { text: string; reading: string; meaning?: string }) {
+/** `compact` renders an icon button (for table rows); the accessible name stays "Practice saying it". */
+export function PracticeButton({ text, reading, meaning, compact = false }: { text: string; reading: string; meaning?: string; compact?: boolean }) {
   const { nav } = useApp();
+  const go = () => nav('pronunciation', { target: { text, reading, meaning, alternatives: [text] } });
+  if (compact) {
+    return <button type="button" className="icon-btn" onClick={go} aria-label={`Practice saying it: ${text}`} title="Practice saying it"><Microphone /></button>;
+  }
   return (
-    <button type="button" className="btn small" onClick={() => nav('pronunciation', { target: { text, reading, meaning, alternatives: [text] } })}>
-      Practice saying it
+    <button type="button" className="btn small" onClick={go}>
+      <Microphone />Practice saying it
     </button>
   );
 }
 
 export function Ring({ value, max, label, size = 96 }: { value: number; max: number; label: string; size?: number }) {
   const pct = max > 0 ? Math.min(1, value / max) : 0;
-  const r = size / 2 - 8, c = 2 * Math.PI * r;
+  const r = size / 2 - 6, c = 2 * Math.PI * r;
   return (
-    <figure className="ring" style={{ width: size }} aria-label={`${label}: ${value} of ${max}`}>
+    <figure className="ring" aria-label={`${label}: ${value} of ${max}`}>
       <div className="ring-wrap">
       <svg width={size} height={size} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} className="ring-bg" />
-        <circle cx={size / 2} cy={size / 2} r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - pct)}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - pct)}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`} />}
       </svg>
       <div className="ring-val"><span>{value}<small>/{max}</small></span></div>
       </div>
@@ -86,7 +138,7 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <div className="pbar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
-      <div style={{ width: `${pct}%` }} />
+      <div style={{ transform: `scaleX(${pct / 100})` }} />
     </div>
   );
 }

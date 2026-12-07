@@ -70,4 +70,5 @@ the same license and credit the sources. The MIT license of the code does not co
 - [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT): FSRS scheduling
 - [WanaKana](https://github.com/WaniKani/WanaKana) (MIT): kana conversion
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and [OpenAI Whisper](https://github.com/openai/whisper) models (MIT). Both are downloaded at runtime and not bundled.
-- Noto Sans JP / Noto Sans KR via [Fontsource](https://fontsource.org) (SIL Open Font License 1.1)
+- [Geist](https://vercel.com/font), Noto Sans JP and Noto Sans KR via [Fontsource](https://fontsource.org) (SIL Open Font License 1.1)
+- [Phosphor Icons](https://phosphoricons.com) (MIT): interface icons

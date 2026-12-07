@@ -1,0 +1,127 @@
+/*
+ * Design tokens. Every color, size, radius, layer and timing used by styles.css comes from here.
+ *
+ * Theme: colors are written as light-dark(light, dark). The page follows the operating system by default
+ * (color-scheme: light dark); Settings > Appearance sets html[data-theme] to force one scheme.
+ * One accent (GitHub green), neutrals from one cool-gray family, no pure black or white.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* ---- color roles ---- */
+  --color-bg: light-dark(#f6f8fa, #0d1117);            /* app canvas behind content */
+  --color-sidebar: light-dark(#eef1f4, #090c10);
+  --color-surface: light-dark(#fcfcfd, #151b23);       /* panels, tiles */
+  --color-surface-2: light-dark(#eaeef2, #212830);     /* hover fill, tracks, skeletons */
+  --color-inset: light-dark(#f6f8fa, #0d1117);         /* inputs, examples, drawing areas */
+  --color-border: light-dark(#d1d9e0, #3d444d);        /* control borders */
+  --color-border-muted: light-dark(#dfe4e9, #262c35);  /* panel borders and dividers */
+  --color-text: light-dark(#1f2328, #e6edf3);
+  --color-text-muted: light-dark(#59636e, #9198a1);    /* >= 4.5:1 on bg, surface and inset in both themes */
+
+  --color-accent: light-dark(#1a7f37, #3fb950);        /* accent text, icons, focus ring, selection */
+  --color-accent-solid: #1a7f37;                       /* primary buttons (4.7:1 with --color-on-accent) */
+  --color-accent-solid-hover: #176c30;
+  --color-on-accent: #f6f8fa;
+  --color-accent-subtle: light-dark(#e3f6e8, rgb(46 160 67 / 0.14));
+  --color-accent-muted: light-dark(#7dcf94, rgb(46 160 67 / 0.5));
+
+  --color-danger: light-dark(#cf222e, #f85149);
+  --color-danger-subtle: light-dark(#ffebe9, rgb(248 81 73 / 0.12));
+  --color-warn: light-dark(#9a6700, #d29922);
+  --color-warn-subtle: light-dark(#fff8c5, rgb(210 153 34 / 0.12));
+
+  /* GitHub contribution graph palettes (light: #ebedf0 to greens, dark: GitHub dark). */
+  --color-heat-0: light-dark(#ebedf0, #161b22);
+  --color-heat-1: light-dark(#9be9a8, #0e4429);
+  --color-heat-2: light-dark(#40c463, #006d32);
+  --color-heat-3: light-dark(#30a14e, #26a641);
+  --color-heat-4: light-dark(#216e39, #39d353);
+  --color-heat-outline: light-dark(rgb(31 35 40 / 0.06), rgb(240 246 252 / 0.06));
+  /* Text on heat cells (month view), chosen per level for AA contrast. */
+  --color-heat-ink-low: var(--color-text);
+  --color-heat-ink-3: light-dark(#1f2328, #0d1117);
+  --color-heat-ink-4: light-dark(#f6f8fa, #0d1117);
+
+  --color-tooltip-bg: light-dark(#25292e, #3d444d);
+  --color-tooltip-fg: #f0f6fc;
+  --color-backdrop: light-dark(rgb(31 35 40 / 0.45), rgb(1 4 9 / 0.72));
+  --color-shadow: light-dark(rgb(31 35 40 / 0.07), rgb(1 4 9 / 0.55));
+  --color-stroke-ghost: light-dark(#d1d9e0, #3d444d);   /* unfinished strokes in stroke-order diagrams */
+  --color-stroke-guide: light-dark(#dfe4e9, #30363d);   /* dashed center lines */
+
+  /* ---- type ---- */
+  --font-sans: 'Geist', 'Noto Sans JP', 'Noto Sans KR', 'Yu Gothic UI', 'Malgun Gothic', system-ui, sans-serif;
+  --font-ja: 'Geist', 'Noto Sans JP', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  --font-ko: 'Geist', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --text-xs: 0.75rem;     /* 12 */
+  --text-sm: 0.8125rem;   /* 13 */
+  --text-base: 0.9375rem; /* 15 */
+  --text-md: 1.0625rem;   /* 17 */
+  --text-lg: 1.25rem;     /* 20 */
+  --text-xl: 1.625rem;    /* 26, page titles */
+  --text-2xl: 2rem;       /* 32, key numbers */
+  /* Japanese / Korean sizes: display sizes stay at weight 400 so strokes keep their shape. */
+  --cjk-md: 1.25rem;
+  --cjk-lg: 1.625rem;
+  --cjk-xl: 2.75rem;
+  --cjk-display: 4.5rem;
+  --cjk-hero: 6.5rem;
+  --leading-tight: 1.2;
+  --leading-body: 1.55;
+  --leading-cjk: 1.75;
+
+  /* ---- space (4px base) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /*
+   * ---- radius (shape lock) ----
+   * controls (buttons, inputs, segmented, kbd) 6px; tiles and panels 8px; the focus surface (flashcard,
+   * detail panels) and dialogs 12px; chips are pills; heatmap cells 2px like GitHub. Nested shapes use the
+   * outer radius minus the gap.
+   */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* ---- elevation ---- */
+  --shadow-raised: 0 1px 2px var(--color-shadow), 0 6px 20px var(--color-shadow);
+  --shadow-pop: 0 8px 28px var(--color-shadow);
+
+  /*
+   * ---- z-index scale (the only z-index values in the app) ----
+   * sticky: sticky detail panels; overlay: modal backdrop; modal: dialog; tooltip: heatmap tooltip.
+   */
+  --z-sticky: 10;
+  --z-overlay: 100;
+  --z-modal: 110;
+  --z-tooltip: 200;
+
+  /* ---- motion (transform and opacity only) ---- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+
+  /* ---- layout ---- */
+  --sidebar-w: 232px;
+  --content-max: 1080px;
+  --reading-max: 68ch;
+  --control-h: 36px;
+  --control-h-sm: 30px;
+  --control-h-lg: 44px;
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+@media (max-width: 1080px) {
+  :root { --sidebar-w: 208px; }
+}
