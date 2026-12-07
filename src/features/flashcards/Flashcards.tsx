@@ -5,6 +5,7 @@ import { newCard, previewIntervals, review, Rating, type Grade } from '../../lib
 import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { MotionButton, Reveal } from '../../components/motion';
+import { Select } from '../../components/Select';
 import { playSound } from '../../lib/sounds';
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
@@ -65,7 +66,7 @@ export function Flashcards() {
     const onKey = (e: KeyboardEvent) => {
       if (!session || !content || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target instanceof Element ? e.target : null;
-      if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      if (t?.closest('input, textarea, select, [role="combobox"], [contenteditable]:not([contenteditable="false"])')) return;
       if (e.code === 'Space') {
         // A focused button/link handles Space itself; don't hijack it.
         if (t?.closest('button, a[href], summary, [role="button"]')) return;
@@ -84,13 +85,13 @@ export function Flashcards() {
         <PageHeader title="Flashcards" sub={<>Each card comes back right before you would forget it. Rate yourself honestly: <b>Again</b> if you forgot, <b>Good</b> if you remembered.</>} />
         <div className="card raised fc-start">
           {lang.decks.length > 1 && (
-            <label className="field deck-field">
-              <span className="field-label">Deck</span>
-              <select value={deck} onChange={(e) => setDeck(e.target.value)}>
-                <option value="all">All ({lang.decks.map((d) => d.label).join(' and ')})</option>
-                {lang.decks.map((d) => <option key={d.id} value={d.id}>{d.label} only</option>)}
-              </select>
-            </label>
+            <div className="field deck-field">
+              <span className="field-label" id="deck-label">Deck</span>
+              <Select value={deck} onChange={setDeck} aria-labelledby="deck-label" options={[
+                { value: 'all', label: `All (${lang.decks.map((d) => d.label).join(' and ')})` },
+                ...lang.decks.map((d) => ({ value: d.id, label: `${d.label} only` })),
+              ]} />
+            </div>
           )}
           {nothing ? (
             <EmptyState icon={<CheckCircle />} title="You are all caught up"

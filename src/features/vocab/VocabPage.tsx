@@ -4,6 +4,7 @@ import { CaretDown, CaretLeft, CaretRight, Check, MagnifyingGlass, Plus } from '
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { newCard } from '../../lib/srs';
 import { Disclosure, MotionButton } from '../../components/motion';
+import { Select } from '../../components/Select';
 
 const PAGE = 50;
 
@@ -40,12 +41,11 @@ export function VocabPage() {
         </div>
       </Disclosure>
       <div className="toolbar">
-        <label className="field">
-          <span className="field-label">Show</span>
-          <select value={scope} onChange={(e) => { setScope(e.target.value as 'level' | 'all'); setPage(0); }}>
-            <option value="level">My level</option><option value="all">All levels</option>
-          </select>
-        </label>
+        <div className="field">
+          <span className="field-label" id="vocab-scope-label">Show</span>
+          <Select value={scope} onChange={(v) => { setScope(v); setPage(0); }} aria-labelledby="vocab-scope-label"
+            options={[{ value: 'level', label: 'My level' }, { value: 'all', label: 'All levels' }]} />
+        </div>
         <label className="field grow">
           <span className="field-label">Search</span>
           <input className="input" type="search" placeholder="Word, reading or English meaning" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />

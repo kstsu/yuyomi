@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useApp, useLang } from '../../lib/store';
 import { isTauri } from '../../lib/storage';
 import { FloppyDisk, X } from '../../components/icons';
+import { Select } from '../../components/Select';
 import { ModalBackdrop, ModalPanel, MotionButton } from '../../components/motion';
 import { POSTER_H, POSTER_W, drawPoster, loadPosterFonts, posterData, posterYears } from './poster';
 
@@ -67,10 +68,11 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
     shell?.setAttribute('inert', '');
     closeBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
+      // An open dropdown inside the dialog takes Escape first: it closes its list, not the dialog.
+      if (e.key === 'Escape') { if (document.activeElement?.getAttribute('aria-expanded') === 'true') return; e.stopPropagation(); onClose(); return; }
       if (e.key !== 'Tab' || !dialog.current) return;
       // Keep Tab inside the dialog.
-      const items = [...dialog.current.querySelectorAll<HTMLElement>('button:not(:disabled), select, [tabindex]:not([tabindex="-1"])')];
+      const items = [...dialog.current.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex]:not([tabindex="-1"])')];
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -110,10 +112,8 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
           <p className="muted">Your study record, streak, totals and the characters you learned, on one page.</p>
           {years.length > 1 && (
             <div className="field">
-              <label className="field-label" htmlFor="poster-year">Year</label>
-              <select id="poster-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-                {years.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
+              <span className="field-label" id="poster-year-label">Year</span>
+              <Select value={year} onChange={setYear} aria-labelledby="poster-year-label" options={years.map((y) => ({ value: y, label: String(y) }))} />
             </div>
           )}
           <div className="field">

@@ -10,6 +10,7 @@ import { SoundSettings } from './SoundSettings';
 import { ArrowCounterClockwise, Bell, CheckCircle, DownloadSimple, UploadSimple, WarningCircle } from '../../components/icons';
 import { PageHeader } from '../../components/common';
 import { MotionButton, RevealText } from '../../components/motion';
+import { Select } from '../../components/Select';
 
 export function SettingsPage() {
   const { state, update } = useApp();
@@ -133,11 +134,11 @@ export function SettingsPage() {
         <h2>Speech recognition</h2>
         <p className="section-desc">The model that listens to you in Pronunciation practice. It runs on your computer.</p>
         <div className="fields">
-          <label className="field"><span className="field-label">Whisper model</span>
-            <select value={s.whisperModel} onChange={(e) => set({ whisperModel: e.target.value as Settings['whisperModel'] })}>
-              <option value="base">Base (about 148 MB, faster)</option>
-              <option value="small">Small (about 488 MB, more accurate)</option>
-            </select></label>
+          <div className="field"><span className="field-label" id="whisper-label">Whisper model</span>
+            <Select value={s.whisperModel} onChange={(whisperModel) => set({ whisperModel })} aria-labelledby="whisper-label" options={[
+              { value: 'base', label: 'Base (about 148 MB, faster)' },
+              { value: 'small', label: 'Small (about 488 MB, more accurate)' },
+            ]} /></div>
         </div>
       </div>
       <div className="section form">

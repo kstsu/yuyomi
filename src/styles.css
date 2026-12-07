@@ -204,18 +204,44 @@ code.path-code { display: block; background: var(--color-inset); border-left: 2p
 .icon-btn:hover { background: var(--color-surface-2); color: var(--color-text); }
 
 /* ---------- forms ---------- */
-.input, select, input[type=number], input[type=time], input[type=text], input[type=search], textarea {
+.input, input[type=number], input[type=time], input[type=text], input[type=search], textarea {
   height: var(--control-h); padding: 0 var(--space-3); background: var(--color-inset); color: var(--color-text);
   border: 1px solid var(--color-border); border-radius: var(--radius-sm); font: 400 var(--text-base) / 1 var(--font-sans);
   min-width: 0;
 }
 textarea { height: auto; padding: var(--space-3); line-height: var(--leading-cjk); resize: vertical; }
-select { padding-right: var(--space-2); cursor: pointer; }
 .input::placeholder, textarea::placeholder { color: var(--color-text-muted); opacity: 1; }
-.input:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 0; border-color: var(--color-accent); }
-input:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; }
+.input:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 0; border-color: var(--color-accent); }
+input:disabled { opacity: 0.55; cursor: not-allowed; }
 input[type=checkbox], input[type=radio] { accent-color: var(--color-accent-solid); width: 16px; height: 16px; margin: 0; }
 input[type=range] { accent-color: var(--color-accent-solid); width: min(280px, 100%); margin: 0; }
+/* Select: the themed dropdown (src/components/Select.tsx). The trigger reads as an input; the list is a paper panel. */
+.select-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; height: var(--control-h); padding: 0 var(--space-3);
+  background: var(--color-inset); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  font: 400 var(--text-base) / 1 var(--font-sans); text-align: left; cursor: pointer; transition: border-color var(--dur-hover) ease;
+}
+.select-trigger:hover:not(:disabled), .select-trigger.is-open { border-color: var(--color-accent); }
+.select-trigger:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 0; border-color: var(--color-accent); }
+.select-trigger:disabled { opacity: 0.55; cursor: not-allowed; }
+.select-value { display: inline-grid; min-width: 0; }
+.select-value > * { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.select-sizer { visibility: hidden; height: 0; }
+.select-caret { display: inline-flex; flex: none; color: var(--color-text-muted); }
+.select-pos { position: fixed; z-index: var(--z-popup); }
+.select-list {
+  box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-1);
+  background: var(--color-surface); border: 1px solid var(--color-rule); border-radius: var(--radius-sm); box-shadow: var(--shadow-pop);
+  font: 400 var(--text-base) / 1.2 var(--font-sans); color: var(--color-text);
+}
+.select-option {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 34px; padding: 0 var(--space-3);
+  border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; user-select: none; -webkit-user-select: none;
+}
+.select-option.is-active { background: var(--color-accent-subtle); }
+.select-option.is-selected { color: var(--color-accent); font-weight: 500; }
+.select-option[aria-disabled='true'] { color: var(--color-text-muted); cursor: not-allowed; background: none; }
+.select-check { display: inline-flex; flex: none; width: 14px; color: var(--color-accent); }
 .field { display: grid; gap: var(--space-2); align-content: start; }
 .field-label { font-size: var(--text-sm); font-weight: 500; }
 .field-help { font-size: var(--text-xs); color: var(--color-text-muted); }

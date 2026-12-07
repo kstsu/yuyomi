@@ -7,6 +7,7 @@ import { DownloadSimple, Play, Trash, WarningCircle, ArrowClockwise } from '../.
 import { LineSkeleton, ProgressBar } from '../../components/common';
 import type { NativeRecording, Settings } from '../../lib/types';
 import { MotionButton } from '../../components/motion';
+import { Select } from '../../components/Select';
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -106,11 +107,10 @@ export function AudioSettings() {
         <>
           <p>Installed ({mb(status.engine_bytes)}). Saved audio uses {mb(status.cache_bytes)}.</p>
           <div className="fields">
-            <label className="field"><span className="field-label">{lang.name} voice</span>
-              <select value={voice} onChange={(e) => set({ voices: { ...s.voices, [lang.id]: Number(e.target.value) } })}>
-                {Array.from({ length: 10 }, (_, i) => <option key={i} value={i}>Voice {i + 1}</option>)}
-              </select>
-            </label>
+            <div className="field"><span className="field-label" id="voice-label">{lang.name} voice</span>
+              <Select value={voice} onChange={(v) => set({ voices: { ...s.voices, [lang.id]: v } })} aria-labelledby="voice-label"
+                options={Array.from({ length: 10 }, (_, i) => ({ value: i, label: `Voice ${i + 1}` }))} />
+            </div>
           </div>
           <div className="row">
             <MotionButton className="btn small" onClick={preview}><Play />Preview voice</MotionButton>
