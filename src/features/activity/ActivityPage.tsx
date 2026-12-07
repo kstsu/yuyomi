@@ -8,6 +8,7 @@ import { activityCount, computeStreak, levelFor, mergeActivity, monthGrid } from
 import { dayKey, formatLong, parseDayKey } from '../../lib/dates';
 import { StatsRow } from '../dashboard/StatsRow';
 import { PageHeader } from '../../components/common';
+import { MotionButton } from '../../components/motion';
 
 type View = 'year' | 'month' | 'day';
 
@@ -31,15 +32,15 @@ export function ActivityPage() {
       <PageHeader title="Activity" sub="Every review, lesson and practice session counts. Pick a day to see what you did."
         actions={LANGUAGES.filter((l) => l.available).length > 1 && (
           <div className="seg" role="group" aria-label="Languages shown">
-            <button className={scope === 'current' ? 'active' : ''} onClick={() => setScope('current')}>{lang.name}</button>
-            <button className={scope === 'all' ? 'active' : ''} onClick={() => setScope('all')}>All languages</button>
+            <MotionButton kind="tab" className={scope === 'current' ? 'active' : ''} onClick={() => setScope('current')}>{lang.name}</MotionButton>
+            <MotionButton kind="tab" className={scope === 'all' ? 'active' : ''} onClick={() => setScope('all')}>All languages</MotionButton>
           </div>
         )} />
       <div className="tabs" role="tablist">
         {(['year', 'month', 'day'] as View[]).map((v) => (
-          <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab active' : 'tab'} onClick={() => setView(v)}>
+          <MotionButton key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab active' : 'tab'} onClick={() => setView(v)}>
             {v[0].toUpperCase() + v.slice(1)}
-          </button>
+          </MotionButton>
         ))}
       </div>
       <div className="card">
@@ -72,9 +73,9 @@ function MonthView({ activity, y, m, onChange, onSelect }: { activity: Record<st
   return (
     <div>
       <div className="period-nav">
-        <button className="icon-btn" onClick={() => shift(-1)} aria-label="Previous month" title="Previous month"><CaretLeft /></button>
+        <MotionButton className="icon-btn" onClick={() => shift(-1)} aria-label="Previous month" title="Previous month"><CaretLeft /></MotionButton>
         <h2>{new Date(y, m, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</h2>
-        <button className="icon-btn" onClick={() => shift(1)} aria-label="Next month" title="Next month"><CaretRight /></button>
+        <MotionButton className="icon-btn" onClick={() => shift(1)} aria-label="Next month" title="Next month"><CaretRight /></MotionButton>
       </div>
       <table className="month">
         <thead><tr>{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <th key={d}>{d}</th>)}</tr></thead>
@@ -85,10 +86,10 @@ function MonthView({ activity, y, m, onChange, onSelect }: { activity: Record<st
               const k = dayKey(d); const a = activity[k]; const c = activityCount(a);
               return (
                 <td key={j}>
-                  <button className={`mcell hm-cell l${levelFor(c, max)}`} onClick={() => onSelect(k)}
+                  <MotionButton className={`mcell hm-cell l${levelFor(c, max)}`} onClick={() => onSelect(k)}
                     title={`${a?.reviews ?? 0} reviews, ${Math.floor((a?.seconds ?? 0) / 60)} minutes`}>
                     <span>{d.getDate()}</span>{c > 0 && <small>{c}</small>}
-                  </button>
+                  </MotionButton>
                 </td>
               );
             })}</tr>
@@ -113,9 +114,9 @@ function DayView({ activity, k, onChange }: { activity: Record<string, DayActivi
   return (
     <div>
       <div className="period-nav">
-        <button className="icon-btn" onClick={() => shift(-1)} aria-label="Previous day" title="Previous day"><CaretLeft /></button>
+        <MotionButton className="icon-btn" onClick={() => shift(-1)} aria-label="Previous day" title="Previous day"><CaretLeft /></MotionButton>
         <h2>{formatLong(d)}</h2>
-        <button className="icon-btn" onClick={() => shift(1)} aria-label="Next day" title="Next day"><CaretRight /></button>
+        <MotionButton className="icon-btn" onClick={() => shift(1)} aria-label="Next day" title="Next day"><CaretRight /></MotionButton>
       </div>
       <table className="breakdown"><tbody>
         {rows.map(([l, v]) => <tr key={l}><th scope="row">{l}</th><td>{v}</td></tr>)}

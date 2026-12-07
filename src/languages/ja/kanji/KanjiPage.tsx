@@ -8,6 +8,7 @@ import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { JA_STROKES } from '../strokes';
 import { newCard, isLearned } from '../../../lib/srs';
 import type { Kanji } from '../../../lib/types';
+import { MotionButton } from '../../../components/motion';
 
 export function KanjiPage() {
   const { state } = useApp();
@@ -43,8 +44,8 @@ export function KanjiPage() {
         ) : (
         <div className="kanji-grid">
           {list.map((k) => (
-            <button key={k.k} className={`kanji-cell jp ${sel.k === k.k ? 'sel' : ''} ${isLearned(progress.cards[kanjiCardId(k)]) ? 'learned' : ''}`}
-              onClick={() => setSel(k)} aria-label={`${k.k}: ${k.meanings[0]}`} aria-pressed={sel.k === k.k} lang="ja">{k.k}</button>
+            <MotionButton key={k.k} className={`kanji-cell jp ${sel.k === k.k ? 'sel' : ''} ${isLearned(progress.cards[kanjiCardId(k)]) ? 'learned' : ''}`}
+              onClick={() => setSel(k)} aria-label={`${k.k}: ${k.meanings[0]}`} aria-pressed={sel.k === k.k} lang="ja">{k.k}</MotionButton>
           ))}
         </div>
         )}
@@ -66,10 +67,10 @@ function KanjiDetail({ k }: { k: Kanji }) {
       <p className="meaning">{k.meanings.join(', ')}</p>
       <KanjiReadings k={k} />
       <div className="row center">
-        <button className="btn small" onClick={() => setMode(mode === 'view' ? 'write' : 'view')}>{mode === 'view' ? <><PencilSimpleLine />Practice writing</> : <><Play />Show stroke order</>}</button>
-        <button className="btn small primary" disabled={inDeck} onClick={() => updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: newCard() } }))}>
+        <MotionButton className="btn small" onClick={() => setMode(mode === 'view' ? 'write' : 'view')}>{mode === 'view' ? <><PencilSimpleLine />Practice writing</> : <><Play />Show stroke order</>}</MotionButton>
+        <MotionButton className="btn small primary" disabled={inDeck} onClick={() => updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: newCard() } }))}>
           {inDeck ? <><Check />In flashcards</> : <><Plus />Add to flashcards</>}
-        </button>
+        </MotionButton>
       </div>
       {mode === 'view' ? <StrokeOrder text={k.k} data={JA_STROKES} size={150} /> : <DrawingCanvas char={k.k} data={JA_STROKES} size={240} />}
       <PracticeButton text={k.k} reading={kanjiSpeakReading(k)} meaning={k.meanings[0]} />

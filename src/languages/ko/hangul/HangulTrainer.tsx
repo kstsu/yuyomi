@@ -8,6 +8,7 @@ import { PageHeader, PracticeButton, SpeakButton } from '../../../components/com
 import { StrokeOrder } from '../../../components/StrokeOrder';
 import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { speak } from '../../../lib/tts';
+import { AnimatePresence, MotionButton, RevealText } from '../../../components/motion';
 
 type Tab = 'letters' | 'quiz' | 'build' | 'write';
 const GROUP_TITLE: Record<JamoGroup, string> = {
@@ -22,7 +23,7 @@ export function HangulTrainer() {
       <PageHeader title="Hangul trainer" sub={<>Learn the Korean alphabet, <span lang="ko">한글</span>. Pick a letter to hear it and see how it is written.</>} />
       <div className="tabs" role="tablist">
         {([['letters', 'Letters'], ['quiz', 'Quiz'], ['build', 'Build syllables'], ['write', 'Write']] as [Tab, string][]).map(([t, l]) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>{l}</button>
+          <MotionButton key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>{l}</MotionButton>
         ))}
       </div>
       {tab === 'letters' && <Letters sel={sel} onSelect={setSel} />}
@@ -60,10 +61,10 @@ function Letters({ sel, onSelect }: { sel: JamoEntry; onSelect: (e: JamoEntry) =
             <h3>{GROUP_TITLE[g]}</h3>
             <div className="kana-grid" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
               {JAMO.filter((j) => j.group === g).map((j) => (
-                <button key={j.jamo} lang="ko" className={`kana-cell ${sel.jamo === j.jamo ? 'sel' : ''} ${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? 'learned' : ''}`}
+                <MotionButton key={j.jamo} lang="ko" className={`kana-cell ${sel.jamo === j.jamo ? 'sel' : ''} ${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? 'learned' : ''}`}
                   onClick={() => { onSelect(j); speak(j.sound); }} aria-label={`${j.jamo} ${j.rr[0]}${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? ', learned' : ''}`} aria-pressed={sel.jamo === j.jamo}>
                   <span className="jp">{j.jamo}</span><small>{j.rr[0]}</small>
-                </button>
+                </MotionButton>
               ))}
             </div>
           </div>
@@ -125,7 +126,7 @@ function Quiz() {
         <label className="check"><input type="radio" checked={mode === 'r2j'} onChange={() => setMode('r2j')} /> See the sound, pick the letter</label>
       </fieldset>
       {!pool.length && <p className="field-error" role="alert">Choose at least one group of letters.</p>}
-      <button className="btn primary" onClick={start} disabled={!pool.length}>Start 10 questions</button>
+      <MotionButton className="btn primary" onClick={start} disabled={!pool.length}>Start 10 questions</MotionButton>
     </div>
   );
   if (!item) return (
@@ -133,7 +134,7 @@ function Quiz() {
       <p className="quiz-meta">Round complete</p>
       <p className="big">{score} / {round.length}</p>
       <p>{score === round.length ? 'Perfect score.' : 'Good work. The ones you missed will come up more often.'}</p>
-      <div className="row center"><button className="btn primary" onClick={start}>Another round</button><button className="btn" onClick={() => setRound(null)}>Change quiz options</button></div>
+      <div className="row center"><MotionButton className="btn primary" onClick={start}>Another round</MotionButton><MotionButton className="btn" onClick={() => setRound(null)}>Change quiz options</MotionButton></div>
     </div>
   );
   return (
@@ -144,18 +145,18 @@ function Quiz() {
           <div className="quiz-prompt" lang="ko">{item.jamo}</div>
           <label className="field" htmlFor="jamo-answer"><span className="field-label">Type its sound in Latin letters</span></label>
           <input id="jamo-answer" autoFocus className="input center" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="for example: g, eo, ng" readOnly={!!fb} autoComplete="off" />
-          <button className="btn primary" type="submit">{fb ? <>Next<ArrowRight /></> : 'Check'}</button>
+          <MotionButton className="btn primary" type="submit">{fb ? <>Next<ArrowRight /></> : 'Check'}</MotionButton>
         </form>
       ) : (
         <>
           <div className="quiz-prompt latin">{item.rr[0]}</div>
           <div className="options">
-            {options.map((o) => <button key={o.jamo} lang="ko" className={`btn option ${fb && o.jamo === item.jamo ? 'right' : ''}`} disabled={!!fb} onClick={() => submit(o.jamo === item.jamo)}>{o.jamo}</button>)}
+            {options.map((o) => <MotionButton key={o.jamo} lang="ko" className={`btn option ${fb && o.jamo === item.jamo ? 'right' : ''}`} disabled={!!fb} onClick={() => submit(o.jamo === item.jamo)}>{o.jamo}</MotionButton>)}
           </div>
-          {fb && <button className="btn primary" autoFocus onClick={next}>Next<ArrowRight /></button>}
+          {fb && <MotionButton className="btn primary" autoFocus onClick={next}>Next<ArrowRight /></MotionButton>}
         </>
       )}
-      {fb && <p className={`feedback ${fb.ok ? 'ok' : 'bad'}`} role="status">{fb.ok ? <><CheckCircle />Correct</> : <><XCircle />Not quite. It is <span lang="ko">{item.jamo}</span> = {item.rr.join(' / ')}, as in <span lang="ko">{item.sound}</span>.</>}</p>}
+      <AnimatePresence>{fb && <RevealText key="fb" className={`feedback ${fb.ok ? 'ok' : 'bad'}`} role="status">{fb.ok ? <><CheckCircle />Correct</> : <><XCircle />Not quite. It is <span lang="ko">{item.jamo}</span> = {item.rr.join(' / ')}, as in <span lang="ko">{item.sound}</span>.</>}</RevealText>}</AnimatePresence>
     </div>
   );
 }
@@ -170,7 +171,7 @@ function Builder() {
     <div>
       <h3>{label}</h3>
       <div className="jamo-pick" role="group" aria-label={label}>
-        {list.map((x) => <button key={x || 'none'} lang={x ? 'ko' : undefined} aria-pressed={cur === x} className={`btn small ${cur === x ? 'primary' : ''}`} onClick={() => set(x)}>{x || 'None'}</button>)}
+        {list.map((x) => <MotionButton key={x || 'none'} lang={x ? 'ko' : undefined} aria-pressed={cur === x} className={`btn small ${cur === x ? 'primary' : ''}`} onClick={() => set(x)}>{x || 'None'}</MotionButton>)}
       </div>
     </div>
   );
@@ -199,9 +200,9 @@ function Write({ sel, onSelect }: { sel: JamoEntry; onSelect: (e: JamoEntry) => 
     <div className="kana-layout">
       <div className="card">
         <div className="write-head">
-          <button className="btn small" onClick={() => onSelect(JAMO[(idx - 1 + JAMO.length) % JAMO.length])}><CaretLeft />Previous</button>
+          <MotionButton className="btn small" onClick={() => onSelect(JAMO[(idx - 1 + JAMO.length) % JAMO.length])}><CaretLeft />Previous</MotionButton>
           <h2><span lang="ko">{sel.jamo}</span> <small className="romaji">{sel.rr[0]}</small></h2>
-          <button className="btn small" onClick={() => onSelect(JAMO[(idx + 1) % JAMO.length])}>Next<CaretRight /></button>
+          <MotionButton className="btn small" onClick={() => onSelect(JAMO[(idx + 1) % JAMO.length])}>Next<CaretRight /></MotionButton>
         </div>
         <DrawingCanvas char={sel.jamo} data={KO_STROKES} onComplete={() => logActivity({ reviews: 1 })} />
       </div>

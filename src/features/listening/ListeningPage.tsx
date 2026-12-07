@@ -4,6 +4,7 @@ import { speak } from '../../lib/tts';
 import { VoiceCheck } from '../../components/VoiceCheck';
 import { ArrowRight, CheckCircle, Headphones, Play, XCircle } from '../../components/icons';
 import { EmptyState, JpText, PageHeader } from '../../components/common';
+import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
 
 type Mode = 'meaning' | 'type' | 'sentence';
 interface Item { audio: string; display: string; reading: string; answer: string }
@@ -74,14 +75,14 @@ export function ListeningPage() {
       <VoiceCheck />
       <div className="tabs" role="group" aria-label="Exercise type">
         {([['meaning', 'Pick the meaning'], ['type', 'Type what you hear'], ['sentence', 'Sentences']] as [Mode, string][]).map(([m, l]) => (
-          <button key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'tab active' : 'tab'} onClick={() => { touch(); setMode(m); setPick(Math.random()); setResult(null); setInput(''); }}>{l}</button>
+          <MotionButton key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'tab active' : 'tab'} onClick={() => { touch(); setMode(m); setPick(Math.random()); setResult(null); setInput(''); }}>{l}</MotionButton>
         ))}
       </div>
       <div className="card quiz">
         <p className="quiz-meta">Score: {score.right} of {score.total}</p>
         <div className="play-row">
-          <button className="btn primary large" onClick={() => { touch(); speak(item.audio, 1, item.display); }} autoFocus aria-label="Play audio"><Play />Play</button>
-          <button className="btn large" onClick={() => { touch(); speak(item.audio, 0.7, item.display); }}>Play slowly</button>
+          <MotionButton className="btn primary large" onClick={() => { touch(); speak(item.audio, 1, item.display); }} autoFocus aria-label="Play audio"><Play />Play</MotionButton>
+          <MotionButton className="btn large" onClick={() => { touch(); speak(item.audio, 0.7, item.display); }}>Play slowly</MotionButton>
         </div>
         {mode === 'type' ? (
           <form onSubmit={(e) => {
@@ -95,23 +96,25 @@ export function ListeningPage() {
               placeholder={lang.id === 'ja' ? 'Hiragana or romaji' : `In ${lang.scripts[0]}`} aria-describedby="heard-help" />
             <span id="heard-help" className="field-help">{lang.id === 'ja' ? 'Romaji turns into hiragana as you type.' : `Needs the ${lang.name} keyboard. See Help for how to add it.`}</span>
             {input && !result && <div className="muted jp">{lang.toNativeInput(input)}</div>}
-            <button className="btn primary" type="submit">{result ? <>Next<ArrowRight /></> : 'Check'}</button>
+            <MotionButton className="btn primary" type="submit">{result ? <>Next<ArrowRight /></> : 'Check'}</MotionButton>
           </form>
         ) : (
           <div className="options vertical">
             {options.map((o) => (
-              <button key={o} className={`btn option ${result && o === item.answer ? 'right' : ''}`} disabled={!!result} onClick={() => grade(o === item.answer)}>{o}</button>
+              <MotionButton key={o} className={`btn option ${result && o === item.answer ? 'right' : ''}`} disabled={!!result} onClick={() => grade(o === item.answer)}>{o}</MotionButton>
             ))}
           </div>
         )}
+        <AnimatePresence>
         {result && (
-          <div className="reveal" role="status">
+          <Reveal key="result" role="status">
             <p className={`feedback ${result.ok ? 'ok' : 'bad'}`}>{result.ok ? <><CheckCircle />Correct</> : <><XCircle />Not quite. Here is the answer:</>}</p>
             <p lang={lang.id}><JpText w={item.display} r={item.reading} size="lg" /></p>
             <p className="muted">{item.answer}</p>
-            {mode !== 'type' && <button className="btn primary" onClick={next}>Next<ArrowRight /></button>}
-          </div>
+            {mode !== 'type' && <MotionButton className="btn primary" onClick={next}>Next<ArrowRight /></MotionButton>}
+          </Reveal>
         )}
+        </AnimatePresence>
       </div>
     </section>
   );

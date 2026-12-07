@@ -8,6 +8,7 @@ import { isTauri } from '../../lib/storage';
 import { VoiceCheck } from '../../components/VoiceCheck';
 import { ArrowsClockwise, DownloadSimple, Microphone, SpeakerHigh, Stop, WarningCircle, Info } from '../../components/icons';
 import { JpText, LineSkeleton, NativeCredit, PageHeader, ProgressBar } from '../../components/common';
+import { Blink, MotionButton } from '../../components/motion';
 
 export function PronunciationPage() {
   const { state, params } = useApp();
@@ -103,9 +104,9 @@ export function PronunciationPage() {
         {target.meaning && <p className="muted">{target.meaning}</p>}
         <NativeCredit k={target.text} />
         <div className="row">
-          <button className="btn" onClick={() => speak(target.reading, 1, target.text)}><SpeakerHigh />Listen</button>
-          <button className="btn" onClick={() => speak(target.reading, 0.7, target.text)}>Listen slowly</button>
-          <button className="btn ghost" onClick={random} disabled={recording || busy}><ArrowsClockwise />Another word</button>
+          <MotionButton className="btn" onClick={() => speak(target.reading, 1, target.text)}><SpeakerHigh />Listen</MotionButton>
+          <MotionButton className="btn" onClick={() => speak(target.reading, 0.7, target.text)}>Listen slowly</MotionButton>
+          <MotionButton className="btn ghost" onClick={random} disabled={recording || busy}><ArrowsClockwise />Another word</MotionButton>
         </div>
       </div>
 
@@ -125,13 +126,13 @@ export function PronunciationPage() {
               <p>Downloading the {progress.stage === 'engine' ? 'engine' : 'model'}: {Math.round(progress.downloaded / 1e6)} of {Math.round(progress.total / 1e6) || '?'} MB</p>
               <ProgressBar value={progress.downloaded} max={progress.total || 1} label="Download progress" />
             </>
-          ) : <button className="btn primary" onClick={install}><DownloadSimple />Download and set up</button>}
+          ) : <MotionButton className="btn primary" onClick={install}><DownloadSimple />Download and set up</MotionButton>}
         </div>
       ) : (
         <div className="card record-panel">
-          <button className={`btn mic ${recording ? 'recording' : 'primary'}`} onClick={toggleRecord} disabled={busy} aria-pressed={recording}>
-            {busy ? 'Checking…' : recording ? <><Stop />Stop</> : <><Microphone />Record</>}
-          </button>
+          <MotionButton className={`btn mic ${recording ? 'recording' : 'primary'}`} onClick={toggleRecord} disabled={busy} aria-pressed={recording}>
+            {busy ? 'Checking…' : recording ? <><Blink><Stop /></Blink>Stop</> : <><Microphone />Record</>}
+          </MotionButton>
           <p className="muted small">{recording ? 'Recording. Say the word, then press Stop.' : 'Press Record, say the word, then press Stop.'}</p>
         </div>
       )}
@@ -153,7 +154,7 @@ export function PronunciationPage() {
           </div>
           <p className="unit-legend">Key: <span className="unit ok">matched</span> <span className="unit wrong">different</span> <span className="unit missing">missing</span> <span className="unit extra">extra</span></p>
           <div className="row">
-            <button className="btn" onClick={() => speak(target.reading, 1, target.text)}><SpeakerHigh />Listen again</button>
+            <MotionButton className="btn" onClick={() => speak(target.reading, 1, target.text)}><SpeakerHigh />Listen again</MotionButton>
             {myAudio && <audio controls src={myAudio} aria-label="Your recording" />}
           </div>
         </div>

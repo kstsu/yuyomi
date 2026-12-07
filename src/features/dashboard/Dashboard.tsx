@@ -8,6 +8,7 @@ import { currentStage } from '../path/currentStage';
 import { StatsRow } from './StatsRow';
 import { useStudyQueue } from '../flashcards/queue';
 import { isLearned } from '../../lib/srs';
+import { MotionButton } from '../../components/motion';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -40,7 +41,7 @@ export function Dashboard() {
         <div className="banner">
           <TrendUp />
           <span className="banner-body">You know {learned} of the {levelVocab.length} words at this level. You are ready for <b>{nextLevel.label}</b>.</span>
-          <button className="btn small primary" onClick={() => update((s) => ({ ...s, settings: { ...s.settings, level: nextLevel.id, showRomaji: nextLevel.showRomanization, showFurigana: nextLevel.showReadingAid } }))}>Move up a level</button>
+          <MotionButton className="btn small primary" onClick={() => update((s) => ({ ...s, settings: { ...s.settings, level: nextLevel.id, showRomaji: nextLevel.showRomanization, showFurigana: nextLevel.showReadingAid } }))}>Move up a level</MotionButton>
         </div>
       )}
       <div className="home-grid">
@@ -57,7 +58,7 @@ export function Dashboard() {
                       ? `Plus ${plural(queue.newCards.length, 'new card')} for today. Reviews come first because you are about to forget them.`
                       : queue.due.length > 0 ? 'Reviews come first because you are about to forget them.' : 'Short daily sessions work better than long ones.'}
                   </p>
-                  <div className="row"><button className="btn primary" onClick={() => nav('flashcards')}>Study flashcards<ArrowRight /></button></div>
+                  <div className="row"><MotionButton className="btn primary" onClick={() => nav('flashcards')}>Study flashcards<ArrowRight /></MotionButton></div>
                 </div>
               </>
             ) : (
@@ -75,9 +76,9 @@ export function Dashboard() {
               <ul>{stage.today.map((t) => <li key={t}>{t}</li>)}</ul>
               <div className="row">
                 {!pathIsFlashcards && (
-                  <button className={cardsToDo ? 'btn' : 'btn primary'} onClick={() => nav(stage.page)}>{stage.cta}</button>
+                  <MotionButton className={cardsToDo ? 'btn' : 'btn primary'} onClick={() => nav(stage.page)}>{stage.cta}</MotionButton>
                 )}
-                <button className="btn ghost" onClick={() => nav('path')}>See the whole path</button>
+                <MotionButton className="btn ghost" onClick={() => nav('path')}>See the whole path</MotionButton>
               </div>
             </div>
           </div>
@@ -103,7 +104,7 @@ export function Dashboard() {
       </div>
       <div className="section-head">
         <h2>Activity</h2>
-        <button className="btn small ghost" onClick={() => nav('activity')}>Open activity</button>
+        <MotionButton className="btn small ghost" onClick={() => nav('activity')}>Open activity</MotionButton>
       </div>
       <div className="card">
         <Heatmap activity={progress.activity} onSelect={() => nav('activity')} />

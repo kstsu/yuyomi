@@ -105,10 +105,8 @@
   --z-modal: 110;
   --z-tooltip: 200;
 
-  /* ---- motion (transform and opacity only) ---- */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-fast: 120ms;
-  --dur-base: 220ms;
+  /* ---- motion: movement is done by Motion in React; CSS only fades colours on hover ---- */
+  --dur-hover: 180ms;
 
   /* ---- layout ---- */
   --sidebar-w: 232px;

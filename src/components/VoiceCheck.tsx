@@ -5,6 +5,7 @@ import { isTauri } from '../lib/storage';
 import { setupEngine, ttsStatus, type TtsProgress } from '../lib/audio';
 import { DownloadSimple, Info, WarningCircle } from './icons';
 import { ProgressBar } from './common';
+import { MotionButton } from './motion';
 
 const mb = (n: number) => `${Math.round(n / 1e6)} MB`;
 
@@ -25,7 +26,7 @@ export function EngineSetup({ onDone }: { onDone?: () => void }) {
           <ProgressBar value={p?.downloaded ?? 0} max={p?.total || 1} label="Voice download progress" />
           {p && p.total > 0 && p.downloaded >= p.total && <p className="muted small">Unpacking…</p>}
         </>
-      ) : <button className="btn primary" onClick={go}><DownloadSimple />Download the voice (161 MB)</button>}
+      ) : <MotionButton className="btn primary" onClick={go}><DownloadSimple />Download the voice (161 MB)</MotionButton>}
       {err && <p className="field-error" role="alert"><WarningCircle />{err}</p>}
     </div>
   );

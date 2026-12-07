@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../lib/store';
+import { MotionButton } from './motion';
 
 /**
  * Shown instead of the app when saved progress could not be loaded. Saving is blocked while this is visible,
@@ -23,19 +24,19 @@ export function Recovery() {
             {' '}Saving is paused until you choose an option below.
           </p>
           <div className="row">
-            <button type="button" className="btn primary" onClick={retryLoad}>Retry</button>
+            <MotionButton type="button" className="btn primary" onClick={retryLoad}>Retry</MotionButton>
             {loadProblem.hasBackup && (
-              <button type="button" className="btn" onClick={async () => { if (!(await restoreBackup())) setNote('The backup could not be read either.'); }}>
+              <MotionButton type="button" className="btn" onClick={async () => { if (!(await restoreBackup())) setNote('The backup could not be read either.'); }}>
                 Restore the last good backup
-              </button>
+              </MotionButton>
             )}
             {!confirming
-              ? <button type="button" className="btn danger" onClick={() => setConfirming(true)}>Start fresh…</button>
+              ? <MotionButton type="button" className="btn danger" onClick={() => setConfirming(true)}>Start fresh…</MotionButton>
               : (
                 <span className="row" role="group" aria-label="Confirm starting fresh">
                   <span>Start with empty progress? The unreadable data stays in its backup copy.</span>
-                  <button type="button" className="btn danger" autoFocus onClick={startFresh}>Yes, start fresh</button>
-                  <button type="button" className="btn" onClick={() => setConfirming(false)}>Cancel</button>
+                  <MotionButton type="button" className="btn danger" autoFocus onClick={startFresh}>Yes, start fresh</MotionButton>
+                  <MotionButton type="button" className="btn" onClick={() => setConfirming(false)}>Cancel</MotionButton>
                 </span>
               )}
           </div>

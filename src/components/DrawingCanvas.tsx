@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { checkStroke, samplePath, type Pt, type StrokeData } from '../lib/strokes';
+import { MotionButton } from './motion';
 
 interface Props { char: string; data: StrokeData; size?: number; onComplete?: (mistakes: number) => void }
 
@@ -104,8 +105,8 @@ export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: P
         }} />
       <p className="draw-msg" aria-live="polite">{msg} <span className="muted">({Math.min(done.length, paths.length)} of {paths.length} strokes)</span></p>
       <div className="row">
-        <button type="button" className="btn small" onClick={() => setDone((d) => d.slice(0, -1))} disabled={!done.length}>Undo</button>
-        <button type="button" className="btn small" onClick={() => { setDone([]); setMistakes(0); setMsg('Draw the first stroke.'); }}>Clear</button>
+        <MotionButton type="button" className="btn small" onClick={() => setDone((d) => d.slice(0, -1))} disabled={!done.length}>Undo</MotionButton>
+        <MotionButton type="button" className="btn small" onClick={() => { setDone([]); setMistakes(0); setMsg('Draw the first stroke.'); }}>Clear</MotionButton>
         <label className="check"><input type="checkbox" checked={guide} onChange={(e) => setGuide(e.target.checked)} /> Show guide</label>
       </div>
     </div>

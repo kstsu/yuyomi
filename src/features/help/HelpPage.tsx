@@ -2,6 +2,7 @@ import { ArrowRight, CaretDown } from '../../components/icons';
 import { useApp, useLang } from '../../lib/store';
 import { PageHeader } from '../../components/common';
 import type { Faq } from '../../languages/types';
+import { Disclosure, MotionButton } from '../../components/motion';
 
 const GENERAL: Faq[] = [
   { q: 'How do flashcards work?', a: 'The app uses spaced repetition (the FSRS method): it shows a card again just before you are likely to forget it. After you reveal the answer, rate yourself. Again means you forgot, and the card comes back soon. Hard, Good and Easy mean you remembered, and each one pushes the next review further out: minutes, then days, then weeks. Doing your reviews every day is the most useful habit you can build.' },
@@ -18,10 +19,9 @@ function FaqList({ items }: { items: Faq[] }) {
   return (
     <div className="faq-list">
       {items.map((f) => (
-        <details key={f.q} className="faq disclosure">
-          <summary>{f.q}<CaretDown /></summary>
+        <Disclosure key={f.q} className="faq disclosure" summary={f.q} caret={<CaretDown />}>
           <p>{f.a}</p>
-        </details>
+        </Disclosure>
       ))}
     </div>
   );
@@ -36,7 +36,7 @@ export function HelpPage() {
       <div className="card raised help-start">
         <h2>Where do I start?</h2>
         <p className="prose">{lang.pathIntro}</p>
-        <button className="btn primary" onClick={() => nav('path')}>Open the learning path<ArrowRight /></button>
+        <MotionButton className="btn primary" onClick={() => nav('path')}>Open the learning path<ArrowRight /></MotionButton>
       </div>
       <h2 className="examples-title">Learning {lang.name}</h2>
       <FaqList items={lang.faq} />

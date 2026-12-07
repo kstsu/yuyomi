@@ -5,6 +5,7 @@ import { VoiceCheck } from '../../components/VoiceCheck';
 import { speak } from '../../lib/tts';
 import { ArrowRight, Play } from '../../components/icons';
 import type { LangId, Settings } from '../../lib/types';
+import { MotionButton } from '../../components/motion';
 
 const GOALS = [
   { label: 'Casual', minutes: 10, reviews: 15, newPerDay: 5 },
@@ -92,17 +93,17 @@ export function Onboarding() {
           <>
             <h1 id="ob-title">Check your audio</h1>
             <p>Press play. You should hear a greeting in {lang.name}.</p>
-            <div className="row"><button className="btn" onClick={() => speak(lang.pronunciationPool()[0]?.reading ?? '')}><Play />Play a greeting</button></div>
+            <div className="row"><MotionButton className="btn" onClick={() => speak(lang.pronunciationPool()[0]?.reading ?? '')}><Play />Play a greeting</MotionButton></div>
             <VoiceCheck />
             <p className="muted small">Checking your pronunciation needs a one-time download of about 160 MB. The app asks the first time you use it.</p>
           </>
         )}
 
         <div className="row between modal-actions">
-          <button className="btn" onClick={() => (step === 0 ? finish() : setStep(step - 1))}>{step === 0 ? 'Skip' : 'Back'}</button>
+          <MotionButton className="btn" onClick={() => (step === 0 ? finish() : setStep(step - 1))}>{step === 0 ? 'Skip' : 'Back'}</MotionButton>
           {step < steps.length - 1
-            ? <button className="btn primary" onClick={() => setStep(step + 1)}>Next<ArrowRight /></button>
-            : <button className="btn primary" onClick={finish}>Start learning</button>}
+            ? <MotionButton className="btn primary" onClick={() => setStep(step + 1)}>Next<ArrowRight /></MotionButton>
+            : <MotionButton className="btn primary" onClick={finish}>Start learning</MotionButton>}
         </div>
       </div>
     </div>

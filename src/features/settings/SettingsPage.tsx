@@ -7,6 +7,7 @@ import { isTauri } from '../../lib/storage';
 import { AudioSettings } from './AudioSettings';
 import { ArrowCounterClockwise, Bell, CheckCircle, Desktop, DownloadSimple, Moon, Sun, UploadSimple, WarningCircle, type Icon } from '../../components/icons';
 import { PageHeader } from '../../components/common';
+import { MotionButton, RevealText } from '../../components/motion';
 
 export function SettingsPage() {
   const { state, update } = useApp();
@@ -137,7 +138,7 @@ export function SettingsPage() {
           <label className="field"><span className="field-label">Time</span>
             <input type="time" value={s.reminderTime} onChange={(e) => set({ reminderTime: e.target.value })} disabled={!s.reminderEnabled} /></label>
         </div>
-        <button className="btn small" onClick={testNotification}><Bell />Send a test reminder</button>
+        <MotionButton className="btn small" onClick={testNotification}><Bell />Send a test reminder</MotionButton>
         {notifyMsg && <p className="field-error" role="alert"><WarningCircle />{notifyMsg}</p>}
       </div>
       <AudioSettings />
@@ -156,22 +157,22 @@ export function SettingsPage() {
         <h2>Backup</h2>
         <p className="section-desc">Your progress is stored only on this computer. Export a file to keep a copy or to move it to another computer.</p>
         <div className="row">
-          <button className="btn" onClick={exportJson}><DownloadSimple />Export progress</button>
-          <button className="btn" onClick={() => fileRef.current?.click()}><UploadSimple />Import progress</button>
+          <MotionButton className="btn" onClick={exportJson}><DownloadSimple />Export progress</MotionButton>
+          <MotionButton className="btn" onClick={() => fileRef.current?.click()}><UploadSimple />Import progress</MotionButton>
           <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ''; }} />
-          <button className="btn ghost" onClick={() => set({ onboarded: false })}><ArrowCounterClockwise />Show the welcome guide again</button>
+          <MotionButton className="btn ghost" onClick={() => set({ onboarded: false })}><ArrowCounterClockwise />Show the welcome guide again</MotionButton>
         </div>
         {pendingImport && (
           <div className="banner warn" role="group" aria-label="Confirm import">
             <WarningCircle />
             <span className="banner-body">This file is valid. Replace <b>all</b> your current progress with it? This cannot be undone.</span>
-            <button className="btn small danger" onClick={applyImport}>Replace my progress</button>
-            <button className="btn small" onClick={() => setPendingImport(null)}>Cancel</button>
+            <MotionButton className="btn small danger" onClick={applyImport}>Replace my progress</MotionButton>
+            <MotionButton className="btn small" onClick={() => setPendingImport(null)}>Cancel</MotionButton>
           </div>
         )}
         {msg && (msg.kind === 'error'
           ? <p className="field-error" role="alert"><WarningCircle />{msg.text}</p>
-          : <p className="feedback ok" role="status"><CheckCircle />{msg.text}</p>)}
+          : <RevealText className="feedback ok" role="status"><CheckCircle />{msg.text}</RevealText>)}
       </div>
       </div>
     </section>

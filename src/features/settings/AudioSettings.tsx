@@ -6,6 +6,7 @@ import { EngineSetup } from '../../components/VoiceCheck';
 import { DownloadSimple, Play, Trash, WarningCircle, ArrowClockwise } from '../../components/icons';
 import { LineSkeleton, ProgressBar } from '../../components/common';
 import type { NativeRecording, Settings } from '../../lib/types';
+import { MotionButton } from '../../components/motion';
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -18,13 +19,13 @@ function ConfirmButton({ label, question, confirmLabel, onConfirm, disabled }: {
 }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (!asking) return <button type="button" className="btn small" onClick={() => setAsking(true)} disabled={disabled}><Trash />{label}</button>;
+  if (!asking) return <MotionButton type="button" className="btn small" onClick={() => setAsking(true)} disabled={disabled}><Trash />{label}</MotionButton>;
   return (
     <span className="row" role="group" aria-label={question}>
       <span>{question}</span>
-      <button type="button" className="btn small danger" autoFocus disabled={busy}
-        onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); setAsking(false); } }}>{confirmLabel}</button>
-      <button type="button" className="btn small" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+      <MotionButton type="button" className="btn small danger" autoFocus disabled={busy}
+        onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); setAsking(false); } }}>{confirmLabel}</MotionButton>
+      <MotionButton type="button" className="btn small" disabled={busy} onClick={() => setAsking(false)}>Cancel</MotionButton>
     </span>
   );
 }
@@ -112,7 +113,7 @@ export function AudioSettings() {
             </label>
           </div>
           <div className="row">
-            <button className="btn small" onClick={preview}><Play />Preview voice</button>
+            <MotionButton className="btn small" onClick={preview}><Play />Preview voice</MotionButton>
             <ConfirmButton label="Delete offline voice" question="Delete the offline voice and its cache?" confirmLabel="Yes, delete"
               onConfirm={async () => {
                 try { await deleteEngine(); } catch (e) { setMsg({ kind: 'error', text: `Could not delete the offline voice: ${errText(e)}` }); }
@@ -139,11 +140,11 @@ export function AudioSettings() {
             <>
               <p>Downloading {pack.done} of {pack.total}…{pack.errors.length > 0 && ` (${pack.errors.length} failed so far)`}</p>
               <ProgressBar value={pack.done} max={pack.total} label="Audio pack progress" />
-              <button type="button" className="btn small" onClick={() => abort.current?.abort()}>Cancel download</button>
+              <MotionButton type="button" className="btn small" onClick={() => abort.current?.abort()}>Cancel download</MotionButton>
             </>
           ) : (
             <div className="row">
-              <button className="btn small" onClick={() => void downloadPack(recs)} disabled={!recs.length}><DownloadSimple />Download all recordings</button>
+              <MotionButton className="btn small" onClick={() => void downloadPack(recs)} disabled={!recs.length}><DownloadSimple />Download all recordings</MotionButton>
               <ConfirmButton label="Delete cached recordings" question="Delete all cached recordings?" confirmLabel="Yes, delete"
                 onConfirm={async () => {
                   try { await clearNativeCache(); } catch (e) { setMsg({ kind: 'error', text: `Could not delete the cache: ${errText(e)}` }); }
@@ -159,7 +160,7 @@ export function AudioSettings() {
                 {pack.errors.slice(0, 5).map((f) => <li key={f.rec.url}>{f.rec.page.split('/').pop()}: {f.message}</li>)}
                 {pack.errors.length > 5 && <li>…and {pack.errors.length - 5} more.</li>}
               </ul>
-              <button type="button" className="btn small" onClick={() => void downloadPack(pack.errors.map((f) => f.rec))}><ArrowClockwise />Retry failed files</button>
+              <MotionButton type="button" className="btn small" onClick={() => void downloadPack(pack.errors.map((f) => f.rec))}><ArrowClockwise />Retry failed files</MotionButton>
             </div>
           )}
         </>

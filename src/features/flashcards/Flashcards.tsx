@@ -4,6 +4,7 @@ import { buildQueue } from './queue';
 import { newCard, previewIntervals, review, Rating, type Grade } from '../../lib/srs';
 import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
+import { MotionButton, Reveal } from '../../components/motion';
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Again, label: 'Again', key: '1', cls: 'again' },
@@ -87,8 +88,8 @@ export function Flashcards() {
           {nothing ? (
             <EmptyState icon={<CheckCircle />} title="You are all caught up"
               actions={<>
-                <button className="btn" onClick={() => nav('vocab')}><BookOpenText />Add words</button>
-                <button className="btn ghost" onClick={() => nav('settings')}><GearSix />New cards per day</button>
+                <MotionButton className="btn" onClick={() => nav('vocab')}><BookOpenText />Add words</MotionButton>
+                <MotionButton className="btn ghost" onClick={() => nav('settings')}><GearSix />New cards per day</MotionButton>
               </>}>
               No reviews are due and today's new cards are used up. Come back tomorrow, add words from Vocabulary, or allow more new cards per day in Settings.
             </EmptyState>
@@ -98,7 +99,7 @@ export function Flashcards() {
                 <div><p className="big">{preview.due.length}</p><span>reviews due</span></div>
                 <div><p className="big">{preview.newCards.length}</p><span>new cards (up to {state.settings.newPerDay} a day)</span></div>
               </div>
-              <button className="btn primary large" onClick={start}>Start session</button>
+              <MotionButton className="btn primary large" onClick={start}>Start session</MotionButton>
               <p className="shortcut-hint">Shortcuts: <kbd>Space</kbd> shows the answer, then <kbd>1</kbd> to <kbd>4</kbd> rate the card.</p>
             </>
           )}
@@ -113,7 +114,7 @@ export function Flashcards() {
         <PageHeader title="Flashcards" />
         <div className="card raised fc-stage">
           <EmptyState icon={<Confetti />} title="Session complete"
-            actions={<button className="btn" onClick={() => setSession(null)}><ArrowLeft />Back to flashcards</button>}>
+            actions={<MotionButton className="btn" onClick={() => setSession(null)}><ArrowLeft />Back to flashcards</MotionButton>}>
             You rated {doneCount} {doneCount === 1 ? 'card' : 'cards'}. The next reviews will be ready tomorrow.
           </EmptyState>
         </div>
@@ -133,9 +134,9 @@ export function Flashcards() {
         {newSet.has(id!) && !progress.cards[id!] && <span className="chip ok">New card</span>}
       </div>
       <div className="card raised flashcard" aria-live="polite">
-        <div key={`${id}-${idx}`} className={`fc-front fc-card-enter jp ${content.frontLarge ? 'xxl' : frontSize(content.front)}`} lang={lang.id}>{content.front}</div>
+        <Reveal key={`${id}-${idx}`} className={`fc-front jp ${content.frontLarge ? 'xxl' : frontSize(content.front)}`} lang={lang.id}>{content.front}</Reveal>
         {shown && (
-          <div className="fc-back">
+          <Reveal className="fc-back">
             <div className="row center"><JpText w={content.word} r={content.reading} size="lg" /><SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit /></div>
             <p className="meaning">{content.meaning}</p>
             {content.example && (
@@ -148,17 +149,17 @@ export function Flashcards() {
             )}
             {content.extra}
             <PracticeButton text={content.word} reading={content.reading} meaning={content.meaning} />
-          </div>
+          </Reveal>
         )}
       </div>
       {!shown ? (
-        <button className="btn primary large wide" onClick={() => setShown(true)}>Show answer <kbd>Space</kbd></button>
+        <MotionButton className="btn primary large wide" onClick={() => setShown(true)}>Show answer <kbd>Space</kbd></MotionButton>
       ) : (
         <div className="grades" role="group" aria-label="How well did you remember it?">
           {GRADES.map((g) => (
-            <button key={g.g} className={`btn grade ${g.cls}`} onClick={() => rate(g.g)} aria-keyshortcuts={g.key}>
+            <MotionButton key={g.g} className={`btn grade ${g.cls}`} onClick={() => rate(g.g)} aria-keyshortcuts={g.key}>
               <span className="g-label">{g.label}</span><small>Next in {iv[g.g]}</small><kbd>{g.key}</kbd>
-            </button>
+            </MotionButton>
           ))}
         </div>
       )}

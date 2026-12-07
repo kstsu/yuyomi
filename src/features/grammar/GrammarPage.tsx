@@ -4,6 +4,7 @@ import { ArrowRight, CaretLeft, CheckCircle, XCircle } from '../../components/ic
 import { PageHeader, SpeakButton } from '../../components/common';
 import { dayKey } from '../../lib/dates';
 import type { GrammarLesson } from '../../languages/types';
+import { MotionButton, RevealText } from '../../components/motion';
 
 export function GrammarPage() {
   const { params } = useApp();
@@ -22,11 +23,11 @@ export function GrammarPage() {
           const done = progress.grammar[l.id];
           return (
             <li key={l.id}>
-              <button className="lesson-item" onClick={() => setOpenId(l.id)}>
+              <MotionButton className="lesson-item" onClick={() => setOpenId(l.id)}>
                 <span className="lesson-num">{n + 1}</span>
                 <span lang={lang.id}>{l.title}</span>
                 {done ? <span className="chip ok">Best {done.best}%</span> : <span />}
-              </button>
+              </MotionButton>
             </li>
           );
         })}
@@ -64,7 +65,7 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
 
   return (
     <section className="lesson">
-      <button className="btn small ghost back-link" onClick={onBack}><CaretLeft />All lessons</button>
+      <MotionButton className="btn small ghost back-link" onClick={onBack}><CaretLeft />All lessons</MotionButton>
       <PageHeader title={lesson.title} titleLang={lang.id} />
       <p className="pattern" lang={lang.id}>{lesson.pattern}</p>
       <p className="explain">{lesson.explanation}</p>
@@ -84,7 +85,7 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
           <>
             <p className="big">{correct} / {quiz.length}</p>
             <p className="muted">{correct === quiz.length ? 'Perfect score.' : 'Read the examples again, then try once more.'}</p>
-            <div className="row center"><button className="btn" onClick={restart}>Try again</button><button className="btn primary" onClick={onNext}>Next lesson<ArrowRight /></button></div>
+            <div className="row center"><MotionButton className="btn" onClick={restart}>Try again</MotionButton><MotionButton className="btn primary" onClick={onNext}>Next lesson<ArrowRight /></MotionButton></div>
           </>
         ) : (
           <>
@@ -93,13 +94,13 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
             <p className="muted">{q.en}</p>
             <div className="options">
               {options.map((o) => (
-                <button key={o} lang={lang.id} className={`btn option ${picked && o === q.answer ? 'right' : ''} ${picked === o && o !== q.answer ? 'wrong' : ''}`} onClick={() => pick(o)} disabled={!!picked}>{o}</button>
+                <MotionButton key={o} lang={lang.id} className={`btn option ${picked && o === q.answer ? 'right' : ''} ${picked === o && o !== q.answer ? 'wrong' : ''}`} onClick={() => pick(o)} disabled={!!picked}>{o}</MotionButton>
               ))}
             </div>
             {picked && (
               <>
-                <p className={`feedback ${picked === q.answer ? 'ok' : 'bad'}`} role="status">{picked === q.answer ? <><CheckCircle />Correct</> : <><XCircle />Not quite. The answer is <span lang={lang.id}>{q.answer}</span>.</>}</p>
-                <div><button className="btn primary" autoFocus onClick={next}>{i + 1 < quiz.length ? <>Next<ArrowRight /></> : 'Finish'}</button></div>
+                <RevealText className={`feedback ${picked === q.answer ? 'ok' : 'bad'}`} role="status">{picked === q.answer ? <><CheckCircle />Correct</> : <><XCircle />Not quite. The answer is <span lang={lang.id}>{q.answer}</span>.</>}</RevealText>
+                <div><MotionButton className="btn primary" autoFocus onClick={next}>{i + 1 < quiz.length ? <>Next<ArrowRight /></> : 'Finish'}</MotionButton></div>
               </>
             )}
           </>

@@ -14,6 +14,7 @@ import { Dashboard } from './features/dashboard/Dashboard';
 import { Onboarding } from './features/onboarding/Onboarding';
 import { Recovery } from './components/Recovery';
 import { PageSkeleton } from './components/common';
+import { MotionButton, NavPill, PageTransition, Skel } from './components/motion';
 
 // Everything except the home page is split into its own chunk and fetched when first opened.
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -50,7 +51,7 @@ const ICONS = { weight: 'regular', size: '1em', 'aria-hidden': true } as const;
 /** Before settings and language data are ready: the app's shape, without content. */
 const ShellSkeleton = () => (
   <div className="skeleton-shell" role="status" aria-label="Loading">
-    <aside>{[60, 80, 70, 75, 65, 70, 80, 60].map((w, i) => <span key={i} className="skel line" style={{ width: `${w}%` }} />)}</aside>
+    <aside>{[60, 80, 70, 75, 65, 70, 80, 60].map((w, i) => <Skel key={i} className="line" style={{ width: `${w}%` }} />)}</aside>
     <div><PageSkeleton /></div>
   </div>
 );
@@ -86,7 +87,7 @@ function Loaded() {
   const item = (id: Page, label: string) => {
     const NavIcon = NAV_ICONS[id] ?? TextAa;
     return (
-      <li key={id}><button className={page === id ? 'nav-item active' : 'nav-item'} aria-current={page === id ? 'page' : undefined} onClick={() => nav(id)}><NavIcon />{label}</button></li>
+      <li key={id}><MotionButton className={page === id ? 'nav-item active' : 'nav-item'} aria-current={page === id ? 'page' : undefined} onClick={() => nav(id)}>{page === id && <NavPill />}<NavIcon /><span>{label}</span></MotionButton></li>
     );
   };
 
@@ -126,11 +127,11 @@ function Loaded() {
           <div className="banner error" role="alert">
             <WarningCircle />
             <span className="banner-body">The audio could not be played: {audioErr}</span>
-            <button className="btn small" onClick={() => { setAudioErr(null); nav('settings'); }}>Audio settings</button>
-            <button className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</button>
+            <MotionButton className="btn small" onClick={() => { setAudioErr(null); nav('settings'); }}>Audio settings</MotionButton>
+            <MotionButton className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</MotionButton>
           </div>
         )}
-        <Suspense fallback={<PageSkeleton />}><Comp /></Suspense>
+        <PageTransition id={page}><Suspense fallback={<PageSkeleton />}><Comp /></Suspense></PageTransition>
       </main>
       {!state.settings.onboarded && <Onboarding />}
     </div>

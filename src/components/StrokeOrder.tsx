@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ArrowCounterClockwise } from './icons';
 import type { StrokeData } from '../lib/strokes';
+import { m } from 'motion/react';
+import { MotionButton } from './motion';
 
 /** Animated stroke order. Replays on click. */
 export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6 }: { text: string; data: StrokeData; size?: number; speed?: number }) {
@@ -18,12 +20,15 @@ export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6 }: { 
             {STROKES[c].map((d, i) => <path key={'g' + i} d={d} className="ghost" />)}
             {STROKES[c].map((d, i) => {
               const delay = idx++ * speed;
-              return <path key={i} d={d} pathLength={1} className="anim" style={{ animationDelay: `${delay}s`, animationDuration: `${speed}s` }} />;
+              return (
+                <m.path key={i} d={d} className="anim" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{ pathLength: { delay, duration: speed, ease: 'easeInOut' }, opacity: { delay, duration: 0.01 } }} />
+              );
             })}
           </svg>
         ))}
       </div>
-      <button type="button" className="btn small" onClick={() => setRun((r) => r + 1)}><ArrowCounterClockwise />Replay strokes</button>
+      <MotionButton type="button" className="btn small" onClick={() => setRun((r) => r + 1)}><ArrowCounterClockwise />Replay strokes</MotionButton>
     </div>
   );
 }

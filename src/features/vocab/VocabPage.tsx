@@ -3,6 +3,7 @@ import { useApp, useLang } from '../../lib/store';
 import { CaretDown, CaretLeft, CaretRight, Check, MagnifyingGlass, Plus } from '../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { newCard } from '../../lib/srs';
+import { Disclosure, MotionButton } from '../../components/motion';
 
 const PAGE = 50;
 
@@ -27,8 +28,7 @@ export function VocabPage() {
   return (
     <section>
       <PageHeader title="Vocabulary" sub="Every word for your level. Listen to it, practice saying it, or add it to your flashcards." />
-      <details className="card disclosure" open={state.settings.level === 'beginner'}>
-        <summary><h2>Greetings and first phrases</h2><CaretDown /></summary>
+      <Disclosure className="card disclosure" defaultOpen={state.settings.level === 'beginner'} summary={<h2>Greetings and first phrases</h2>} caret={<CaretDown />}>
         <div className="phrase-list">
           {greetings.map((g) => (
             <div key={g.text} className="phrase">
@@ -38,7 +38,7 @@ export function VocabPage() {
             </div>
           ))}
         </div>
-      </details>
+      </Disclosure>
       <div className="toolbar">
         <label className="field">
           <span className="field-label">Show</span>
@@ -54,7 +54,7 @@ export function VocabPage() {
       </div>
       {list.length === 0 ? (
         <EmptyState icon={<MagnifyingGlass />} title="No words match your search"
-          actions={scope === 'level' ? <button className="btn" onClick={() => { setScope('all'); setPage(0); }}>Search all levels</button> : undefined}>
+          actions={scope === 'level' ? <MotionButton className="btn" onClick={() => { setScope('all'); setPage(0); }}>Search all levels</MotionButton> : undefined}>
           Try an English meaning, romaji or a shorter part of the word.
         </EmptyState>
       ) : (<>
@@ -72,9 +72,9 @@ export function VocabPage() {
                 <td className="actions">
                   <SpeakButton text={v.r} nativeKey={v.w} />
                   <PracticeButton text={v.w} reading={v.r} meaning={v.m} compact />
-                  <button className="btn small" disabled={!!progress.cards[id]} onClick={() => updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: newCard() } }))}>
+                  <MotionButton className="btn small" disabled={!!progress.cards[id]} onClick={() => updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: newCard() } }))}>
                     {progress.cards[id] ? <><Check />In flashcards</> : <><Plus />Add to flashcards</>}
-                  </button>
+                  </MotionButton>
                 </td>
               </tr>
             );
@@ -82,9 +82,9 @@ export function VocabPage() {
         </tbody>
       </table>
       <div className="pager">
-        <button className="btn small" disabled={page === 0} onClick={() => setPage(page - 1)}><CaretLeft />Previous</button>
+        <MotionButton className="btn small" disabled={page === 0} onClick={() => setPage(page - 1)}><CaretLeft />Previous</MotionButton>
         <span className="muted small num">Page {page + 1} of {Math.max(1, Math.ceil(list.length / PAGE))}</span>
-        <button className="btn small" disabled={(page + 1) * PAGE >= list.length} onClick={() => setPage(page + 1)}>Next<CaretRight /></button>
+        <MotionButton className="btn small" disabled={(page + 1) * PAGE >= list.length} onClick={() => setPage(page + 1)}>Next<CaretRight /></MotionButton>
       </div>
       </>)}
     </section>

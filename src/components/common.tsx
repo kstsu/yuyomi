@@ -3,6 +3,7 @@ import { Microphone, SpeakerHigh } from './icons';
 import { speak } from '../lib/tts';
 import { openExternal, isHttpsUrl } from '../lib/openExternal';
 import { useApp, useLang } from '../lib/store';
+import { BarFill, MotionButton, Skel } from './motion';
 
 /** Shows a word with its reading aid (furigana) / romanization according to settings. */
 export function JpText({ w, r, size }: { w: string; r: string; size?: 'lg' | 'xl' }) {
@@ -48,10 +49,10 @@ export function EmptyState({ icon, title, children, actions }: { icon: ReactNode
 export function PageSkeleton() {
   return (
     <div className="skeleton-page" role="status" aria-label="Loading">
-      <span className="skel title" />
-      <span className="skel line" style={{ width: '40%' }} />
-      <div className="skeleton-row"><span className="skel tall" /><span className="skel tall" /></div>
-      <span className="skel block" />
+      <Skel className="title" />
+      <Skel className="line" style={{ width: '40%' }} />
+      <div className="skeleton-row"><Skel className="tall" /><Skel className="tall" /></div>
+      <Skel className="block" />
     </div>
   );
 }
@@ -60,7 +61,7 @@ export function PageSkeleton() {
 export function LineSkeleton({ lines = 2, label = 'Loading' }: { lines?: number; label?: string }) {
   return (
     <div className="stack" role="status" aria-label={label} style={{ gap: 8, marginBottom: 12 }}>
-      {Array.from({ length: lines }, (_, i) => <span key={i} className="skel line" style={{ width: `${70 - i * 18}%` }} />)}
+      {Array.from({ length: lines }, (_, i) => <Skel key={i} className="line" style={{ width: `${70 - i * 18}%` }} />)}
     </div>
   );
 }
@@ -81,9 +82,9 @@ export function ExternalLink({ href, children, className, title }: { href: strin
 export function SpeakButton({ text, nativeKey, label = 'Play audio', credit = false }: { text: string; nativeKey?: string; label?: string; credit?: boolean }) {
   return (
     <>
-    <button type="button" className="icon-btn" onClick={() => speak(text, 1, nativeKey)} aria-label={`${label}: ${text}`} title={label}>
+    <MotionButton type="button" className="icon-btn" onClick={() => speak(text, 1, nativeKey)} aria-label={`${label}: ${text}`} title={label}>
       <SpeakerHigh />
-    </button>
+    </MotionButton>
     {credit && <NativeCredit k={nativeKey ?? text} />}
     </>
   );
@@ -107,12 +108,12 @@ export function PracticeButton({ text, reading, meaning, compact = false }: { te
   const { nav } = useApp();
   const go = () => nav('pronunciation', { target: { text, reading, meaning, alternatives: [text] } });
   if (compact) {
-    return <button type="button" className="icon-btn" onClick={go} aria-label={`Practice saying it: ${text}`} title="Practice saying it"><Microphone /></button>;
+    return <MotionButton type="button" className="icon-btn" onClick={go} aria-label={`Practice saying it: ${text}`} title="Practice saying it"><Microphone /></MotionButton>;
   }
   return (
-    <button type="button" className="btn small" onClick={go}>
+    <MotionButton type="button" className="btn small" onClick={go}>
       <Microphone />Practice saying it
-    </button>
+    </MotionButton>
   );
 }
 
@@ -138,7 +139,7 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <div className="pbar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
-      <div style={{ transform: `scaleX(${pct / 100})` }} />
+      <BarFill pct={pct} />
     </div>
   );
 }

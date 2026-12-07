@@ -2,6 +2,7 @@ import { Check } from '../../components/icons';
 import { useApp, useLang } from '../../lib/store';
 import { PageHeader, ProgressBar } from '../../components/common';
 import { currentStage } from './currentStage';
+import { MotionButton } from '../../components/motion';
 
 export function LearningPath() {
   const { state, nav } = useApp();
@@ -34,7 +35,7 @@ export function LearningPath() {
                     <ul>{st.today.map((t) => <li key={t}>{t}</li>)}</ul>
                   </>
                 )}
-                <button className={active ? 'btn primary' : 'btn small'} onClick={() => nav(st.page)}>{st.cta}</button>
+                <MotionButton className={active ? 'btn primary' : 'btn small'} onClick={() => nav(st.page)}>{st.cta}</MotionButton>
               </div>
             </li>
           );
