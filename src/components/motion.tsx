@@ -131,7 +131,39 @@ export function PageTransition({ id, children }: { id: string; children: ReactNo
   );
 }
 
-/** Green "you are here" background in the sidebar; glides to the clicked item (shared layoutId). */
-export function NavPill() {
-  return <m.span layoutId="nav-active-pill" className="nav-pill" aria-hidden="true" transition={SPRING} />;
+/** The seal-red frame around the active rail character; glides to the clicked section (shared layoutId). */
+export function RailSeal() {
+  return <m.span layoutId="rail-seal" className="rail-seal" aria-hidden="true" transition={SPRING} />;
+}
+
+/** Accent underline of the active sub-page link; glides between links (shared layoutId). */
+export function SubUnderline() {
+  return <m.span layoutId="subnav-underline" className="subnav-line" aria-hidden="true" transition={SPRING} />;
+}
+
+/** A floating label that slides in from the side, e.g. the rail's section name. Wrap in AnimatePresence. */
+export function SideTip({ top, children, className = 'rail-tip' }: { top: number; children: ReactNode; className?: string }) {
+  return (
+    <m.div className={className} aria-hidden="true" style={{ top, y: '-50%' }}
+      initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}
+      exit={{ opacity: 0, x: 4, transition: { duration: 0.08 } }}>
+      {children}
+    </m.div>
+  );
+}
+
+/** A small floating panel (menus, popovers) that fades and drops in. Wrap in AnimatePresence. */
+export function Pop(props: HTMLMotionProps<'div'>) {
+  return (
+    <m.div initial={{ opacity: 0, scale: 0.97, x: 6 }} animate={{ opacity: 1, scale: 1, x: 0, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}
+      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.08 } }} {...props} />
+  );
+}
+
+/** A modal: the backdrop fades in and the panel settles from slightly smaller (200ms, ease-out). */
+export function ModalBackdrop(props: HTMLMotionProps<'div'>) {
+  return <m.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.2 } }} {...props} />;
+}
+export function ModalPanel(props: HTMLMotionProps<'div'>) {
+  return <m.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1, transition: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }} {...props} />;
 }

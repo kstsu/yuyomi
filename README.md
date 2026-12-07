@@ -13,8 +13,32 @@ Tauri 2, React and TypeScript.
   - Korean: 3,011 words with example sentences (beginner and intermediate) and 24 beginner grammar lessons.
 - **Audio that doesn't depend on Windows voices**: native-speaker recordings (Lingua Libre, Tatoeba) where available, then a free offline voice engine (Supertonic 3, Japanese + Korean) downloaded on first use, then OS voices as a last resort. Listening quizzes use the same chain.
 - **Pronunciation check** with local Whisper, offline and free. It scores 0–100 and marks each sound (Japanese morae, Korean letters).
-- **Activity heatmap** in the style of GitHub, with Year, Month and Day views. Also streaks, daily goal rings and totals. You can view one language or all of them.
+- **Study record**: a year of hanko-style stamps (or plain squares), with Month and Day views, streaks, daily goals and totals, for one language or all of them. Hover a stamp to see what you learned that day.
+- **Notes**: a one-sentence-a-day journal that suggests recent words and highlights the ones you know, and a mistakes notebook (間違いノート / 오답 노트) that collects missed answers by day so you can practice them.
+- **Year poster**: Record → "Make my year poster" draws your year (stamps, streak, totals and the characters you learned) and saves it as a PNG, in a light or dark look.
+- **Soft sounds** for right and wrong answers, card flips and the daily goal. They are synthesized in the app (no audio files) and can be turned off or made quieter in Settings → Sounds.
+- **Your accent color**: seal red by default, five more presets or any hex color, checked for contrast. System, Dark and Light themes.
 - System **tray** icon ("Study now"), a daily **reminder** notification, **levels**, and progress export and import as JSON.
+
+## Getting around
+
+The app has its own title bar (drag it to move the window, double-click it to maximize) and a thin rail of characters on the right
+instead of a sidebar. Each character is one section; hover it or focus it with the keyboard to see its name.
+
+| Japanese | Korean | Section | What is in it |
+|---|---|---|---|
+| 今 | 오늘 | Today | the day's plan and one "Begin" button, your study record, the learning path |
+| 学 | 공부 | Study | flashcards, vocabulary, kana or Hangul trainer, kanji |
+| 文 | 문법 | Grammar | lessons and quizzes |
+| 聞 | 듣기 | Listen | listening practice |
+| 話 | 발음 | Speak | pronunciation practice |
+| 記 | 노트 | Notes | journal and mistakes notebook |
+| 暦 | 기록 | Record | the study record by year, month and day, and the year poster |
+
+Settings, Help and About are the small icons at the bottom of the rail, and the language switch is at the top. Sections with more
+than one page show them as a row of text links above the page.
+
+Keyboard: `Ctrl+1` to `Ctrl+7` open the seven sections, the arrow keys move between rail items, and `Tab` reaches everything.
 
 ## Prerequisites (Windows 11)
 
@@ -77,21 +101,45 @@ Progress is stored by `tauri-plugin-store` in `progress.json` in the app data di
 `localStorage` instead. Each language has its own SRS cards, letter stats, grammar results and daily activity
 (`state.progress[lang]`). The heatmap can show one language or all of them combined. Use Settings → Backup to export or import JSON.
 
+## Memory
+
+The app is meant to fit small PCs. In a release build (WebView2 included, Windows 11) it uses about **130 MB** of private
+memory idle on Today, about **160-175 MB** after browsing every section, and it settles back to that level instead of
+growing. The renderer process stays under about 65 MB at idle. For comparison, the same build without the settings below
+used about 240 MB idle and about 350 MB at its peak. Speaking with the offline voice loads a ~260 MB model into the app
+process; it is released again after two minutes without use.
+
+What keeps it small:
+
+- WebView2 runs with GPU acceleration off (`--disable-gpu` in `additionalBrowserArgs` in `src-tauri/tauri.conf.json`). The GPU
+  process alone took 110-170 MB; the animations and the theme blend run just as smoothly on the CPU.
+  The network service runs in-process, and low-end-device mode keeps Chromium's caches small.
+- Only the active language's data is held. Recording indexes and stroke-order data load when first needed.
+- The sound effects' audio context is closed after 30 seconds without a sound, and when the window is hidden.
+
+Measure it yourself: start the app, then run `powershell -File scripts/measure-ram.ps1` (add `-Watch -IntervalSec 10` to
+sample, `-RootPid <id>` when a dev build is also running). It lists every process of the app (Rust, WebView2 renderer,
+GPU, utilities) with private memory and working set. Private memory is what Task Manager's "Memory" column shows;
+working set includes pages shared with other processes.
+
 ## Project structure
 
 ```
 src/
   lib/                 generic core: SRS (ts-fsrs), scoring, heatmap/streaks, storage, TTS, recorder, whisper client
   lib/ai/              AiService interface (no-op in v1; plug in a cloud tutor later)
-  components/          shared UI: stroke animation, drawing canvas, rings, voice check
-  features/<feature>/  generic pages: dashboard, path, flashcards, vocab, grammar, listening, pronunciation, activity, settings, help, about, onboarding
+  components/          shared UI: title bar, rail, sub-navigation, motion helpers, icons, stroke animation, drawing canvas, voice check
+  lib/nav.ts           rail sections and their characters
+  lib/color.ts         palette, accent presets and contrast checks
+  lib/sounds.ts        synthesized feedback sounds (Web Audio)
+  features/<feature>/  generic pages: dashboard (Today), path, flashcards, vocab, grammar, listening, pronunciation, notes (journal, mistakes), activity (Record, poster), settings, help, about, onboarding
   languages/
     types.ts           LanguageConfig interface
     index.ts           registry: small metadata list plus lazy loaders (each language's data is a separate chunk)
     ja/                Japanese config, kana trainer, kanji browser, kana normalizer
     ko/                Korean config, Hangul trainer, hangul.ts (jamo, sound rules, romanization)
   data/ja, data/ko     curated JSON + grammar lessons
-src-tauri/             Rust: tray, close-to-tray, notifications, whisper download/transcribe
+src-tauri/             Rust: tray, close-to-tray, notifications, whisper download/transcribe, save_png (poster Save dialog)
 scripts/build-data.mjs regenerates src/data from upstream sources
 ```
 
@@ -105,7 +153,8 @@ scripts/build-data.mjs regenerates src/data from upstream sources
    - `normalize` / `toUnits` for pronunciation scoring, plus `romanize`
    - `decks` and `cardView` for flashcards
    - the learning `path`, `pathIntro`, `faq`, `stats` and `credits`
-   - any script-trainer pages as `modules` (they appear in the sidebar automatically)
+   - any script-trainer pages as `modules` (they appear under Study automatically)
+   - optionally rail characters for the new language in `src/lib/nav.ts` (`glyph`); without them the rail shows the first letter of the English label
 4. Register it in `src/languages/index.ts` (an entry in `LANGUAGES` and a lazy loader).
 5. Allow the Whisper language code in `src-tauri/src/whisper.rs` (`transcribe`).
 6. Add a font for the script if needed (`src/fonts.css`), and add unit tests for the normalizer and rules.
@@ -118,7 +167,8 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - FSRS scheduling and the study queue
 - kana conversion and pronunciation scoring
 - jamo decomposition, Korean sound-change rules, romanization and scoring
-- heatmap aggregation, streaks and month grids
+- heatmap aggregation, streaks and month grids, the year poster data
+- accent colors and contrast, rail sections, journal word matching and the mistakes notebook, sounds
 - progress-file validation and migration, save/load safety, audio playback races, SRS details
 - link opening, kana normalization with Whisper-style input
 - stroke checking

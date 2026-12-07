@@ -121,7 +121,8 @@ export interface PlayRequest {
 
 export interface PlayContext {
   settings: Settings;
-  native: Record<string, NativeRecording[]>;
+  /** The recording index of the active language, loaded on first use (see languages/index.ts). */
+  native: () => Promise<Record<string, NativeRecording[]>>;
 }
 
 /** Plays audio and returns which source was used (or throws if none could play). */
@@ -130,7 +131,10 @@ export async function play(req: PlayRequest, ctx: PlayContext): Promise<AudioSou
   stopAll(); // a new request always silences the previous one first
   const stale = () => id !== reqId;
   const rate = req.rate ?? 1;
-  const recs = ctx.native[req.key ?? req.text] ?? ctx.native[req.text];
+  // Only needed for the native-recording lookup, so a failed load just means "no recording".
+  const native = await ctx.native().catch(() => ({} as Record<string, NativeRecording[]>));
+  if (stale()) throw new PlayCancelled();
+  const recs = native[req.key ?? req.text] ?? native[req.text];
   if (isTauri() && engineInstalled === null) {
     await ttsStatus().catch(() => null);
     if (stale()) throw new PlayCancelled();

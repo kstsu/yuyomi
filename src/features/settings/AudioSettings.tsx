@@ -7,6 +7,8 @@ import { DownloadSimple, Play, Trash, WarningCircle, ArrowClockwise } from '../.
 import { LineSkeleton, ProgressBar } from '../../components/common';
 import type { NativeRecording, Settings } from '../../lib/types';
 import { MotionButton } from '../../components/motion';
+import { Select } from '../../components/Select';
+import { useNativeAudio } from '../../languages/useNativeAudio';
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -49,7 +51,8 @@ export function AudioSettings() {
     return () => { alive.current = false; abort.current?.abort(); };
   }, []);
 
-  const recs = Object.values(lang.nativeAudio).flat();
+  const native = useNativeAudio(lang.id);
+  const recs = Object.values(native).flat();
   const packBytes = recs.reduce((n, r) => n + (r.b ?? 150_000), 0);
   const voice = s.voices[lang.id] ?? 0;
 
@@ -82,7 +85,7 @@ export function AudioSettings() {
 
   const preview = () => {
     setMsg(null);
-    play({ text: lang.pronunciationPool()[0]?.reading ?? '', lang: lang.id, locale: lang.ttsLocale }, { settings: { ...s, audioSource: 'engine' }, native: {} })
+    play({ text: lang.pronunciationPool()[0]?.reading ?? '', lang: lang.id, locale: lang.ttsLocale }, { settings: { ...s, audioSource: 'engine' }, native: () => Promise.resolve({}) })
       .catch((e) => { if (!(e instanceof PlayCancelled) && alive.current) setMsg({ kind: 'error', text: `Could not play the preview: ${errText(e)}` }); });
   };
 
@@ -106,11 +109,10 @@ export function AudioSettings() {
         <>
           <p>Installed ({mb(status.engine_bytes)}). Saved audio uses {mb(status.cache_bytes)}.</p>
           <div className="fields">
-            <label className="field"><span className="field-label">{lang.name} voice</span>
-              <select value={voice} onChange={(e) => set({ voices: { ...s.voices, [lang.id]: Number(e.target.value) } })}>
-                {Array.from({ length: 10 }, (_, i) => <option key={i} value={i}>Voice {i + 1}</option>)}
-              </select>
-            </label>
+            <div className="field"><span className="field-label" id="voice-label">{lang.name} voice</span>
+              <Select value={voice} onChange={(v) => set({ voices: { ...s.voices, [lang.id]: v } })} aria-labelledby="voice-label"
+                options={Array.from({ length: 10 }, (_, i) => ({ value: i, label: `Voice ${i + 1}` }))} />
+            </div>
           </div>
           <div className="row">
             <MotionButton className="btn small" onClick={preview}><Play />Preview voice</MotionButton>
@@ -132,7 +134,7 @@ export function AudioSettings() {
         : <p className="muted" role="status">{msg.text}</p>)}
 
       <h3>Native-speaker recordings ({lang.name})</h3>
-      <p className="prose">{Object.keys(lang.nativeAudio).length} words and sentences have a recording ({recs.length} files, about {mb(packBytes)}). Each one downloads the first time you play it. Download them all to use them offline.</p>
+      <p className="prose">{Object.keys(native).length} words and sentences have a recording ({recs.length} files, about {mb(packBytes)}). Each one downloads the first time you play it. Download them all to use them offline.</p>
       {isTauri() && (
         <>
           {status && <p className="muted small">Cached on disk: {mb(status.native_bytes)}</p>}

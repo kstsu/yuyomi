@@ -5,10 +5,14 @@ import { VoiceCheck } from '../../components/VoiceCheck';
 import { ArrowRight, CheckCircle, Headphones, Play, XCircle } from '../../components/icons';
 import { EmptyState, JpText, PageHeader } from '../../components/common';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
+import { playSound } from '../../lib/sounds';
 
 type Mode = 'meaning' | 'type' | 'sentence';
 interface Item { audio: string; display: string; reading: string; answer: string }
 // audio = text to synthesize (kana reading where it helps); display = written form, also the native-recording key.
+
+/** State updater that picks a new random position (called by React, not during render). */
+const randomPick = () => Math.random();
 
 function shuffle<T>(a: T[]): T[] {
   const b = [...a];
@@ -18,7 +22,7 @@ function shuffle<T>(a: T[]): T[] {
 
 export function ListeningPage() {
   const { state } = useApp();
-  const { lang, logActivity } = useLang();
+  const { lang, logActivity, logMistake } = useLang();
   const [mode, setMode] = useState<Mode>('meaning');
   /** Random position in [0, 1) that selects the current item; changed only by user actions, never during render. */
   const [pick, setPick] = useState(Math.random);
@@ -52,13 +56,21 @@ export function ListeningPage() {
     return shuffle([item.answer, ...shuffle(others).slice(0, 3)]);
   }, [item, pool]);
 
-  const grade = (ok: boolean) => {
+  const grade = (ok: boolean, given: string) => {
     touch();
+    playSound(ok ? 'correct' : 'wrong');
+    if (!ok && item) {
+      logMistake({
+        source: 'listening', item: item.display, reading: item.reading,
+        answer: mode === 'type' ? item.reading : item.answer, given: given.trim() || undefined,
+        note: mode === 'type' ? 'Type what you hear' : mode === 'sentence' ? `Sentence: ${item.answer}` : 'Pick the meaning',
+      });
+    }
     setResult({ ok });
     setScore((s) => ({ right: s.right + (ok ? 1 : 0), total: s.total + 1 }));
     logActivity({ reviews: 1 });
   };
-  const next = () => { touch(); setResult(null); setInput(''); setPick(Math.random()); };
+  const next = () => { touch(); setResult(null); setInput(''); setPick(randomPick); };
   // Auto-play each new item, but not the very first one on page load.
   useEffect(() => { if (item && interacted.current) speak(item.audio, 1, item.display); }, [item]);
 
@@ -75,7 +87,7 @@ export function ListeningPage() {
       <VoiceCheck />
       <div className="tabs" role="group" aria-label="Exercise type">
         {([['meaning', 'Pick the meaning'], ['type', 'Type what you hear'], ['sentence', 'Sentences']] as [Mode, string][]).map(([m, l]) => (
-          <MotionButton key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'tab active' : 'tab'} onClick={() => { touch(); setMode(m); setPick(Math.random()); setResult(null); setInput(''); }}>{l}</MotionButton>
+          <MotionButton key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'tab active' : 'tab'} onClick={() => { touch(); setMode(m); setPick(randomPick); setResult(null); setInput(''); }}>{l}</MotionButton>
         ))}
       </div>
       <div className="card quiz">
@@ -89,7 +101,7 @@ export function ListeningPage() {
             e.preventDefault();
             if (result) { next(); return; }
             const typed = lang.normalize(lang.toNativeInput(input));
-            grade(typed === lang.normalize(item.reading));
+            grade(typed === lang.normalize(item.reading), lang.toNativeInput(input));
           }}>
             <label className="field" htmlFor="heard"><span className="field-label">What did you hear?</span></label>
             <input id="heard" className="input center" lang={lang.id} value={input} onChange={(e) => setInput(e.target.value)} readOnly={!!result} autoComplete="off"
@@ -101,7 +113,7 @@ export function ListeningPage() {
         ) : (
           <div className="options vertical">
             {options.map((o) => (
-              <MotionButton key={o} className={`btn option ${result && o === item.answer ? 'right' : ''}`} disabled={!!result} onClick={() => grade(o === item.answer)}>{o}</MotionButton>
+              <MotionButton key={o} className={`btn option ${result && o === item.answer ? 'right' : ''}`} disabled={!!result} onClick={() => grade(o === item.answer, o)}>{o}</MotionButton>
             ))}
           </div>
         )}

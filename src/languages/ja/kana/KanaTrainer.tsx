@@ -9,6 +9,7 @@ import { StrokeOrder } from '../../../components/StrokeOrder';
 import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { speak } from '../../../lib/tts';
 import { AnimatePresence, MotionButton, RevealText } from '../../../components/motion';
+import { playSound } from '../../../lib/sounds';
 
 type Tab = 'table' | 'quiz' | 'write';
 
@@ -87,7 +88,7 @@ function shuffle<T>(a: T[]): T[] {
 }
 
 function KanaQuiz({ script }: { script: Script }) {
-  const { progress, updateProgress, logActivity } = useLang();
+  const { progress, updateProgress, logActivity, logMistake } = useLang();
   const [groups, setGroups] = useState<KanaGroup[]>(['basic']);
   const [mode, setMode] = useState<'k2r' | 'r2k'>('k2r');
   const pool = useMemo(() => allKana(script).filter((k) => groups.includes(k.group)), [script, groups]);
@@ -114,8 +115,11 @@ function KanaQuiz({ script }: { script: Script }) {
       const cur = p.script[item.kana] ?? { seen: 0, correct: 0 };
       return { ...p, script: { ...p.script, [item.kana]: { seen: cur.seen + 1, correct: Math.max(0, cur.correct + (ok ? 1 : -1)) } } };
     });
-    logActivity({ reviews: 1 });
+    const reachesLearned = ok && (progress.script[item.kana]?.correct ?? 0) + 1 === KANA_LEARNED_THRESHOLD;
+    logActivity({ reviews: 1 }, reachesLearned ? [item.kana] : undefined);
     if (ok) setScore((x) => x + 1);
+    playSound(ok ? 'correct' : 'wrong');
+    if (!ok) logMistake({ source: 'quiz', item: item.kana, answer: item.romaji, given: given.trim() || undefined, note: mode === 'k2r' ? 'Kana to romaji' : `Pick the kana for "${item.romaji}"` });
     setFeedback({ ok, correct: mode === 'k2r' ? item.romaji : item.kana });
     speak(item.kana);
   };

@@ -9,6 +9,7 @@ import { JA_STROKES } from '../strokes';
 import { newCard, isLearned } from '../../../lib/srs';
 import type { Kanji } from '../../../lib/types';
 import { MotionButton } from '../../../components/motion';
+import { Select } from '../../../components/Select';
 
 export function KanjiPage() {
   const { state } = useApp();
@@ -26,12 +27,11 @@ export function KanjiPage() {
     <section>
       <PageHeader title="Kanji" sub="Characters that carry meaning. Pick one to see its readings, example words and stroke order." />
       <div className="toolbar">
-        <label className="field">
-          <span className="field-label">Show</span>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
-            <option value="level">My level</option><option value="5">JLPT N5</option><option value="4">JLPT N4</option>
-          </select>
-        </label>
+        <div className="field">
+          <span className="field-label" id="kanji-filter-label">Show</span>
+          <Select value={filter} onChange={setFilter} aria-labelledby="kanji-filter-label"
+            options={[{ value: 'level', label: 'My level' }, { value: '5', label: 'JLPT N5' }, { value: '4', label: 'JLPT N4' }]} />
+        </div>
         <label className="field grow">
           <span className="field-label">Search</span>
           <input className="input" type="search" placeholder="Meaning or reading, for example: water" value={q} onChange={(e) => setQ(e.target.value)} />

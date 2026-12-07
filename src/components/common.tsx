@@ -4,6 +4,7 @@ import { speak } from '../lib/tts';
 import { openExternal, isHttpsUrl } from '../lib/openExternal';
 import { useApp, useLang } from '../lib/store';
 import { BarFill, MotionButton, Skel } from './motion';
+import { useNativeAudio } from '../languages/useNativeAudio';
 
 /** Shows a word with its reading aid (furigana) / romanization according to settings. */
 export function JpText({ w, r, size }: { w: string; r: string; size?: 'lg' | 'xl' }) {
@@ -94,7 +95,7 @@ export function SpeakButton({ text, nativeKey, label = 'Play audio', credit = fa
 export function NativeCredit({ k }: { k: string }) {
   const { state } = useApp();
   const { lang } = useLang();
-  const rec = lang.nativeAudio[k]?.[0];
+  const rec = useNativeAudio(lang.id)[k]?.[0];
   if (!rec || state.settings.audioSource !== 'auto') return null;
   return (
     <ExternalLink className="credit" href={rec.page} title={`Native recording from ${rec.src}`}>

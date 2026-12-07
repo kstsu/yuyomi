@@ -9,10 +9,12 @@ import { VoiceCheck } from '../../components/VoiceCheck';
 import { ArrowsClockwise, DownloadSimple, Microphone, SpeakerHigh, Stop, WarningCircle, Info } from '../../components/icons';
 import { JpText, LineSkeleton, NativeCredit, PageHeader, ProgressBar } from '../../components/common';
 import { Blink, MotionButton } from '../../components/motion';
+import { playSound } from '../../lib/sounds';
+import { PRON_MISTAKE_BELOW } from '../../lib/notebook';
 
 export function PronunciationPage() {
   const { state, params } = useApp();
-  const { lang, logActivity } = useLang();
+  const { lang, logActivity, logMistake } = useLang();
   const model = state.settings.whisperModel;
   const pool = useMemo<PronTarget[]>(() => [
     ...lang.pronunciationPool(),
@@ -87,6 +89,11 @@ export function PronunciationPage() {
       const res = scorePronunciation({ normalize: lang.normalize, toUnits: lang.toUnits }, scored.reading, text, scored.alternatives ?? [scored.text]);
       setResult({ ...res, transcript: text });
       logActivity({ pron: 1 });
+      if (res.score >= 80) playSound('correct');
+      else if (res.score < PRON_MISTAKE_BELOW) {
+        playSound('wrong');
+        logMistake({ source: 'pronunciation', item: scored.text, reading: scored.reading, answer: scored.reading, given: text || undefined, note: `Score ${res.score} of 100` });
+      }
     } catch (e) {
       if (alive.current) setError(`Transcription failed: ${e}`);
     } finally { if (alive.current) setBusy(false); }

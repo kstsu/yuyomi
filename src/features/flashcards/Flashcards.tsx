@@ -5,6 +5,8 @@ import { newCard, previewIntervals, review, Rating, type Grade } from '../../lib
 import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { MotionButton, Reveal } from '../../components/motion';
+import { Select } from '../../components/Select';
+import { playSound } from '../../lib/sounds';
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Again, label: 'Again', key: '1', cls: 'again' },
@@ -18,7 +20,7 @@ const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' :
 
 export function Flashcards() {
   const { state, nav } = useApp();
-  const { lang, progress, updateProgress, logActivity } = useLang();
+  const { lang, progress, updateProgress, logActivity, logMistake } = useLang();
   const [deck, setDeck] = useState('all');
   // Snapshot the session queue when it starts so ratings don't reshuffle it.
   const [session, setSession] = useState<string[] | null>(null);
@@ -41,34 +43,40 @@ export function Flashcards() {
   const content = id ? lang.cardView(id) : null;
   const stored = id ? progress.cards[id] ?? newCard() : null;
 
+  /** Shows the back of the card with a paper swish. */
+  const reveal = useCallback(() => { if (!shown) playSound('flip'); setShown(true); }, [shown]);
+
   const rate = useCallback((g: Grade) => {
     if (!id || !stored) return;
     const isNew = !progress.cards[id];
     const next = review(stored, g);
     updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: next } }));
-    logActivity({ reviews: 1, newCards: isNew ? 1 : 0 });
+    // A new card answered from memory for the first time counts as learned today (study record, Today).
+    logActivity({ reviews: 1, newCards: isNew ? 1 : 0 }, isNew && g !== Rating.Again && content ? [content.word] : undefined);
     setDoneCount((c) => c + 1);
     // Cards rated Again come back at the end of this session.
+    playSound(g === Rating.Again ? 'wrong' : 'correct');
+    if (g === Rating.Again && content) logMistake({ source: 'flashcards', item: content.word, reading: content.reading, answer: content.meaning, note: 'Rated Again' });
     setSession((q) => (q && g === Rating.Again ? [...q, id] : q));
     setIdx((i) => i + 1);
     setShown(false);
-  }, [id, stored, progress.cards, updateProgress, logActivity]);
+  }, [id, stored, content, progress.cards, updateProgress, logActivity, logMistake]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!session || !content || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target instanceof Element ? e.target : null;
-      if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      if (t?.closest('input, textarea, select, [role="combobox"], [contenteditable]:not([contenteditable="false"])')) return;
       if (e.code === 'Space') {
         // A focused button/link handles Space itself; don't hijack it.
         if (t?.closest('button, a[href], summary, [role="button"]')) return;
-        e.preventDefault(); setShown(true); return;
+        e.preventDefault(); reveal(); return;
       }
       if (shown) { const g = GRADES.find((x) => x.key === e.key); if (g) rate(g.g); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [session, content, shown, rate]);
+  }, [session, content, shown, rate, reveal]);
 
   if (!session) {
     const nothing = !preview.due.length && !preview.newCards.length;
@@ -77,13 +85,13 @@ export function Flashcards() {
         <PageHeader title="Flashcards" sub={<>Each card comes back right before you would forget it. Rate yourself honestly: <b>Again</b> if you forgot, <b>Good</b> if you remembered.</>} />
         <div className="card raised fc-start">
           {lang.decks.length > 1 && (
-            <label className="field deck-field">
-              <span className="field-label">Deck</span>
-              <select value={deck} onChange={(e) => setDeck(e.target.value)}>
-                <option value="all">All ({lang.decks.map((d) => d.label).join(' and ')})</option>
-                {lang.decks.map((d) => <option key={d.id} value={d.id}>{d.label} only</option>)}
-              </select>
-            </label>
+            <div className="field deck-field">
+              <span className="field-label" id="deck-label">Deck</span>
+              <Select value={deck} onChange={setDeck} aria-labelledby="deck-label" options={[
+                { value: 'all', label: `All (${lang.decks.map((d) => d.label).join(' and ')})` },
+                ...lang.decks.map((d) => ({ value: d.id, label: `${d.label} only` })),
+              ]} />
+            </div>
           )}
           {nothing ? (
             <EmptyState icon={<CheckCircle />} title="You are all caught up"
@@ -153,7 +161,7 @@ export function Flashcards() {
         )}
       </div>
       {!shown ? (
-        <MotionButton className="btn primary large wide" onClick={() => setShown(true)}>Show answer <kbd>Space</kbd></MotionButton>
+        <MotionButton className="btn primary large wide" onClick={reveal}>Show answer <kbd>Space</kbd></MotionButton>
       ) : (
         <div className="grades" role="group" aria-label="How well did you remember it?">
           {GRADES.map((g) => (

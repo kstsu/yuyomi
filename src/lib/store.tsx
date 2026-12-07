@@ -3,13 +3,17 @@ import type { AppState, DayActivity, LangId, LangProgress } from './types';
 import { defaultState, emptyDay, getProgress } from './defaults';
 import { installFlushHandlers, loadBackup, loadState, saveState, setSaveBlocked } from './storage';
 import { dayKey } from './dates';
+import { addLearned, addMistake, type NewMistake } from './notebook';
 import { loadLanguage } from '../languages';
 import type { LanguageConfig } from '../languages/types';
+
+/** The numeric per-day counters of DayActivity. */
+export type DayCounter = Exclude<keyof DayActivity, 'learned'>;
 
 /** Generic pages; language modules (e.g. "ja-kana") are also valid page ids. */
 export type Page =
   | 'dashboard' | 'path' | 'flashcards' | 'vocab' | 'grammar'
-  | 'listening' | 'pronunciation' | 'activity' | 'settings' | 'help' | 'about' | (string & {});
+  | 'listening' | 'pronunciation' | 'journal' | 'mistakes' | 'activity' | 'settings' | 'help' | 'about' | (string & {});
 
 export interface PronTarget { text: string; reading: string; meaning?: string; alternatives?: string[] }
 export interface NavParams { target?: PronTarget; lessonId?: string }
@@ -117,12 +121,16 @@ export function useLang() {
   const id = lang.id;
   const progress = getProgress(state, id);
   const updateProgress = useCallback((fn: (p: LangProgress) => LangProgress) => update((s) => updateLangProgress(s, id, fn)), [update, id]);
-  const logActivity = useCallback((delta: Partial<DayActivity>) => updateProgress((p) => {
+  /** Adds to today's counters; `learned` lists characters or words learned just now (for the study record). */
+  const logActivity = useCallback((delta: Partial<Record<DayCounter, number>>, learned?: string[]) => updateProgress((p) => {
     const k = dayKey();
     const cur = p.activity[k] ?? emptyDay();
-    const next: DayActivity = { ...cur };
-    for (const [key, v] of Object.entries(delta) as [keyof DayActivity, number][]) next[key] = cur[key] + v;
+    let next: DayActivity = { ...cur };
+    for (const [key, v] of Object.entries(delta) as [DayCounter, number][]) next[key] = (cur[key] ?? 0) + v;
+    if (learned?.length) next = addLearned(next, learned);
     return { ...p, activity: { ...p.activity, [k]: next } };
   }), [updateProgress]);
-  return { lang, progress, updateProgress, logActivity };
+  /** Writes a wrong answer into the mistakes notebook. */
+  const logMistake = useCallback((m: NewMistake) => updateProgress((p) => ({ ...p, mistakes: addMistake(p.mistakes, m, dayKey()) })), [updateProgress]);
+  return { lang, progress, updateProgress, logActivity, logMistake };
 }

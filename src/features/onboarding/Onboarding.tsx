@@ -32,7 +32,7 @@ export function Onboarding() {
         {step === 0 && (
           <>
             <h1 id="ob-title">Welcome! Which language do you want to start with?</h1>
-            <p className="muted">You can study both. Each language keeps its own progress, and you can switch at any time from the sidebar or Settings.</p>
+            <p className="muted">You can study both. Each language keeps its own progress, and you can switch at any time with the language button at the top of the character rail, or in Settings.</p>
             <div className="radio-cards">
               {LANGUAGES.map((l) => (
                 <label key={l.id} className={`radio-card ${s.language === l.id ? 'sel' : ''} ${l.available ? '' : 'disabled'}`}>
@@ -65,7 +65,7 @@ export function Onboarding() {
             <ol className="mini-path">
               {lang.path.map((p) => <li key={p.id}><b>{p.title}</b></li>)}
             </ol>
-            <p>Each day the Home page tells you what to do next, so there is nothing to plan.</p>
+            <p>Each day the Today page tells you what to do next, so there is nothing to plan.</p>
           </>
         )}
 

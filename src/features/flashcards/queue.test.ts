@@ -16,7 +16,7 @@ describe('study queue', () => {
   });
   it('subtracts new cards already studied today', () => {
     const p = emptyProgress();
-    p.activity['2026-12-07'] = { reviews: 3, lessons: 0, pron: 0, seconds: 0, newCards: 3 };
+    p.activity['2026-12-07'] = { reviews: 3, lessons: 0, pron: 0, seconds: 0, newCards: 3, writing: 0 };
     expect(buildQueue(decks, 'all', p, 'beginner', 5, now).newCards).toHaveLength(2);
   });
   it('includes due cards of the chosen deck only', () => {

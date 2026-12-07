@@ -1,4 +1,4 @@
-import type { LangId } from '../lib/types';
+import type { LangId, NativeRecording } from '../lib/types';
 import type { LanguageConfig } from './types';
 
 /** What the shell needs to list a language without loading its data. */
@@ -19,14 +19,49 @@ const loaders: Record<LangId, () => Promise<LanguageConfig>> = {
   ko: () => import('./ko').then((m) => m.korean),
 };
 
-const loaded = new Map<LangId, Promise<LanguageConfig>>();
+/**
+ * Only the most recently requested language is kept. Switching drops the reference to the other one, so its
+ * vocabulary, grammar and audio index can be garbage collected instead of both languages living in memory.
+ */
+let current: { id: LangId; promise: Promise<LanguageConfig> } | null = null;
 
-/** Load (once) the full configuration of a language. */
+/** Load (once) the full configuration of a language; loading another language releases the previous one. */
 export function loadLanguage(id: LangId): Promise<LanguageConfig> {
-  let p = loaded.get(id);
-  if (!p) {
-    p = loaders[id]().catch((e) => { loaded.delete(id); throw e; }); // allow a retry after a failed chunk load
-    loaded.set(id, p);
-  }
-  return p;
+  if (current?.id === id) return current.promise;
+  const promise: Promise<LanguageConfig> = loaders[id]().catch((e) => {
+    if (current?.promise === promise) current = null; // allow a retry after a failed chunk load
+    throw e;
+  });
+  current = { id, promise };
+  return promise;
 }
+
+/** Which language's data is currently held (for tests). */
+export function loadedLanguage(): LangId | null { return current?.id ?? null; }
+
+/** Native-speaker recordings keyed by written form (word or sentence). */
+export type NativeIndex = Record<string, NativeRecording[]>;
+
+const audioLoaders: Record<LangId, () => Promise<NativeIndex>> = {
+  ja: () => import('../data/ja/audio.json').then((m) => m.default as NativeIndex),
+  ko: () => import('../data/ko/audio.json').then((m) => m.default as NativeIndex),
+};
+
+/**
+ * The recording index (hundreds of kB of JSON) is only needed when something is spoken or the Audio settings are
+ * open, so it is fetched on first use, and only the active language's is held.
+ */
+let audio: { id: LangId; promise: Promise<NativeIndex> } | null = null;
+
+export function loadNativeAudio(id: LangId): Promise<NativeIndex> {
+  if (audio?.id === id) return audio.promise;
+  const promise: Promise<NativeIndex> = audioLoaders[id]().catch((e) => {
+    if (audio?.promise === promise) audio = null;
+    throw e;
+  });
+  audio = { id, promise };
+  return promise;
+}
+
+/** Which language's recording index is held (for tests). */
+export function loadedNativeAudio(): LangId | null { return audio?.id ?? null; }

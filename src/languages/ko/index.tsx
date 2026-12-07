@@ -1,12 +1,11 @@
+import { lazy } from 'react';
 import { ExternalLink } from '../../components/common';
 import type { LanguageConfig, PathStage } from '../types';
 import { KO_GRAMMAR } from '../../data/ko/grammar';
-import nativeAudio from '../../data/ko/audio.json';
-import type { NativeRecording } from '../../lib/types';
 import { KO_GREETINGS, KO_VOCAB, koTotals, koVocabById, koVocabCardId, koVocabFor } from './content';
 import { koreanUnits, normalizeKorean, pronounce, romanize } from './hangul';
 import { JAMO } from './jamo';
-import { HangulTrainer } from './hangul/HangulTrainer';
+const HangulTrainer = lazy(() => import('./hangul/HangulTrainer').then((m) => ({ default: m.HangulTrainer })));
 
 const KO_PATH: PathStage[] = [
   {
@@ -70,7 +69,6 @@ export const korean: LanguageConfig = {
   pronunciationHint: (w) => { const p = pronounce(w.replace(/[^가-힣 ]/g, '')); return p && p !== w ? p : null; },
   toNativeInput: (s) => s,
   vocab: KO_VOCAB,
-  nativeAudio: nativeAudio as Record<string, NativeRecording[]>,
   vocabFor: koVocabFor,
   vocabCardId: koVocabCardId,
   decks: [{ id: 'vocab', label: 'Vocabulary', cardIds: (l) => koVocabFor(l).map(koVocabCardId) }],

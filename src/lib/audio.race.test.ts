@@ -31,7 +31,7 @@ let n = 0;
 
 const { play, PlayCancelled } = await import('./audio');
 const settings = { audioSource: 'engine', voices: { ja: 0, ko: 0 } } as never;
-const ctx = { settings, native: {} };
+const ctx = { settings, native: () => Promise.resolve({}) };
 const req = (text: string) => ({ text, lang: 'ja', locale: 'ja-JP' });
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const b64 = btoa('RIFF');

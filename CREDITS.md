@@ -71,4 +71,7 @@ the same license and credit the sources. The MIT license of the code does not co
 - [WanaKana](https://github.com/WaniKani/WanaKana) (MIT): kana conversion
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and [OpenAI Whisper](https://github.com/openai/whisper) models (MIT). Both are downloaded at runtime and not bundled.
 - [Geist](https://vercel.com/font), Noto Sans JP and Noto Sans KR via [Fontsource](https://fontsource.org) (SIL Open Font License 1.1)
-- [Phosphor Icons](https://phosphoricons.com) (MIT): interface icons
+- [Phosphor Icons](https://phosphoricons.com) (MIT): interface icons, including the window controls in the title bar
+- [Motion](https://motion.dev) (MIT): interface animation
+- [tauri-plugin-dialog](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/dialog) (MIT/Apache-2.0): the native Save dialog for the year poster
+- Feedback sounds are synthesized in the app with the Web Audio API; there are no audio files to credit.
