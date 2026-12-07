@@ -84,7 +84,7 @@ function shuffle<T>(a: T[]): T[] {
 }
 
 function Quiz() {
-  const { progress, updateProgress, logActivity } = useLang();
+  const { progress, updateProgress, logActivity, logMistake } = useLang();
   const [groups, setGroups] = useState<JamoGroup[]>(['consonant', 'vowel']);
   const [mode, setMode] = useState<'j2r' | 'r2j'>('j2r');
   const pool = useMemo(() => JAMO.filter((j) => groups.includes(j.group)), [groups]);
@@ -100,7 +100,7 @@ function Quiz() {
   };
   const item = round?.[i];
   const options = useMemo(() => item ? shuffle([item, ...shuffle(pool.filter((p) => p.jamo !== item.jamo)).slice(0, 3)]) : [], [item, pool]);
-  const submit = (ok: boolean) => {
+  const submit = (ok: boolean, given: string) => {
     if (!item || fb) return;
     updateProgress((p) => {
       const cur = p.script[item.jamo] ?? { seen: 0, correct: 0 };
@@ -110,6 +110,7 @@ function Quiz() {
     logActivity({ reviews: 1 }, reachesLearned ? [item.jamo] : undefined);
     if (ok) setScore((s) => s + 1);
     playSound(ok ? 'correct' : 'wrong');
+    if (!ok) logMistake({ source: 'quiz', item: item.jamo, answer: item.rr.join(' / '), given: given.trim() || undefined, note: mode === 'j2r' ? 'Letter to sound' : `Pick the letter for "${item.rr[0]}"` });
     setFb({ ok });
     speak(item.sound);
   };
@@ -144,7 +145,7 @@ function Quiz() {
     <div className="card quiz">
       <p className="quiz-meta">Question {i + 1} of {round.length}. Score: {score}</p>
       {mode === 'j2r' ? (
-        <form onSubmit={(e) => { e.preventDefault(); if (fb) next(); else submit(rrMatches(item, answer)); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (fb) next(); else submit(rrMatches(item, answer), answer); }}>
           <div className="quiz-prompt" lang="ko">{item.jamo}</div>
           <label className="field" htmlFor="jamo-answer"><span className="field-label">Type its sound in Latin letters</span></label>
           <input id="jamo-answer" autoFocus className="input center" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="for example: g, eo, ng" readOnly={!!fb} autoComplete="off" />
@@ -154,7 +155,7 @@ function Quiz() {
         <>
           <div className="quiz-prompt latin">{item.rr[0]}</div>
           <div className="options">
-            {options.map((o) => <MotionButton key={o.jamo} lang="ko" className={`btn option ${fb && o.jamo === item.jamo ? 'right' : ''}`} disabled={!!fb} onClick={() => submit(o.jamo === item.jamo)}>{o.jamo}</MotionButton>)}
+            {options.map((o) => <MotionButton key={o.jamo} lang="ko" className={`btn option ${fb && o.jamo === item.jamo ? 'right' : ''}`} disabled={!!fb} onClick={() => submit(o.jamo === item.jamo, o.jamo)}>{o.jamo}</MotionButton>)}
           </div>
           {fb && <MotionButton className="btn primary" autoFocus onClick={next}>Next<ArrowRight /></MotionButton>}
         </>

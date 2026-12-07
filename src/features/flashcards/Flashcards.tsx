@@ -19,7 +19,7 @@ const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' :
 
 export function Flashcards() {
   const { state, nav } = useApp();
-  const { lang, progress, updateProgress, logActivity } = useLang();
+  const { lang, progress, updateProgress, logActivity, logMistake } = useLang();
   const [deck, setDeck] = useState('all');
   // Snapshot the session queue when it starts so ratings don't reshuffle it.
   const [session, setSession] = useState<string[] | null>(null);
@@ -55,10 +55,11 @@ export function Flashcards() {
     setDoneCount((c) => c + 1);
     // Cards rated Again come back at the end of this session.
     playSound(g === Rating.Again ? 'wrong' : 'correct');
+    if (g === Rating.Again && content) logMistake({ source: 'flashcards', item: content.word, reading: content.reading, answer: content.meaning, note: 'Rated Again' });
     setSession((q) => (q && g === Rating.Again ? [...q, id] : q));
     setIdx((i) => i + 1);
     setShown(false);
-  }, [id, stored, content, progress.cards, updateProgress, logActivity]);
+  }, [id, stored, content, progress.cards, updateProgress, logActivity, logMistake]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

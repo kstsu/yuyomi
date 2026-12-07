@@ -41,7 +41,7 @@ function shuffle<T>(a: T[]): T[] { return [...a].sort(() => Math.random() - 0.5)
 
 function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () => void; onNext: () => void }) {
   const { state } = useApp();
-  const { lang, updateProgress, logActivity } = useLang();
+  const { lang, updateProgress, logActivity, logMistake } = useLang();
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [correct, setCorrect] = useState(0);
@@ -54,6 +54,7 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
     if (picked) return;
     setPicked(o);
     playSound(o === q.answer ? 'correct' : 'wrong');
+    if (o !== q.answer) logMistake({ source: 'grammar', item: q.q, answer: q.answer, given: o, note: q.en });
     if (o === q.answer) setCorrect((c) => c + 1);
   };
   const next = () => {

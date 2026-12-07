@@ -653,6 +653,30 @@ mark.known { background: none; color: inherit; text-decoration: underline 2px va
 .journal-list dt { color: var(--color-text-muted); font-size: var(--text-sm); padding-top: 4px; }
 .journal-list dd { margin: 0; font-size: var(--cjk-md); line-height: 1.7; }
 
+/* ---------- notes: mistakes notebook ---------- */
+.mistake-days { max-width: 820px; }
+.mistake-day { margin-bottom: var(--space-6); }
+.mistake-day h2 { font-size: var(--text-sm); font-weight: 500; color: var(--color-text-muted); margin-bottom: var(--space-1); }
+.mistake-list { border-top: 1px solid var(--color-rule); }
+.mistake {
+  display: grid; grid-template-columns: minmax(7rem, 13rem) minmax(0, 1fr) auto; grid-template-areas: 'item facts actions' 'source facts actions';
+  gap: var(--space-1) var(--space-5); align-items: start; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-rule);
+}
+.mistake-item { grid-area: item; display: grid; gap: 2px; min-width: 0; }
+.mistake-word { font-size: var(--cjk-lg); line-height: 1.2; overflow-wrap: anywhere; }
+.mistake-sentence { font-size: var(--cjk-md); line-height: 1.5; }
+.mistake-source { grid-area: source; }
+.mistake-facts { grid-area: facts; display: grid; gap: 2px; margin: 0; padding-top: 4px; }
+.mistake-facts > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--space-3); }
+.mistake-facts dt { color: var(--color-text-muted); font-size: var(--text-sm); }
+.mistake-facts dd { margin: 0; overflow-wrap: anywhere; }
+.mistake-actions { grid-area: actions; display: flex; gap: var(--space-1); }
+.grades.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 960px) {
+  .mistake { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); }
+  .mistake-facts > div { grid-template-columns: 6.5rem minmax(0, 1fr); }
+}
+
 /* ---------- appearance settings: accent swatches ---------- */
 .accent-help { margin: 0 0 var(--space-3); }
 .swatches { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); margin-bottom: var(--space-4); }
