@@ -27,6 +27,7 @@ const VocabPage = lazyPage(() => import('./features/vocab/VocabPage'), 'VocabPag
 const GrammarPage = lazyPage(() => import('./features/grammar/GrammarPage'), 'GrammarPage');
 const ListeningPage = lazyPage(() => import('./features/listening/ListeningPage'), 'ListeningPage');
 const PronunciationPage = lazyPage(() => import('./features/pronunciation/PronunciationPage'), 'PronunciationPage');
+const JournalPage = lazyPage(() => import('./features/notes/JournalPage'), 'JournalPage');
 const ActivityPage = lazyPage(() => import('./features/activity/ActivityPage'), 'ActivityPage');
 const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 'SettingsPage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
@@ -34,7 +35,7 @@ const AboutPage = lazyPage(() => import('./features/about/AboutPage'), 'AboutPag
 
 const PAGES: Record<string, ComponentType> = {
   dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage,
-  listening: ListeningPage, pronunciation: PronunciationPage, activity: ActivityPage, settings: SettingsPage,
+  listening: ListeningPage, pronunciation: PronunciationPage, journal: JournalPage, activity: ActivityPage, settings: SettingsPage,
   help: HelpPage, about: AboutPage,
 };
 
