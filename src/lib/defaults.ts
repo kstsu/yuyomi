@@ -1,7 +1,9 @@
-import type { AppState, DayActivity, LangId, LangProgress, Level, ScriptStat, Settings, StoredCard, Theme } from './types';
+import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangProgress, Level, Mistake, ScriptStat, Settings, StoredCard, Theme } from './types';
+import { DEFAULT_ACCENT, normalizeHex } from './color';
+import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './notebook';
 
-export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0 });
-export const emptyProgress = (): LangProgress => ({ cards: {}, script: {}, grammar: {}, activity: {} });
+export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
+export const emptyProgress = (): LangProgress => ({ cards: {}, script: {}, grammar: {}, activity: {}, journal: {}, mistakes: [] });
 
 export function defaultState(): AppState {
   return {
@@ -21,6 +23,10 @@ export function defaultState(): AppState {
       voices: { ja: 0, ko: 0 },
       onboarded: false,
       theme: 'system',
+      accent: DEFAULT_ACCENT,
+      heatmapStyle: 'stamps',
+      sounds: true,
+      soundVolume: 60,
     },
     progress: { ja: emptyProgress() },
   };
@@ -35,6 +41,7 @@ const LEVELS: readonly Level[] = ['beginner', 'intermediate', 'advanced'];
 const AUDIO_SOURCES: readonly Settings['audioSource'][] = ['auto', 'engine', 'system'];
 const WHISPER_MODELS: readonly Settings['whisperModel'][] = ['base', 'small'];
 export const THEMES: readonly Theme[] = ['system', 'dark', 'light'];
+export const HEATMAP_STYLES: readonly HeatmapStyle[] = ['stamps', 'squares'];
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Highest save-file version this build understands. */
@@ -76,9 +83,44 @@ function normalizeCard(v: unknown): StoredCard | null {
   };
 }
 
+/** Short display strings only (a character, a word): no empty or huge values. */
+const shortText = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+
 function normalizeDay(v: unknown): DayActivity | null {
   if (!isRecord(v)) return null;
-  return { reviews: nonNeg(v.reviews), lessons: nonNeg(v.lessons), pron: nonNeg(v.pron), seconds: nonNeg(v.seconds), newCards: nonNeg(v.newCards) };
+  const d: DayActivity = {
+    reviews: nonNeg(v.reviews), lessons: nonNeg(v.lessons), pron: nonNeg(v.pron), seconds: nonNeg(v.seconds), newCards: nonNeg(v.newCards),
+    writing: nonNeg(v.writing),
+  };
+  if (Array.isArray(v.learned)) {
+    const learned = [...new Set(v.learned.filter((x): x is string => shortText(x, 40)))].slice(-LEARNED_PER_DAY);
+    if (learned.length) d.learned = learned;
+  }
+  return d;
+}
+
+function normalizeJournalEntry(v: unknown): JournalEntry | null {
+  if (!isRecord(v) || typeof v.text !== 'string') return null;
+  const text = v.text.trim().slice(0, JOURNAL_MAX);
+  return text ? { text } : null;
+}
+
+function normalizeMistake(v: unknown): Mistake | null {
+  if (!isRecord(v)) return null;
+  if (!MISTAKE_SOURCES.includes(v.source as Mistake['source'])) return null;
+  if (!shortText(v.item, 300) || !shortText(v.answer, 300) || typeof v.date !== 'string' || !DAY_RE.test(v.date)) return null;
+  const m: Mistake = {
+    id: `${v.source}:${v.item}`,
+    date: v.date,
+    source: v.source as Mistake['source'],
+    item: v.item,
+    answer: v.answer,
+    count: Math.max(1, Math.round(clampNum(v.count, 1, 1e6, 1))),
+  };
+  if (shortText(v.reading, 300)) m.reading = v.reading;
+  if (shortText(v.given, 300)) m.given = v.given;
+  if (shortText(v.note, 300)) m.note = v.note;
+  return m;
 }
 
 function normalizeProgress(v: unknown): LangProgress {
@@ -96,6 +138,20 @@ function normalizeProgress(v: unknown): LangProgress {
   for (const [day, a] of safeEntries(v.activity)) {
     const d = normalizeDay(a);
     if (d && DAY_RE.test(day)) p.activity[day] = d;
+  }
+  for (const [day, e] of safeEntries(v.journal)) {
+    const entry = normalizeJournalEntry(e);
+    if (entry && DAY_RE.test(day)) p.journal[day] = entry;
+  }
+  if (Array.isArray(v.mistakes)) {
+    const seen = new Set<string>();
+    for (const raw of v.mistakes) {
+      const m = normalizeMistake(raw);
+      if (!m || seen.has(m.id)) continue;
+      seen.add(m.id);
+      p.mistakes.push(m);
+      if (p.mistakes.length >= MISTAKES_CAP) break;
+    }
   }
   return p;
 }
@@ -122,6 +178,10 @@ function normalizeSettings(v: unknown): Settings {
     voices: { ...d.voices, ...voices },
     onboarded: typeof v.onboarded === 'boolean' ? v.onboarded : d.onboarded,
     theme: oneOf(v.theme, THEMES, d.theme),
+    accent: normalizeHex(v.accent) ?? d.accent,
+    heatmapStyle: oneOf(v.heatmapStyle, HEATMAP_STYLES, d.heatmapStyle),
+    sounds: typeof v.sounds === 'boolean' ? v.sounds : d.sounds,
+    soundVolume: Math.round(clampNum(v.soundVolume, 0, 100, d.soundVolume)),
   };
 }
 

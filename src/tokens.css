@@ -1,54 +1,63 @@
 /*
  * Design tokens. Every color, size, radius, layer and timing used by styles.css comes from here.
  *
+ * Identity: sumi ink on paper with one seal-red accent (朱). Light theme is a cool near-white paper with
+ * near-black ink; dark theme is ink-black paper (never #000) with off-white text. Neutrals come from one
+ * cool-gray family.
+ *
  * Theme: colors are written as light-dark(light, dark). The page follows the operating system by default
  * (color-scheme: light dark); Settings > Appearance sets html[data-theme] to force one scheme.
- * One accent (GitHub green), neutrals from one cool-gray family, no pure black or white.
+ *
+ * Accent: the user can pick another accent in Settings > Appearance. src/lib/color.ts derives the accent-*
+ * values below for any color (AA text, 3:1 fills, black or white text on fills) and sets them inline on <html>.
+ * The values here are the seal-red defaults, so the first paint already looks right.
  */
 :root {
   color-scheme: light dark;
 
-  /* ---- color roles ---- */
-  --color-bg: light-dark(#f6f8fa, #0d1117);            /* app canvas behind content */
-  --color-sidebar: light-dark(#eef1f4, #090c10);
-  --color-surface: light-dark(#fcfcfd, #151b23);       /* panels, tiles */
-  --color-surface-2: light-dark(#eaeef2, #212830);     /* hover fill, tracks, skeletons */
-  --color-inset: light-dark(#f6f8fa, #0d1117);         /* inputs, examples, drawing areas */
-  --color-border: light-dark(#d1d9e0, #3d444d);        /* control borders */
-  --color-border-muted: light-dark(#dfe4e9, #262c35);  /* panel borders and dividers */
-  --color-text: light-dark(#1f2328, #e6edf3);
-  --color-text-muted: light-dark(#59636e, #9198a1);    /* >= 4.5:1 on bg, surface and inset in both themes */
+  /* ---- paper and ink ---- */
+  --color-bg: light-dark(#f6f7f8, #141517);            /* paper: the whole window */
+  --color-surface: light-dark(#fbfbfc, #1b1d20);       /* the one raised surface (flashcard), dialogs, menus */
+  --color-surface-2: light-dark(#eceef0, #222428);     /* hover fill, tracks, skeletons */
+  --color-inset: light-dark(#f0f2f4, #18191c);         /* inputs, examples, drawing areas */
+  --color-rule: light-dark(#dfe1e4, #2a2d31);          /* thin rules that group content */
+  --color-border: light-dark(#878c93, #70757d);        /* control borders: 3:1 on paper (WCAG 1.4.11) */
+  --color-border-muted: var(--color-rule);
+  --color-text: light-dark(#1b1c1e, #e9eaec);          /* sumi ink */
+  --color-text-muted: light-dark(#5c6168, #9ca1a8);    /* >= 5:1 on paper, surface and inset in both themes */
 
-  --color-accent: light-dark(#1a7f37, #3fb950);        /* accent text, icons, focus ring, selection */
-  --color-accent-solid: #1a7f37;                       /* primary buttons (4.7:1 with --color-on-accent) */
-  --color-accent-solid-hover: #176c30;
-  --color-on-accent: #f6f8fa;
-  --color-accent-subtle: light-dark(#e3f6e8, rgb(46 160 67 / 0.14));
-  --color-accent-muted: light-dark(#7dcf94, rgb(46 160 67 / 0.5));
+  /* ---- the accent (seal red by default; see color.ts) ---- */
+  --color-accent: light-dark(#c8372d, #cf5b53);        /* accent text, icons, focus ring, links: >= 4.5:1 */
+  --color-accent-solid: light-dark(#c8372d, #c8372d);  /* filled buttons, stamps, the seal mark: >= 3:1 */
+  --color-accent-solid-hover: light-dark(#b0332b, #cd5048);
+  --color-on-accent: light-dark(#fbfbfc, #fbfbfc);     /* text on filled accent: 5:1 */
+  --color-on-accent-hover: light-dark(#fbfbfc, #fbfbfc);
+  --color-accent-subtle: light-dark(#f1e4e4, #311a1b);
+  --color-accent-muted: light-dark(#e1a19d, #6e2622);
 
-  --color-danger: light-dark(#cf222e, #f85149);
-  --color-danger-subtle: light-dark(#ffebe9, rgb(248 81 73 / 0.12));
-  --color-warn: light-dark(#9a6700, #d29922);
-  --color-warn-subtle: light-dark(#fff8c5, rgb(210 153 34 / 0.12));
+  /* ---- status (always paired with an icon and words, never color alone) ---- */
+  --color-ok: light-dark(#2f6b3a, #6fbf7f);            /* correct answers, matched sounds */
+  --color-ok-subtle: light-dark(#e3efe5, rgb(111 191 127 / 0.12));
+  --color-danger: light-dark(#b42318, #f0705f);
+  --color-danger-subtle: light-dark(#fbe9e7, rgb(240 112 95 / 0.12));
+  --color-warn: light-dark(#8a5a00, #d9a440);
+  --color-warn-subtle: light-dark(#fbf1d9, rgb(217 164 64 / 0.12));
 
-  /* GitHub contribution graph palettes (light: #ebedf0 to greens, dark: GitHub dark). */
-  --color-heat-0: light-dark(#ebedf0, #161b22);
-  --color-heat-1: light-dark(#9be9a8, #0e4429);
-  --color-heat-2: light-dark(#40c463, #006d32);
-  --color-heat-3: light-dark(#30a14e, #26a641);
-  --color-heat-4: light-dark(#216e39, #39d353);
-  --color-heat-outline: light-dark(rgb(31 35 40 / 0.06), rgb(240 246 252 / 0.06));
-  /* Text on heat cells (month view), chosen per level for AA contrast. */
-  --color-heat-ink-low: var(--color-text);
-  --color-heat-ink-3: light-dark(#1f2328, #0d1117);
-  --color-heat-ink-4: light-dark(#f6f8fa, #0d1117);
+  /* ---- study record: stamps and squares are tinted with the accent ---- */
+  --color-heat-0: light-dark(#e4e6e9, #24262a);
+  --color-heat-1: color-mix(in srgb, var(--color-accent-solid) 30%, var(--color-heat-0));
+  --color-heat-2: color-mix(in srgb, var(--color-accent-solid) 55%, var(--color-heat-0));
+  --color-heat-3: color-mix(in srgb, var(--color-accent-solid) 78%, var(--color-heat-0));
+  --color-heat-4: var(--color-accent-solid);
+  --color-heat-outline: light-dark(rgb(27 28 30 / 0.06), rgb(233 234 236 / 0.06));
 
-  --color-tooltip-bg: light-dark(#25292e, #3d444d);
-  --color-tooltip-fg: #f0f6fc;
-  --color-backdrop: light-dark(rgb(31 35 40 / 0.45), rgb(1 4 9 / 0.72));
-  --color-shadow: light-dark(rgb(31 35 40 / 0.07), rgb(1 4 9 / 0.55));
-  --color-stroke-ghost: light-dark(#d1d9e0, #3d444d);   /* unfinished strokes in stroke-order diagrams */
-  --color-stroke-guide: light-dark(#dfe4e9, #30363d);   /* dashed center lines */
+  --color-tooltip-bg: light-dark(#26282c, #33363b);
+  --color-tooltip-fg: #f3f4f5;
+  --color-backdrop: light-dark(rgb(27 28 30 / 0.4), rgb(8 9 10 / 0.7));
+  --color-shadow: light-dark(rgb(27 28 30 / 0.08), rgb(0 0 0 / 0.5));
+  --color-stroke-ghost: light-dark(#d3d6da, #3a3d42);   /* unfinished strokes in stroke-order diagrams */
+  --color-stroke-guide: light-dark(#dfe1e4, #2d3034);   /* dashed center lines */
+  --color-titlebar-close: #c42b1c;                      /* Windows close-button red, with white glyph */
 
   /* ---- type ---- */
   --font-sans: 'Geist', 'Noto Sans JP', 'Noto Sans KR', 'Yu Gothic UI', 'Malgun Gothic', system-ui, sans-serif;
@@ -59,7 +68,7 @@
   --text-base: 0.9375rem; /* 15 */
   --text-md: 1.0625rem;   /* 17 */
   --text-lg: 1.25rem;     /* 20 */
-  --text-xl: 1.625rem;    /* 26, page titles */
+  --text-xl: 1.5rem;      /* 24, page titles */
   --text-2xl: 2rem;       /* 32, key numbers */
   /* Japanese / Korean sizes: display sizes stay at weight 400 so strokes keep their shape. */
   --cjk-md: 1.25rem;
@@ -67,6 +76,7 @@
   --cjk-xl: 2.75rem;
   --cjk-display: 4.5rem;
   --cjk-hero: 6.5rem;
+  --cjk-anchor: clamp(7rem, 15vw, 11rem);  /* the one character on Today */
   --leading-tight: 1.2;
   --leading-body: 1.55;
   --leading-cjk: 1.75;
@@ -80,27 +90,29 @@
   --space-6: 32px;
   --space-7: 48px;
   --space-8: 64px;
+  --space-9: 96px;
 
   /*
-   * ---- radius (shape lock) ----
-   * controls (buttons, inputs, segmented, kbd) 6px; tiles and panels 8px; the focus surface (flashcard,
-   * detail panels) and dialogs 12px; chips are pills; heatmap cells 2px like GitHub. Nested shapes use the
-   * outer radius minus the gap.
+   * ---- radius (shape lock): ink and paper, so nearly sharp ----
+   * Everything rectangular (buttons, inputs, menus, the flashcard, dialogs, chips) uses 2px; the focus surface
+   * and dialogs 4px. Circles are only data marks (stamps, the goal ring) and never controls.
    */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-pill: 999px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 4px;
+  --radius-pill: 2px;
 
-  /* ---- elevation ---- */
-  --shadow-raised: 0 1px 2px var(--color-shadow), 0 6px 20px var(--color-shadow);
+  /* ---- elevation: only the focus surface (flashcard) and floating layers ---- */
+  --shadow-raised: 0 1px 2px var(--color-shadow), 0 10px 30px -8px var(--color-shadow);
   --shadow-pop: 0 8px 28px var(--color-shadow);
 
   /*
    * ---- z-index scale (the only z-index values in the app) ----
-   * sticky: sticky detail panels; overlay: modal backdrop; modal: dialog; tooltip: heatmap tooltip.
+   * sticky: sticky detail panels; rail: the navigation rail and its label; overlay: modal backdrop;
+   * modal: dialog; tooltip: heatmap tooltip.
    */
   --z-sticky: 10;
+  --z-rail: 20;
   --z-overlay: 100;
   --z-modal: 110;
   --z-tooltip: 200;
@@ -109,8 +121,10 @@
   --dur-hover: 180ms;
 
   /* ---- layout ---- */
-  --sidebar-w: 232px;
-  --content-max: 1080px;
+  --titlebar-h: 34px;
+  --rail-w: 72px;
+  --content-max: 960px;
+  --content-pad-x: var(--space-9);
   --reading-max: 68ch;
   --control-h: 36px;
   --control-h-sm: 30px;
@@ -120,6 +134,9 @@
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
-@media (max-width: 1080px) {
-  :root { --sidebar-w: 208px; }
+@media (max-width: 1100px) {
+  :root { --content-pad-x: var(--space-7); }
+}
+@media (max-width: 960px) {
+  :root { --content-pad-x: var(--space-6); }
 }

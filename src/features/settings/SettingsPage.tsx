@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { clampNum, normalizeState } from '../../lib/defaults';
 import { LANGUAGES } from '../../languages';
-import type { LangId, Level, Settings, Theme } from '../../lib/types';
+import type { LangId, Level, Settings } from '../../lib/types';
 import { isTauri } from '../../lib/storage';
 import { AudioSettings } from './AudioSettings';
-import { ArrowCounterClockwise, Bell, CheckCircle, Desktop, DownloadSimple, Moon, Sun, UploadSimple, WarningCircle, type Icon } from '../../components/icons';
+import { AppearanceSettings } from './AppearanceSettings';
+import { ArrowCounterClockwise, Bell, CheckCircle, DownloadSimple, UploadSimple, WarningCircle } from '../../components/icons';
 import { PageHeader } from '../../components/common';
 import { MotionButton, RevealText } from '../../components/motion';
 
@@ -67,11 +68,6 @@ export function SettingsPage() {
     else setNotifyMsg('Notifications are turned off for this app in Windows settings.');
   };
 
-  const THEMES: [Theme, string, string, Icon][] = [
-    ['system', 'Match my computer', 'Follows the Windows light or dark setting', Desktop],
-    ['dark', 'Dark', 'Light text on a dark background', Moon],
-    ['light', 'Light', 'Dark text on a light background', Sun],
-  ];
 
   return (
     <section>
@@ -89,18 +85,7 @@ export function SettingsPage() {
           ))}
         </div>
       </div>
-      <div className="section form">
-        <h2>Appearance</h2>
-        <p className="section-desc">Choose a color theme for the app.</p>
-        <div className="radio-cards" role="radiogroup" aria-label="Theme">
-          {THEMES.map(([id, label, desc, ThemeIcon]) => (
-            <label key={id} className={`radio-card ${s.theme === id ? 'sel' : ''}`}>
-              <input type="radio" name="theme" checked={s.theme === id} onChange={() => set({ theme: id })} />
-              <span className="rc-title"><ThemeIcon />{label}</span><small>{desc}</small>
-            </label>
-          ))}
-        </div>
-      </div>
+      <AppearanceSettings />
       <div className="section form">
         <h2>Level</h2>
         <p className="section-desc">Your level decides which words and kanji you study and how much reading help you see.</p>

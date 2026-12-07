@@ -19,9 +19,18 @@ export interface Settings {
   onboarded: boolean;
   /** Color theme: follow the operating system, or force dark / light. */
   theme: Theme;
+  /** The one accent color, "#rrggbb" (seal red by default). Everything tinted derives from it. */
+  accent: string;
+  /** Study record drawing: round seals (stamps) or GitHub-style squares. */
+  heatmapStyle: HeatmapStyle;
+  /** Soft feedback sounds (synthesized, see lib/sounds.ts). */
+  sounds: boolean;
+  /** Sound volume, 0-100. */
+  soundVolume: number;
 }
 
 export type Theme = 'system' | 'dark' | 'light';
+export type HeatmapStyle = 'stamps' | 'squares';
 
 export interface DayActivity {
   reviews: number;
@@ -29,6 +38,10 @@ export interface DayActivity {
   pron: number;
   seconds: number;
   newCards: number;
+  /** Journal sentences written (one per day). */
+  writing: number;
+  /** Characters and words first learned that day (newest last, capped), shown on the study record. */
+  learned?: string[];
 }
 
 /** FSRS card serialized for storage (dates as ISO strings). */
@@ -56,6 +69,36 @@ export interface LangProgress {
   script: Record<string, ScriptStat>;
   grammar: Record<string, { best: number; date: string }>;
   activity: Record<string, DayActivity>;
+  /** One sentence a day in the target language, keyed by day "YYYY-MM-DD". */
+  journal: Record<string, JournalEntry>;
+  /** Mistakes notebook: items answered wrong, newest first, capped (see lib/notebook.ts). */
+  mistakes: Mistake[];
+}
+
+export interface JournalEntry {
+  text: string;
+}
+
+export type MistakeSource = 'flashcards' | 'quiz' | 'listening' | 'grammar' | 'pronunciation';
+
+export interface Mistake {
+  /** Stable id: source + item, so the same miss is counted instead of listed twice. */
+  id: string;
+  /** Day of the latest miss, "YYYY-MM-DD". */
+  date: string;
+  source: MistakeSource;
+  /** What was asked, in the target language (a word, a character, a sentence with a blank). */
+  item: string;
+  /** Reading of the item, when it differs from the written form. */
+  reading?: string;
+  /** The right answer (meaning, reading, or the missing word). */
+  answer: string;
+  /** What the learner answered, if anything. */
+  given?: string;
+  /** Extra context: a translation, a score. */
+  note?: string;
+  /** How many times it was missed. */
+  count: number;
 }
 
 export interface AppState {

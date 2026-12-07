@@ -1,10 +1,10 @@
 import { addDays, dayKey, parseDayKey } from './dates';
 import type { DayActivity } from './types';
 
-/** Activity score for a day = reviews + lessons + pronunciation attempts + minutes studied. */
+/** Activity score for a day = reviews + lessons + pronunciation attempts + journal sentences + minutes studied. */
 export function activityCount(d: DayActivity | undefined): number {
   if (!d) return 0;
-  return d.reviews + d.lessons + d.pron + Math.floor(d.seconds / 60);
+  return d.reviews + d.lessons + d.pron + (d.writing ?? 0) + Math.floor(d.seconds / 60);
 }
 
 export interface HeatCell {
@@ -106,8 +106,14 @@ export function monthGrid(year: number, month: number): (Date | null)[][] {
 export function mergeActivity(maps: Record<string, DayActivity>[]): Record<string, DayActivity> {
   const out: Record<string, DayActivity> = {};
   for (const m of maps) for (const [k, d] of Object.entries(m)) {
-    const c = out[k] ?? { reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0 };
-    out[k] = { reviews: c.reviews + d.reviews, lessons: c.lessons + d.lessons, pron: c.pron + d.pron, seconds: c.seconds + d.seconds, newCards: c.newCards + d.newCards };
+    const c = out[k] ?? { reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 };
+    const merged: DayActivity = {
+      reviews: c.reviews + d.reviews, lessons: c.lessons + d.lessons, pron: c.pron + d.pron, seconds: c.seconds + d.seconds,
+      newCards: c.newCards + d.newCards, writing: c.writing + (d.writing ?? 0),
+    };
+    const learned = [...(c.learned ?? []), ...(d.learned ?? [])];
+    if (learned.length) merged.learned = learned;
+    out[k] = merged;
   }
   return out;
 }

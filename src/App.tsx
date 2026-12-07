@@ -9,6 +9,7 @@ import { setAudioContext } from './lib/tts';
 import { isTauri } from './lib/storage';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
+import { accentVars } from './lib/color';
 import type { LangId, Theme } from './lib/types';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { Onboarding } from './features/onboarding/Onboarding';
@@ -204,15 +205,23 @@ function useReminder() {
   }, [update, nav]);
 }
 
-/** Applies Settings > Appearance: "system" follows the OS (no attribute), otherwise html[data-theme] forces one. */
+/**
+ * Applies Settings > Appearance: "system" follows the OS (no attribute), otherwise html[data-theme] forces one.
+ * The accent's derived colors are set inline on <html> (see lib/color.ts).
+ */
 function useTheme() {
   const { state } = useApp();
   const theme: Theme = state.settings.theme;
+  const accent = state.settings.accent;
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'system') delete root.dataset.theme;
     else root.dataset.theme = theme;
   }, [theme]);
+  useEffect(() => {
+    const root = document.documentElement;
+    for (const [k, v] of Object.entries(accentVars(accent))) root.style.setProperty(k, v);
+  }, [accent]);
 }
 
 export default function App() {

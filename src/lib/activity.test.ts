@@ -2,12 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { activityCount, buildHeatmap, computeStreak, levelFor, mergeActivity, monthGrid } from './activity';
 import type { DayActivity } from './types';
 
-const day = (p: Partial<DayActivity>): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, ...p });
+const day = (p: Partial<DayActivity>): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0, ...p });
 
 describe('activity count', () => {
   it('sums reviews, lessons, pronunciation and whole minutes', () => {
     expect(activityCount(day({ reviews: 10, lessons: 1, pron: 2, seconds: 330 }))).toBe(18);
     expect(activityCount(undefined)).toBe(0);
+  });
+  it('counts a journal sentence as activity', () => {
+    expect(activityCount(day({ writing: 1 }))).toBe(1);
   });
 });
 
@@ -76,5 +79,10 @@ describe('mergeActivity', () => {
     expect(m['2026-12-01'].reviews).toBe(5);
     expect(m['2026-12-01'].pron).toBe(1);
     expect(m['2026-12-02'].lessons).toBe(1);
+  });
+  it('sums writing and joins learned items', () => {
+    const m = mergeActivity([{ '2026-12-01': day({ writing: 1, learned: ['日'] }) }, { '2026-12-01': day({ learned: ['가'] }) }]);
+    expect(m['2026-12-01'].writing).toBe(1);
+    expect(m['2026-12-01'].learned).toEqual(['日', '가']);
   });
 });
