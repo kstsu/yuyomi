@@ -9,6 +9,7 @@ import { StrokeOrder } from '../../../components/StrokeOrder';
 import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { speak } from '../../../lib/tts';
 import { AnimatePresence, MotionButton, RevealText } from '../../../components/motion';
+import { playSound } from '../../../lib/sounds';
 
 type Tab = 'table' | 'quiz' | 'write';
 
@@ -117,6 +118,7 @@ function KanaQuiz({ script }: { script: Script }) {
     const reachesLearned = ok && (progress.script[item.kana]?.correct ?? 0) + 1 === KANA_LEARNED_THRESHOLD;
     logActivity({ reviews: 1 }, reachesLearned ? [item.kana] : undefined);
     if (ok) setScore((x) => x + 1);
+    playSound(ok ? 'correct' : 'wrong');
     setFeedback({ ok, correct: mode === 'k2r' ? item.romaji : item.kana });
     speak(item.kana);
   };

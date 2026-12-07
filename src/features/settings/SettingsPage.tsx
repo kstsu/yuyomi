@@ -6,6 +6,7 @@ import type { LangId, Level, Settings } from '../../lib/types';
 import { isTauri } from '../../lib/storage';
 import { AudioSettings } from './AudioSettings';
 import { AppearanceSettings } from './AppearanceSettings';
+import { SoundSettings } from './SoundSettings';
 import { ArrowCounterClockwise, Bell, CheckCircle, DownloadSimple, UploadSimple, WarningCircle } from '../../components/icons';
 import { PageHeader } from '../../components/common';
 import { MotionButton, RevealText } from '../../components/motion';
@@ -86,6 +87,7 @@ export function SettingsPage() {
         </div>
       </div>
       <AppearanceSettings />
+      <SoundSettings />
       <div className="section form">
         <h2>Level</h2>
         <p className="section-desc">Your level decides which words and kanji you study and how much reading help you see.</p>

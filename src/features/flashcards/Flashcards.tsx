@@ -5,6 +5,7 @@ import { newCard, previewIntervals, review, Rating, type Grade } from '../../lib
 import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { MotionButton, Reveal } from '../../components/motion';
+import { playSound } from '../../lib/sounds';
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Again, label: 'Again', key: '1', cls: 'again' },
@@ -41,6 +42,9 @@ export function Flashcards() {
   const content = id ? lang.cardView(id) : null;
   const stored = id ? progress.cards[id] ?? newCard() : null;
 
+  /** Shows the back of the card with a paper swish. */
+  const reveal = useCallback(() => { if (!shown) playSound('flip'); setShown(true); }, [shown]);
+
   const rate = useCallback((g: Grade) => {
     if (!id || !stored) return;
     const isNew = !progress.cards[id];
@@ -50,6 +54,7 @@ export function Flashcards() {
     logActivity({ reviews: 1, newCards: isNew ? 1 : 0 }, isNew && g !== Rating.Again && content ? [content.word] : undefined);
     setDoneCount((c) => c + 1);
     // Cards rated Again come back at the end of this session.
+    playSound(g === Rating.Again ? 'wrong' : 'correct');
     setSession((q) => (q && g === Rating.Again ? [...q, id] : q));
     setIdx((i) => i + 1);
     setShown(false);
@@ -63,13 +68,13 @@ export function Flashcards() {
       if (e.code === 'Space') {
         // A focused button/link handles Space itself; don't hijack it.
         if (t?.closest('button, a[href], summary, [role="button"]')) return;
-        e.preventDefault(); setShown(true); return;
+        e.preventDefault(); reveal(); return;
       }
       if (shown) { const g = GRADES.find((x) => x.key === e.key); if (g) rate(g.g); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [session, content, shown, rate]);
+  }, [session, content, shown, rate, reveal]);
 
   if (!session) {
     const nothing = !preview.due.length && !preview.newCards.length;
@@ -154,7 +159,7 @@ export function Flashcards() {
         )}
       </div>
       {!shown ? (
-        <MotionButton className="btn primary large wide" onClick={() => setShown(true)}>Show answer <kbd>Space</kbd></MotionButton>
+        <MotionButton className="btn primary large wide" onClick={reveal}>Show answer <kbd>Space</kbd></MotionButton>
       ) : (
         <div className="grades" role="group" aria-label="How well did you remember it?">
           {GRADES.map((g) => (

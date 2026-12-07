@@ -626,6 +626,10 @@ audio { height: 36px; max-width: 100%; }
 .banner-body h1 { margin-bottom: var(--space-3); }
 .tab, .seg button, .chip { transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, border-color var(--dur-hover) ease; }
 
+/* ---------- settings: sounds ---------- */
+.volume-field { margin: var(--space-3) 0 var(--space-4); max-width: 420px; }
+.volume-field .row { margin: 0; flex-wrap: nowrap; }
+
 /* ---------- notes: journal ---------- */
 .title-native { color: var(--color-text-muted); font-weight: 400; margin-left: var(--space-2); }
 .journal-today { max-width: 640px; margin-bottom: var(--space-6); }

@@ -5,6 +5,7 @@ import { VoiceCheck } from '../../components/VoiceCheck';
 import { ArrowRight, CheckCircle, Headphones, Play, XCircle } from '../../components/icons';
 import { EmptyState, JpText, PageHeader } from '../../components/common';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
+import { playSound } from '../../lib/sounds';
 
 type Mode = 'meaning' | 'type' | 'sentence';
 interface Item { audio: string; display: string; reading: string; answer: string }
@@ -54,6 +55,7 @@ export function ListeningPage() {
 
   const grade = (ok: boolean) => {
     touch();
+    playSound(ok ? 'correct' : 'wrong');
     setResult({ ok });
     setScore((s) => ({ right: s.right + (ok ? 1 : 0), total: s.total + 1 }));
     logActivity({ reviews: 1 });

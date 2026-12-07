@@ -9,6 +9,7 @@ import { StrokeOrder } from '../../../components/StrokeOrder';
 import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { speak } from '../../../lib/tts';
 import { AnimatePresence, MotionButton, RevealText } from '../../../components/motion';
+import { playSound } from '../../../lib/sounds';
 
 type Tab = 'letters' | 'quiz' | 'build' | 'write';
 const GROUP_TITLE: Record<JamoGroup, string> = {
@@ -108,6 +109,7 @@ function Quiz() {
     const reachesLearned = ok && (progress.script[item.jamo]?.correct ?? 0) + 1 === JAMO_LEARNED_THRESHOLD;
     logActivity({ reviews: 1 }, reachesLearned ? [item.jamo] : undefined);
     if (ok) setScore((s) => s + 1);
+    playSound(ok ? 'correct' : 'wrong');
     setFb({ ok });
     speak(item.sound);
   };

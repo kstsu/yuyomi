@@ -7,6 +7,7 @@ import { isTauri } from './lib/storage';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import { accentVars } from './lib/color';
+import { playSound, setSoundConfig } from './lib/sounds';
 import { MAIN_SECTIONS, landingPage, railSections, sectionOf, type RailSection, type SectionId } from './lib/nav';
 import type { LangId, Theme } from './lib/types';
 import { Dashboard } from './features/dashboard/Dashboard';
@@ -82,6 +83,8 @@ function Loaded() {
   const { state, page, nav, update } = useApp();
   const { lang } = useLang();
   useEffect(() => setAudioContext(lang.id, lang.ttsLocale, { settings: state.settings, native: lang.nativeAudio }), [lang, state.settings]);
+  useEffect(() => setSoundConfig(state.settings.sounds, state.settings.soundVolume), [state.settings.sounds, state.settings.soundVolume]);
+  useGoalSound();
   const [audioErr, setAudioErr] = useState<string | null>(null);
   useEffect(() => {
     const on = (e: Event) => setAudioErr((e as CustomEvent<string>).detail);
@@ -122,6 +125,22 @@ function Loaded() {
       {!state.settings.onboarded && <Onboarding />}
     </div>
   );
+}
+
+/**
+ * The seal "thunk" when today's goal is reached (answers or minutes, as on Today). Only a change from not met
+ * to met in the same language plays it: opening the app or switching languages never does.
+ */
+function useGoalSound() {
+  const { state } = useApp();
+  const { lang, progress } = useLang();
+  const today = progress.activity[dayKey()];
+  const met = (today?.reviews ?? 0) >= state.settings.dailyGoalReviews || Math.floor((today?.seconds ?? 0) / 60) >= state.settings.dailyGoalMinutes;
+  const prev = useRef({ lang: lang.id, met });
+  useEffect(() => {
+    if (prev.current.lang === lang.id && !prev.current.met && met) playSound('goal');
+    prev.current = { lang: lang.id, met };
+  }, [lang.id, met]);
 }
 
 /** Ctrl+1 to Ctrl+7 open the seven rail sections from anywhere. */

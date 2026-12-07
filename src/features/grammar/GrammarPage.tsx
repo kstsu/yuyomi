@@ -5,6 +5,7 @@ import { PageHeader, SpeakButton } from '../../components/common';
 import { dayKey } from '../../lib/dates';
 import type { GrammarLesson } from '../../languages/types';
 import { MotionButton, RevealText } from '../../components/motion';
+import { playSound } from '../../lib/sounds';
 
 export function GrammarPage() {
   const { params } = useApp();
@@ -52,6 +53,7 @@ function Lesson({ lesson, onBack, onNext }: { lesson: GrammarLesson; onBack: () 
   const pick = (o: string) => {
     if (picked) return;
     setPicked(o);
+    playSound(o === q.answer ? 'correct' : 'wrong');
     if (o === q.answer) setCorrect((c) => c + 1);
   };
   const next = () => {
