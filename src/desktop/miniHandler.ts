@@ -36,7 +36,7 @@ export function dueCards(ctx: MainContext): { cards: MiniCard[]; total: number }
     const v = lang.cardView(id);
     const stored = p.cards[id];
     if (!v || !stored) continue;
-    const card: MiniCard = { id, front: v.front, word: v.word, reading: v.reading, meaning: v.meaning, speak: v.speak, intervals: toIntervals(previewIntervals(stored, now)) };
+    const card: MiniCard = { id, front: v.front, word: v.word, reading: v.reading, meaning: v.meaning, speak: v.speak, due: stored.due, intervals: toIntervals(previewIntervals(stored, now)) };
     if (v.frontLarge) card.frontLarge = true;
     if (v.speakKey) card.speakKey = v.speakKey;
     cards.push(card);
@@ -59,6 +59,8 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
       const stored = getProgress(state, lang.id).cards[req.cardId];
       const view = lang.cardView(req.cardId);
       if (!stored || !view) return fail(req.id, 'This card is no longer in your flashcards.');
+      // A repeat of a rating that was already saved (the first answer came back too late): do nothing, say it is saved.
+      if (stored.due !== req.due) return ok(req.id, { intervals: toIntervals(previewIntervals(stored, now)), alreadySaved: true });
       const grade = req.grade as Grade;
       update((s) => updateLangProgress(s, lang.id, (p) => applyRating(p, req.cardId, grade, view, now)));
       // Same card and time as the update above, so this is the card that was saved (FSRS fuzz is seeded).

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { ACCENT_BOOT_KEY, THEME_BOOT_KEY, mirrorForBoot } from './themeBoot';
+import { accentVars } from './color';
+
+const fake = () => {
+  const data = new Map<string, string>();
+  return { data, setItem: (k: string, v: string) => { data.set(k, v); } };
+};
+
+describe('mirrorForBoot', () => {
+  it('writes the theme and the accent colors once settings are loaded', () => {
+    const s = fake();
+    expect(mirrorForBoot(s, { ready: true, loadProblem: null, theme: 'light', accent: '#3f63ad' })).toBe(true);
+    expect(s.data.get(THEME_BOOT_KEY)).toBe('light');
+    expect(JSON.parse(s.data.get(ACCENT_BOOT_KEY)!)).toEqual(accentVars('#3f63ad'));
+  });
+
+  it('writes nothing before the settings have loaded', () => {
+    const s = fake();
+    expect(mirrorForBoot(s, { ready: false, loadProblem: null, theme: 'dark', accent: '#3f63ad' })).toBe(false);
+    expect(s.data.size).toBe(0);
+  });
+
+  it('keeps the previous copy while a data problem is shown (defaults must not replace it)', () => {
+    const s = fake();
+    s.data.set(THEME_BOOT_KEY, 'light');
+    expect(mirrorForBoot(s, { ready: true, loadProblem: { kind: 'damaged' }, theme: 'dark', accent: '#c8372d' })).toBe(false);
+    expect(s.data.get(THEME_BOOT_KEY)).toBe('light');
+    expect(s.data.has(ACCENT_BOOT_KEY)).toBe(false);
+  });
+
+  it('does not throw when storage refuses the write', () => {
+    const broken = { setItem: () => { throw new Error('quota'); } };
+    expect(mirrorForBoot(broken, { ready: true, loadProblem: null, theme: 'dark', accent: '#c8372d' })).toBe(false);
+  });
+});

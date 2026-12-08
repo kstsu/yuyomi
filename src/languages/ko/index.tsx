@@ -21,7 +21,7 @@ const KO_PATH: PathStage[] = [
     progress: (p) => ({ value: koTotals(p).extraJamo, max: koTotals(p).extraJamoTotal }),
   },
   {
-    id: 'vocab', title: '3. Greetings & basic words', page: 'flashcards', cta: 'Study flashcards',
+    id: 'vocab', title: '3. Greetings & basic words', page: 'flashcards', cta: 'Learn greetings and basic words',
     why: 'Now start your vocabulary with spaced-repetition flashcards: greetings first (안녕하세요, 감사합니다), then the most common beginner words. Say each word aloud with the pronunciation checker.',
     today: ['Learn the greetings on the Vocabulary page', 'Do your daily flashcards', 'Practice saying 3 words aloud'],
     progress: (p) => ({ value: Math.min(koTotals(p).wordsA, 150), max: 150 }),
@@ -33,7 +33,7 @@ const KO_PATH: PathStage[] = [
     progress: (p) => ({ value: koTotals(p).grammar, max: koTotals(p).grammarTotal }),
   },
   {
-    id: 'topik1', title: '5. TOPIK I vocabulary', page: 'flashcards', cta: 'Keep reviewing',
+    id: 'topik1', title: '5. TOPIK I vocabulary', page: 'flashcards', cta: 'Study more beginner words',
     why: 'TOPIK I (levels 1-2) needs roughly 1,500-2,000 words. Keep adding beginner words every day and use the listening quiz to train your ear.',
     today: ['Daily flashcards', 'One listening round', 'Read the example sentences aloud'],
     progress: (p) => ({ value: koTotals(p).wordsA, max: Math.round(koTotals(p).wordsATotal * 0.9) }),

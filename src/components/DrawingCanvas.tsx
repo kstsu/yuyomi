@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { checkStroke, samplePath, type Pt, type StrokeData } from '../lib/strokes';
 import { STROKE_SPACE, backingSize, movePoints, segmentStart, toStrokePoint } from '../lib/drawing';
+import { watchLook } from '../lib/lookWatch';
 import { MotionButton } from './motion';
 
 interface Props { char: string; data: StrokeData; size?: number; onComplete?: (mistakes: number) => void }
@@ -28,9 +29,8 @@ function usePaletteVersion() {
     const bump = () => setVersion((n) => n + 1);
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', bump);
-    const mo = new MutationObserver(bump);
-    mo.observe(document.documentElement, { attributes: true });
-    return () => { mq.removeEventListener('change', bump); mo.disconnect(); };
+    const stop = watchLook(document.documentElement, bump);
+    return () => { mq.removeEventListener('change', bump); stop(); };
   }, []);
   return version;
 }
@@ -112,6 +112,9 @@ export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: P
   const schedule = () => { if (!frame.current) frame.current = requestAnimationFrame(flush); };
   const cancelFrame = () => { if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
   useEffect(() => cancelFrame, []);
+  // A stroke being drawn when the static layer was redrawn (theme change) was on the canvas that was just cleared:
+  // put it back, never lose it. Runs after the static layer's effect above.
+  useEffect(() => { if (current.current) { drawn.current = 0; schedule(); } }, [paletteVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Throw the live stroke away and put the static layer back (cancelled gesture, or a stroke too short to count). */
   const abandon = () => { cancelFrame(); current.current = null; drawn.current = 0; setDone((d) => [...d]); };

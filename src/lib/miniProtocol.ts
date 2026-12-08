@@ -33,18 +33,21 @@ export interface MiniCard {
   meaning: string;
   speak: string;
   speakKey?: string;
+  /** When the card is due (ISO time): sent back with a rating, so a rating for a card that has since moved on is refused. */
+  due: string;
   intervals: Intervals;
 }
 
 export interface HelloData { lang: LangId; ttsLocale: string; settings: MiniSettings; due: MiniCard[]; dueTotal: number }
-export interface RateData { intervals: Intervals }
+/** `alreadySaved`: the card had already been rated (this request was a repeat), so nothing was changed. */
+export interface RateData { intervals: Intervals; alreadySaved?: boolean }
 /** `inStudy`: whether Flashcards will show the card at the chosen level (null: another language, not known here). */
 export interface AddData { added: boolean; inStudy: boolean | null }
 export interface HasData { ids: string[] }
 
 export type MiniRequest =
   | { id: string; kind: 'hello' }
-  | { id: string; kind: 'rate'; lang: LangId; cardId: string; grade: Grade }
+  | { id: string; kind: 'rate'; lang: LangId; cardId: string; due: string; grade: Grade }
   | { id: string; kind: 'add'; lang: LangId; cardId: string }
   | { id: string; kind: 'has'; lang: LangId; cardIds: string[] };
 
@@ -69,7 +72,7 @@ export function parseMiniRequest(raw: unknown): MiniRequest | null {
     case 'hello':
       return { id, kind: 'hello' };
     case 'rate':
-      return isLang(raw.lang) && isCardId(raw.lang, raw.cardId) && isGrade(raw.grade) ? { id, kind: 'rate', lang: raw.lang, cardId: raw.cardId, grade: raw.grade } : null;
+      return isLang(raw.lang) && isCardId(raw.lang, raw.cardId) && isStr(raw.due, 40) && isGrade(raw.grade) ? { id, kind: 'rate', lang: raw.lang, cardId: raw.cardId, due: raw.due, grade: raw.grade } : null;
     case 'add':
       return isLang(raw.lang) && isCardId(raw.lang, raw.cardId) ? { id, kind: 'add', lang: raw.lang, cardId: raw.cardId } : null;
     case 'has': {
@@ -94,7 +97,7 @@ const isStr = (v: unknown, max = 300): v is string => typeof v === 'string' && v
 const isIntervals = (v: unknown): v is Intervals => isRecord(v) && [1, 2, 3, 4].every((g) => isStr(v[g], 12));
 
 function isMiniCard(v: unknown): v is MiniCard {
-  return isRecord(v) && isId(v.id) && isStr(v.front) && isStr(v.word) && isStr(v.reading) && isStr(v.meaning, 600) && isStr(v.speak)
+  return isRecord(v) && isId(v.id) && isStr(v.front) && isStr(v.word) && isStr(v.reading) && isStr(v.meaning, 600) && isStr(v.speak) && isStr(v.due, 40)
     && (v.speakKey === undefined || isStr(v.speakKey)) && (v.frontLarge === undefined || typeof v.frontLarge === 'boolean') && isIntervals(v.intervals);
 }
 
@@ -107,7 +110,7 @@ export function checkData<K extends keyof DataFor>(kind: K, data: unknown): Data
         return isLang(data.lang) && isStr(data.ttsLocale, 16) && isRecord(data.settings) && Array.isArray(data.due)
           && data.due.length <= MINI_REVIEW_LIMIT && data.due.every(isMiniCard) && typeof data.dueTotal === 'number';
       case 'rate':
-        return isIntervals(data.intervals);
+        return isIntervals(data.intervals) && (data.alreadySaved === undefined || typeof data.alreadySaved === 'boolean');
       case 'add':
         return typeof data.added === 'boolean' && (data.inStudy === null || typeof data.inStudy === 'boolean');
       case 'has':
@@ -187,4 +190,25 @@ export async function waitForMain(r: Requester, totalMs = 12_000, attemptMs = 15
       if (!(e instanceof MainNotReady) || Date.now() - start + attemptMs > totalMs) throw e;
     }
   }
+}
+
+/** A rating takes longer than a hello: the main window may be waking from the tray and saving to disk. */
+export const RATE_TIMEOUT_MS = 8000;
+
+/**
+ * Sends a rating and says whether it ended up saved. It never answers "not saved" on a silence alone: after a
+ * timeout it asks for the due cards again (the main window may have saved the rating after the timeout) and the
+ * card is saved when it has left the list or moved to another due time. Sending the rating again is safe either
+ * way, because the main window refuses a rating whose `due` is out of date.
+ * Throws MainNotReady when the main window is still silent (unknown whether it was saved), or the main window's error.
+ */
+export async function rateCard(r: Requester, lang: LangId, card: MiniCard, grade: Grade): Promise<'saved' | 'not-saved'> {
+  try {
+    await r.request({ kind: 'rate', lang, cardId: card.id, due: card.due, grade }, RATE_TIMEOUT_MS);
+    return 'saved';
+  } catch (e) {
+    if (!(e instanceof MainNotReady)) throw e;
+  }
+  const hello = await waitForMain(r, 6000, 1500);
+  return hello.due.some((c) => c.id === card.id && c.due === card.due) ? 'not-saved' : 'saved';
 }

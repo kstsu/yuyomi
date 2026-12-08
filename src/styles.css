@@ -167,7 +167,8 @@ code.path-code { display: block; background: var(--color-inset); border-left: 2p
 
 /* page header: title, optional one-line description, optional actions on the right */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-6); }
-.page-head > div:first-child { min-width: 0; }
+.page-head > div:first-child { min-width: 0; flex: 1 1 16rem; } /* the title block shrinks so the actions stay beside it */
+.page-head > .page-actions { flex: none; }
 .page-head p { margin: var(--space-2) 0 0; color: var(--color-text-muted); max-width: var(--reading-max); }
 .page-actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .back-link { margin-bottom: var(--space-3); margin-left: calc(var(--space-3) * -1); }

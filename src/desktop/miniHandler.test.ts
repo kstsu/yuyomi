@@ -58,10 +58,12 @@ describe('hello', () => {
   });
 });
 
+const due = newCard(past).due;
+
 describe('rate', () => {
   it('saves the rating through the store and answers with the saved card\'s next intervals', () => {
     const t = setup({ 'v:v5-1': newCard(past) });
-    const res = handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', grade: 3 }, t.ctx());
+    const res = handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', due, grade: 3 }, t.ctx());
     const saved = t.state.progress.ja!.cards['v:v5-1']!;
     expect(saved).toEqual(review(newCard(past), Rating.Good, now));
     expect(res).toEqual({ id: 'r', ok: true, data: { intervals: previewIntervals(saved, now) } });
@@ -70,15 +72,40 @@ describe('rate', () => {
 
   it('sends Again to the mistakes notebook like the Flashcards page', () => {
     const t = setup({ 'v:v5-1': newCard(past) });
-    handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', grade: 1 }, t.ctx());
+    handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', due, grade: 1 }, t.ctx());
     expect(t.state.progress.ja!.mistakes[0]).toMatchObject({ item: '水', source: 'flashcards' });
   });
 
   it('refuses cards that are not in the flashcards, or another language, without changing anything', () => {
     const t = setup({ 'v:v5-1': newCard(past) });
-    expect(handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-2', grade: 3 }, t.ctx()).ok).toBe(false);
-    expect(handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ko', cardId: 'v:k1-1', grade: 3 }, t.ctx()).ok).toBe(false);
+    expect(handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-2', due, grade: 3 }, t.ctx()).ok).toBe(false);
+    expect(handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ko', cardId: 'v:k1-1', due, grade: 3 }, t.ctx()).ok).toBe(false);
     expect(t.updates).toHaveLength(0);
+  });
+
+  it('counts a repeated rating once: the second one is a harmless success that changes nothing', () => {
+    const t = setup({ 'v:v5-1': newCard(past) });
+    const req = { id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', due, grade: 1 } as const;
+    handleMiniRequest(req, t.ctx());
+    const afterFirst = t.state;
+    const again = handleMiniRequest({ ...req, id: 'r2' }, t.ctx());
+    expect(again).toMatchObject({ id: 'r2', ok: true, data: { alreadySaved: true } });
+    expect(t.updates).toHaveLength(1);
+    expect(t.state).toBe(afterFirst);
+    expect(t.state.progress.ja!.activity['2026-12-08']?.reviews).toBe(1);
+    expect(t.state.progress.ja!.mistakes).toHaveLength(1);
+  });
+
+  it('refuses a rating made against an older due time, even for a different grade', () => {
+    const t = setup({ 'v:v5-1': review(newCard(past), Rating.Good, now) });
+    const res = handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', due, grade: 4 }, t.ctx());
+    expect(res.ok && (res.data as { alreadySaved?: boolean }).alreadySaved).toBe(true);
+    expect(t.updates).toHaveLength(0);
+  });
+
+  it('sends each due card with its due time', () => {
+    const t = setup({ 'v:v5-1': newCard(past) });
+    expect(dueCards(t.ctx()).cards[0]?.due).toBe(due);
   });
 });
 

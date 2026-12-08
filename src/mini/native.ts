@@ -7,29 +7,38 @@ import { emitTo, listen } from '@tauri-apps/api/event';
 import { createRequester, MINI_REQUEST, MINI_RESPONSE, type Requester } from '../lib/miniProtocol';
 import type { LangId } from '../lib/types';
 
-export type Problem = 'no-selection' | 'empty-clipboard' | 'clipboard-busy' | 'clipboard-kept' | 'unsupported';
+export type Problem = 'no-selection' | 'empty-clipboard' | 'clipboard-busy' | 'clipboard-kept' | 'terminal' | 'unsupported';
+/** Something to tell the user besides the result (see Notice in src-tauri/src/desktop/mini.rs). */
+export type Notice = 'from-terminal' | 'clipboard-not-restored';
 export type MiniMode =
   | { mode: 'review' }
-  | { mode: 'lookup'; text: string; truncated: boolean; lang: LangId | null; candidates: string[] }
-  | { mode: 'lookupProblem'; problem: Problem };
+  | { mode: 'lookup'; text: string; truncated: boolean; lang: LangId | null; candidates: string[]; notice: Notice | null }
+  | { mode: 'lookupProblem'; problem: Problem; notice: Notice | null };
 
 export interface Appearance { theme: 'system' | 'light' | 'dark'; accent: string; language: LangId }
 
-const PROBLEMS: readonly Problem[] = ['no-selection', 'empty-clipboard', 'clipboard-busy', 'clipboard-kept', 'unsupported'];
+const PROBLEMS: readonly Problem[] = ['no-selection', 'empty-clipboard', 'clipboard-busy', 'clipboard-kept', 'terminal', 'unsupported'];
+const NOTICES: readonly Notice[] = ['from-terminal', 'clipboard-not-restored'];
 /** Same caps as src-tauri/src/desktop/selection.rs (MAX_CHARS) and deinflect.rs. */
 const MAX_TEXT = 64;
 const MAX_CANDIDATES = 40;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isLang = (v: unknown): v is LangId => v === 'ja' || v === 'ko';
+const isProblem = (v: unknown): v is Problem => PROBLEMS.includes(v as Problem);
+/** An unknown notice is dropped rather than failing the whole request. */
+const asNotice = (v: unknown): Notice | null => (NOTICES.includes(v as Notice) ? (v as Notice) : null);
 
 export function parseMode(v: unknown): MiniMode | null {
   if (!isRecord(v)) return null;
   if (v.mode === 'review') return { mode: 'review' };
-  if (v.mode === 'lookupProblem') return PROBLEMS.includes(v.problem as Problem) ? { mode: 'lookupProblem', problem: v.problem as Problem } : null;
+  if (v.mode === 'lookupProblem') return isProblem(v.problem) ? { mode: 'lookupProblem', problem: v.problem, notice: asNotice(v.notice) } : null;
   if (v.mode === 'lookup' && typeof v.text === 'string' && v.text.length > 0) {
     const candidates = Array.isArray(v.candidates) ? v.candidates.filter((c): c is string => typeof c === 'string' && c.length <= MAX_TEXT * 2).slice(0, MAX_CANDIDATES) : [];
-    return { mode: 'lookup', text: [...v.text].slice(0, MAX_TEXT).join(''), truncated: v.truncated === true, lang: isLang(v.lang) ? v.lang : null, candidates };
+    return {
+      mode: 'lookup', text: [...v.text].slice(0, MAX_TEXT).join(''), truncated: v.truncated === true, lang: isLang(v.lang) ? v.lang : null,
+      candidates, notice: asNotice(v.notice),
+    };
   }
   return null;
 }

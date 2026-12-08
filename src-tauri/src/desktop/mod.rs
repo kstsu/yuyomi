@@ -6,6 +6,7 @@
 //! opens the mini window and runs one coarse timer for notifications, so no JavaScript interval keeps the hidden
 //! renderer busy.
 
+mod capture;
 pub mod deinflect;
 pub mod hotkey;
 pub mod mini;
@@ -13,7 +14,7 @@ pub mod nudge;
 mod platform;
 pub mod selection;
 
-use mini::{Placement, Problem, Request};
+use mini::{Notice, Placement, Problem, Request};
 use nudge::{NudgeSettings, ReminderDecision, ReminderSettings};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -136,6 +137,22 @@ struct Slot {
     error: Option<String>,
 }
 
+/// Pauses of the hotkeys while Settings records new keys. A count rather than a flag: each pause is matched by
+/// one resume, and the two may arrive in either order (async commands, React running an effect twice), so the
+/// hotkeys come back once every pause has been resumed instead of whichever call arrived last winning.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct PauseCount(i32);
+
+impl PauseCount {
+    fn apply(&mut self, paused: bool) {
+        self.0 = if paused { self.0.saturating_add(1) } else { self.0.saturating_sub(1) };
+    }
+
+    fn is_paused(self) -> bool {
+        self.0 > 0
+    }
+}
+
 #[derive(Default)]
 struct Inner {
     configured: bool,
@@ -145,7 +162,7 @@ struct Inner {
     appearance: Appearance,
     quick: Slot,
     lookup: Slot,
-    paused: bool,
+    pause: PauseCount,
     due_at: Vec<i64>,
     status_day: String,
     reviews_today: u32,
@@ -158,7 +175,7 @@ struct Inner {
     /// Epoch seconds of the last nudge, reminder or quick review.
     last_prompt: Option<i64>,
     next_full_tick: i64,
-    mini_request: Option<Request>,
+    mini: mini::MiniSlot,
 }
 
 pub struct Desktop {
@@ -195,12 +212,23 @@ impl Desktop {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub fn set_mini_request(&self, r: Option<Request>) {
-        self.lock().mini_request = r;
+    /// Stores what the mini window should show next; returns the request's number.
+    pub fn set_mini_request(&self, r: Request) -> u64 {
+        self.lock().mini.set(r)
     }
 
     pub fn mini_request(&self) -> Option<Request> {
-        self.lock().mini_request.clone()
+        self.lock().mini.request().cloned()
+    }
+
+    /// Number of the newest request.
+    pub fn mini_gen(&self) -> u64 {
+        self.lock().mini.gen()
+    }
+
+    /// Forgets the request if it is number `gen` or older; a newer one is kept.
+    pub fn clear_mini_request_upto(&self, gen: u64) {
+        self.lock().mini.clear_upto(gen);
     }
 
     pub fn appearance(&self) -> Appearance {
@@ -260,7 +288,7 @@ fn apply_hotkeys(app: &AppHandle) -> HotkeyReport {
     for which in [Action::QuickReview, Action::Lookup] {
         let (registered, target) = {
             let mut inner = desktop.lock();
-            let paused = inner.paused;
+            let paused = inner.pause.is_paused();
             let slot = if which == Action::QuickReview { &mut inner.quick } else { &mut inner.lookup };
             let target = if slot.enabled && !paused { slot.desired } else { None };
             if slot.registered == target {
@@ -310,10 +338,17 @@ pub fn quick_review(app: &AppHandle) {
 }
 
 /// What the look-up window should show for a capture result. Pure, for tests.
-pub fn lookup_request(result: Result<Option<String>, platform::CaptureError>, from_selection: bool) -> Request {
+pub fn lookup_request(captured: platform::Captured, from_selection: bool) -> Request {
     use platform::CaptureError as E;
-    let nothing = if from_selection { Problem::NoSelection } else { Problem::EmptyClipboard };
-    match result {
+    let restore_notice = captured.restore_failed.then_some(Notice::ClipboardNotRestored);
+    let (nothing, problem_notice) = match (captured.from_terminal, from_selection) {
+        (true, _) => (Problem::Terminal, None),
+        (false, true) => (Problem::NoSelection, restore_notice),
+        (false, false) => (Problem::EmptyClipboard, restore_notice),
+    };
+    let notice = if captured.from_terminal { Some(Notice::FromTerminal) } else { restore_notice };
+    let problem = |problem| Request::LookupProblem { problem, notice: restore_notice };
+    match captured.text {
         Ok(Some(raw)) => match selection::sanitize(&raw) {
             Some(q) => {
                 let lang = selection::detect(&q.text);
@@ -322,14 +357,14 @@ pub fn lookup_request(result: Result<Option<String>, platform::CaptureError>, fr
                     Some(selection::Lang::Ko) => deinflect::korean(&q.text),
                     None => Vec::new(),
                 };
-                Request::Lookup { text: q.text, truncated: q.truncated, lang, candidates }
+                Request::Lookup { text: q.text, truncated: q.truncated, lang, candidates, notice }
             }
-            None => Request::LookupProblem { problem: nothing },
+            None => Request::LookupProblem { problem: nothing, notice: problem_notice },
         },
-        Ok(None) => Request::LookupProblem { problem: nothing },
-        Err(E::Busy) => Request::LookupProblem { problem: Problem::ClipboardBusy },
-        Err(E::TooLarge | E::Unrestorable) => Request::LookupProblem { problem: Problem::ClipboardKept },
-        Err(E::Unsupported) => Request::LookupProblem { problem: Problem::Unsupported },
+        Ok(None) => Request::LookupProblem { problem: nothing, notice: problem_notice },
+        Err(E::Busy) => problem(Problem::ClipboardBusy),
+        Err(E::TooLarge | E::Unrestorable) => problem(Problem::ClipboardKept),
+        Err(E::Unsupported) => problem(Problem::Unsupported),
     }
 }
 
@@ -345,11 +380,20 @@ pub fn lookup(app: &AppHandle, from_selection: bool) {
     #[cfg(not(windows))]
     let owner = 0isize;
     let app = app.clone();
+    let placement = cursor.map_or(Placement::Corner, Placement::NearCursor);
     tauri::async_runtime::spawn_blocking(move || {
-        let result = if from_selection { platform::capture_selection(owner) } else { platform::read_clipboard_text(owner) };
+        let (captured, late) = if from_selection {
+            platform::capture_selection(owner)
+        } else {
+            (platform::Captured::plain(platform::read_clipboard_text(owner)), None)
+        };
+        // A newer look-up may start while this one still watches for a late copy (platform.rs coordinates them).
         app.state::<Desktop>().lookup_busy.store(false, Ordering::SeqCst);
-        let request = lookup_request(result, from_selection);
-        mini::open(&app, request, cursor.map_or(Placement::Corner, Placement::NearCursor));
+        mini::open(&app, lookup_request(captured, from_selection), placement);
+        // The copy came after all (a slow app): show it, now that the user's clipboard is back.
+        if let Some(captured) = late.and_then(platform::LateCopy::wait) {
+            mini::open(&app, lookup_request(captured, true), placement);
+        }
     });
 }
 
@@ -358,28 +402,32 @@ pub fn lookup(app: &AppHandle, from_selection: bool) {
 /// Settings from the main webview. Hotkeys are (re-)registered live; the report says which ones failed.
 #[tauri::command]
 pub async fn desktop_configure(app: AppHandle, config: DesktopConfig) -> Result<HotkeyReport, String> {
-    {
-        let desktop = app.state::<Desktop>();
-        let mut inner = desktop.lock();
-        plan_hotkeys(&mut inner, &config.quick_review, &config.lookup);
-        let n = &config.nudges;
-        inner.nudges = NudgeSettings {
-            enabled: n.enabled,
-            max_per_day: n.max_per_day,
-            gap_minutes: n.gap_minutes,
-            quiet_start: nudge::parse_hhmm(&n.quiet_start).unwrap_or(22 * 60),
-            quiet_end: nudge::parse_hhmm(&n.quiet_end).unwrap_or(8 * 60),
-        }
-        .clamped();
-        let r = &config.reminder;
-        inner.reminder = nudge::parse_hhmm(&r.time).map(|minute| ReminderSettings { enabled: r.enabled, minute, goal_reviews: r.goal_reviews.max(1) });
-        inner.reminder_goal_minutes = r.goal_minutes.clamp(1, 240);
-        inner.appearance = config.appearance.validated();
-        inner.configured = true;
-        inner.reminder_check_soon = true;
-    }
+    apply_config(&mut app.state::<Desktop>().lock(), config);
     app.state::<Desktop>().wake.notify_one();
     Ok(apply_hotkeys(&app))
+}
+
+/// Takes over the settings from the main window (hotkeys are registered by the caller).
+fn apply_config(inner: &mut Inner, config: DesktopConfig) {
+    plan_hotkeys(inner, &config.quick_review, &config.lookup);
+    // The main window sends its settings when it (re)loads: a pause left over from a page that reloaded while
+    // recording keys would otherwise keep the hotkeys off until kotoba restarts.
+    inner.pause = PauseCount::default();
+    let n = &config.nudges;
+    inner.nudges = NudgeSettings {
+        enabled: n.enabled,
+        max_per_day: n.max_per_day,
+        gap_minutes: n.gap_minutes,
+        quiet_start: nudge::parse_hhmm(&n.quiet_start).unwrap_or(22 * 60),
+        quiet_end: nudge::parse_hhmm(&n.quiet_end).unwrap_or(8 * 60),
+    }
+    .clamped();
+    let r = &config.reminder;
+    inner.reminder = nudge::parse_hhmm(&r.time).map(|minute| ReminderSettings { enabled: r.enabled, minute, goal_reviews: r.goal_reviews.max(1) });
+    inner.reminder_goal_minutes = r.goal_minutes.clamp(1, 240);
+    inner.appearance = config.appearance.validated();
+    inner.configured = true;
+    inner.reminder_check_soon = true;
 }
 
 /// Due times and today's reviews from the main webview, sent when they change.
@@ -399,10 +447,11 @@ pub fn desktop_status(state: tauri::State<'_, Desktop>, mut status: StudyStatus)
     state.wake.notify_one();
 }
 
-/// Turns the hotkeys off while Settings records new keys (so pressing the current keys reaches the page).
+/// Turns the hotkeys off while Settings records new keys (so pressing the current keys reaches the page). Each
+/// `paused: true` must be matched by one `paused: false`; see PauseCount.
 #[tauri::command]
 pub async fn hotkeys_pause(app: AppHandle, paused: bool) -> Result<HotkeyReport, String> {
-    app.state::<Desktop>().lock().paused = paused;
+    app.state::<Desktop>().lock().pause.apply(paused);
     Ok(apply_hotkeys(&app))
 }
 
@@ -445,11 +494,13 @@ pub fn on_notification_click(app: &AppHandle, id: Option<i32>) {
 }
 
 /// How long to sleep and whether the wake-up is a full tick (nudges) or only a reminder check.
+/// The next full tick is never more than TICK_SECS away: if the clock was set back, a tick planned by the old
+/// time would otherwise be hours ahead and nudges would stop until then.
 fn plan_wake(inner: &mut Inner, now: i64, minute_of_day: u32, today: &str) -> (u64, bool) {
-    if inner.next_full_tick == 0 {
+    if inner.next_full_tick == 0 || inner.next_full_tick > now + TICK_SECS {
         inner.next_full_tick = now + TICK_SECS;
     }
-    let until_full = (inner.next_full_tick - now).max(0);
+    let until_full = (inner.next_full_tick - now).clamp(0, TICK_SECS);
     let reminder = inner.reminder.filter(|r| r.enabled && inner.reminder_sent_on.as_deref() != Some(today));
     let until_reminder = reminder.and_then(|r| {
         if inner.reminder_check_soon {
@@ -593,6 +644,44 @@ mod tests {
     }
 
     #[test]
+    fn hotkeys_resume_once_every_pause_is_resumed() {
+        let mut p = PauseCount::default();
+        p.apply(true);
+        p.apply(true); // an effect run twice
+        p.apply(false);
+        assert!(p.is_paused());
+        p.apply(false);
+        assert!(!p.is_paused());
+    }
+
+    #[test]
+    fn a_resume_arriving_before_its_pause_leaves_the_hotkeys_on() {
+        let mut p = PauseCount::default();
+        p.apply(false);
+        p.apply(true);
+        assert!(!p.is_paused());
+    }
+
+    fn config() -> DesktopConfig {
+        DesktopConfig {
+            quick_review: cfg(true, "Ctrl+Alt+K"),
+            lookup: cfg(true, "Ctrl+Alt+L"),
+            nudges: NudgeConfig { enabled: true, max_per_day: 3, gap_minutes: 60, quiet_start: "22:00".into(), quiet_end: "08:00".into() },
+            reminder: ReminderConfig { enabled: true, time: "19:00".into(), goal_reviews: 20, goal_minutes: 10 },
+            appearance: Appearance::default(),
+        }
+    }
+
+    #[test]
+    fn configure_clears_a_pause_left_over_from_a_reload() {
+        let mut inner = Inner::default();
+        inner.pause.apply(true);
+        apply_config(&mut inner, config());
+        assert!(!inner.pause.is_paused());
+        assert!(inner.configured);
+    }
+
+    #[test]
     fn appearance_is_validated() {
         let a = Appearance { theme: "neon".into(), accent: "red; x".into(), language: "fr".into() }.validated();
         assert_eq!(a, Appearance::default());
@@ -600,25 +689,60 @@ mod tests {
         assert_eq!((a.theme.as_str(), a.accent.as_str(), a.language.as_str()), ("dark", "#aabbcc", "ko"));
     }
 
+    fn captured(text: Result<Option<String>, platform::CaptureError>) -> platform::Captured {
+        platform::Captured::plain(text)
+    }
+
+    fn problem(problem: Problem) -> Request {
+        Request::LookupProblem { problem, notice: None }
+    }
+
     #[test]
     fn lookup_requests_from_capture_results() {
-        match lookup_request(Ok(Some("  「食べました」 ".into())), true) {
-            Request::Lookup { text, lang, candidates, truncated } => {
+        match lookup_request(captured(Ok(Some("  「食べました」 ".into()))), true) {
+            Request::Lookup { text, lang, candidates, truncated, notice } => {
                 assert_eq!(text, "食べました");
                 assert_eq!(lang, Some(selection::Lang::Ja));
                 assert!(candidates.iter().any(|c| c == "食べる"));
                 assert!(!truncated);
+                assert_eq!(notice, None);
             }
             other => panic!("{other:?}"),
         }
-        assert_eq!(lookup_request(Ok(None), true), Request::LookupProblem { problem: Problem::NoSelection });
-        assert_eq!(lookup_request(Ok(Some("\u{200B} ".into())), false), Request::LookupProblem { problem: Problem::EmptyClipboard });
-        assert_eq!(lookup_request(Err(platform::CaptureError::TooLarge), true), Request::LookupProblem { problem: Problem::ClipboardKept });
-        assert_eq!(lookup_request(Err(platform::CaptureError::Busy), true), Request::LookupProblem { problem: Problem::ClipboardBusy });
-        match lookup_request(Ok(Some("water".into())), false) {
+        assert_eq!(lookup_request(captured(Ok(None)), true), problem(Problem::NoSelection));
+        assert_eq!(lookup_request(captured(Ok(Some("\u{200B} ".into()))), false), problem(Problem::EmptyClipboard));
+        assert_eq!(lookup_request(captured(Err(platform::CaptureError::TooLarge)), true), problem(Problem::ClipboardKept));
+        assert_eq!(lookup_request(captured(Err(platform::CaptureError::Busy)), true), problem(Problem::ClipboardBusy));
+        match lookup_request(captured(Ok(Some("water".into()))), false) {
             Request::Lookup { lang, candidates, .. } => assert!(lang.is_none() && candidates.is_empty()),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn a_clipboard_that_was_not_put_back_is_reported() {
+        let lost = |text| platform::Captured { restore_failed: true, ..captured(text) };
+        match lookup_request(lost(Ok(Some("食べる".into()))), true) {
+            Request::Lookup { notice, .. } => assert_eq!(notice, Some(Notice::ClipboardNotRestored)),
+            other => panic!("{other:?}"),
+        }
+        let busy = lookup_request(lost(Err(platform::CaptureError::Busy)), true);
+        assert_eq!(busy, Request::LookupProblem { problem: Problem::ClipboardBusy, notice: Some(Notice::ClipboardNotRestored) });
+        assert_eq!(lookup_request(lost(Ok(None)), true), Request::LookupProblem { problem: Problem::NoSelection, notice: Some(Notice::ClipboardNotRestored) });
+    }
+
+    #[test]
+    fn a_terminal_look_up_uses_the_clipboard_and_says_so() {
+        let term = |text| platform::Captured { from_terminal: true, ..captured(text) };
+        match lookup_request(term(Ok(Some("勉強".into()))), true) {
+            Request::Lookup { text, notice, .. } => {
+                assert_eq!(text, "勉強");
+                assert_eq!(notice, Some(Notice::FromTerminal));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(lookup_request(term(Ok(None)), true), problem(Problem::Terminal));
+        assert_eq!(lookup_request(term(Ok(Some(" ".into()))), true), problem(Problem::Terminal));
     }
 
     #[test]
@@ -635,5 +759,23 @@ mod tests {
         assert_eq!(plan_wake(&mut inner, 1000, 19 * 60 + 5, "d"), (2, false));
         inner.reminder_sent_on = Some("d".into());
         assert_eq!(plan_wake(&mut inner, 1000, 19 * 60 + 5, "d"), (TICK_SECS as u64, true));
+    }
+
+    #[test]
+    fn a_clock_set_back_never_delays_the_next_tick_past_one_interval() {
+        let mut inner = Inner { next_full_tick: 100_000 + TICK_SECS, ..Inner::default() };
+        // The clock jumps back three hours.
+        let now = 100_000 - 3 * 3600;
+        assert_eq!(plan_wake(&mut inner, now, 600, "d"), (TICK_SECS as u64, true));
+        assert_eq!(inner.next_full_tick, now + TICK_SECS);
+    }
+
+    #[test]
+    fn a_tick_already_due_wakes_at_once() {
+        let mut inner = Inner { next_full_tick: 900, ..Inner::default() };
+        assert_eq!(plan_wake(&mut inner, 1000, 600, "d"), (0, true));
+        // A tick inside the interval is kept as planned.
+        inner.next_full_tick = 1100;
+        assert_eq!(plan_wake(&mut inner, 1000, 600, "d"), (100, true));
     }
 }

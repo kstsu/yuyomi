@@ -56,9 +56,15 @@ The tray menu has **Quick review** and **Look up clipboard** (looks up what is a
 
 How look up reads the selection: on the key press only, kotoba saves the clipboard, sends `Ctrl+C` to the active app, waits
 up to 600 ms for the copy, reads at most 64 characters of text, and puts the saved clipboard back (marked so it is not added
-to clipboard history a second time). The text is shown as plain text, never saved and never logged. If the clipboard holds
-something it cannot keep safely (over 32 MB, or only formats that cannot be copied back), it does not copy at all and asks
+to clipboard history a second time). If the copy arrives later than that (Remote Desktop, a busy browser), kotoba keeps the
+saved clipboard 3 more seconds, puts it back when the copy lands and shows the late selection. If the clipboard cannot be
+put back, the look up window says so. The text is shown as plain text, never saved and never logged. If the clipboard holds
+something it cannot keep safely (over 8 MB, or only formats that cannot be copied back), it does not copy at all and asks
 you to use Look up clipboard instead.
+
+In a terminal (Windows Terminal, Command Prompt, PowerShell, Git Bash, ConEmu, PuTTY, WezTerm) `Ctrl+C` stops the running
+program, so kotoba sends no keys there and looks up what is already on the clipboard: copy the word first, then press
+the keys.
 
 **Gentle nudges** (off by default) send a notification when cards are due and you are at your computer: at most 3 a day, at
 least 90 minutes apart, never in quiet hours (22:00 to 08:00), never while you present or use an app full screen, and not
@@ -215,9 +221,10 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - global hotkey validation and the recorder, desktop settings validation, the mini window protocol (validation, timeouts,
   retries), the main window's answers to it (due cards, ratings, new cards), look up matching
 
-`cargo test` (in `src-tauri`) covers hotkey parsing, nudge and reminder rules (quiet hours across midnight, daily maximum,
-gap, idle and presentation states), clipboard text sanitizing and capping, script detection, Japanese and Korean
-dictionary forms, and mini window placement.
+`cargo test` (in `src-tauri`) covers hotkey parsing and pausing, nudge and reminder rules (quiet hours across midnight,
+daily maximum, gap, idle and presentation states, the clock being set back), clipboard text sanitizing and capping, the
+look up copy (terminal windows, the key sequence, the copy timeout and grace period, the snapshot cap, restore retries),
+script detection, Japanese and Korean dictionary forms, and mini window placement and requests.
 
 ## Reporting issues
 
@@ -233,7 +240,9 @@ For questions and help, please use GitHub Discussions. The forms live in `.githu
 ## Known limitations
 
 - Look up copies with a simulated `Ctrl+C`. Apps running as administrator ignore it when kotoba is not elevated, and a
-  few apps map `Ctrl+C` to something else (terminals); use Look up clipboard there. The clipboard is put back with its
+  few apps map `Ctrl+C` to something else; use Look up clipboard there. Terminals are recognized by their window and get
+  no keys, but a terminal inside another app (the VS Code terminal, Tabby, Hyper) looks like that app: there, `Ctrl+C`
+  with nothing selected stops the running program, so copy first and use Look up clipboard. The clipboard is put back with its
   ordinary formats (text, rich text, images, file lists); app-private and handle-based formats some programs add (for
   example parts of an Office copy) are not, so pasting afterwards may give plain text or an image instead. If nothing on
   the clipboard could be put back, kotoba does not copy at all.
@@ -246,7 +255,8 @@ For questions and help, please use GitHub Discussions. The forms live in `.githu
   center opens kotoba instead of quick review. Nudge counts reset when the app restarts.
 - Look up covers the app's own word lists (about 1,400 Japanese words and 245 kanji, about 3,000 Korean words), not a full
   dictionary.
-- Reminders only fire while the app is running. Closing the window hides it to the tray; use the tray menu → Quit to exit.
+- Reminders only fire while the app is running. Closing the window hides it to the tray; use the tray menu → Quit to exit
+  (it saves the last change first, waiting at most 5 seconds).
 - Japanese data covers N5 and N4. Korean covers NIKL grades A and B (≈TOPIK 1–4). Higher levels can be selected but add no new words yet.
 - Only about 50 Japanese N5 words have example sentences. All Korean words have one.
 - Korean stroke diagrams are simplified geometric shapes written for this app, not calligraphic references.

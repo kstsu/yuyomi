@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkData, createRequester, MainNotReady, parseMiniRequest, parseMiniResponse, waitForMain, type MiniRequest, type Transport } from './miniProtocol';
+import { checkData, createRequester, MainNotReady, parseMiniRequest, parseMiniResponse, rateCard, waitForMain, type MiniRequest, type Transport } from './miniProtocol';
 
 const intervals = { 1: '1m', 2: '6m', 3: '10m', 4: '4d' };
-const card = { id: 'v:v5-1', front: '水', word: '水', reading: 'みず', meaning: 'water', speak: 'みず', intervals };
+const card = { due: '2026-12-01T10:00:00.000Z', id: 'v:v5-1', front: '水', word: '水', reading: 'みず', meaning: 'water', speak: 'みず', intervals };
 const hello = { lang: 'ja', ttsLocale: 'ja-JP', settings: {}, due: [card], dueTotal: 1 };
 
 describe('parseMiniRequest', () => {
   it('accepts each well-formed request', () => {
     expect(parseMiniRequest({ id: 'a', kind: 'hello' })).toEqual({ id: 'a', kind: 'hello' });
-    expect(parseMiniRequest({ id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-12', grade: 3 })).toEqual({ id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-12', grade: 3 });
+    expect(parseMiniRequest({ id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-12', due: 'd', grade: 3 })).toEqual({ id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-12', due: 'd', grade: 3 });
     expect(parseMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' })).toEqual({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' });
     expect(parseMiniRequest({ id: 'a', kind: 'has', lang: 'ja', cardIds: ['k:水', 'v:v4-3'] })).toEqual({ id: 'a', kind: 'has', lang: 'ja', cardIds: ['k:水', 'v:v4-3'] });
   });
@@ -21,9 +21,10 @@ describe('parseMiniRequest', () => {
     const bad: unknown[] = [
       null, 'hello', [], { kind: 'hello' }, { id: '', kind: 'hello' }, { id: 'x'.repeat(65), kind: 'hello' },
       { id: 'a', kind: 'delete' },
-      { id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', grade: 5 },
-      { id: 'a', kind: 'rate', lang: 'fr', cardId: 'v:v5-1', grade: 3 },
-      { id: 'a', kind: 'rate', lang: 'ja', cardId: '__proto__', grade: 3 },
+      { id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', due: 'd', grade: 5 },
+      { id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', grade: 3 },
+      { id: 'a', kind: 'rate', lang: 'fr', cardId: 'v:v5-1', due: 'd', grade: 3 },
+      { id: 'a', kind: 'rate', lang: 'ja', cardId: '__proto__', due: 'd', grade: 3 },
       { id: 'a', kind: 'add', lang: 'ja', cardId: 'v:k1-1' },
       { id: 'a', kind: 'add', lang: 'ko', cardId: 'k:水' },
       { id: 'a', kind: 'has', lang: 'ja', cardIds: 'v:v5-1' },
@@ -93,7 +94,7 @@ describe('createRequester', () => {
   it('passes on the main window\'s error message', async () => {
     const { transport } = fakeTransport((req) => ({ id: req.id, ok: false, error: 'This card is no longer in your flashcards.' }));
     const r = createRequester(transport);
-    await expect(r.request({ kind: 'rate', lang: 'ja', cardId: 'v:v5-1', grade: 3 })).rejects.toThrow('This card is no longer in your flashcards.');
+    await expect(r.request({ kind: 'rate', lang: 'ja', cardId: 'v:v5-1', due: 'd', grade: 3 })).rejects.toThrow('This card is no longer in your flashcards.');
   });
 
   it('rejects an answer with the wrong shape', async () => {
@@ -137,5 +138,74 @@ describe('waitForMain', () => {
     await vi.advanceTimersByTimeAsync(6000);
     await assertion;
     expect(sent.length).toBe(5);
+  });
+});
+
+describe('rateCard', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const ratedCard = { ...card } as unknown as Parameters<typeof rateCard>[2];
+
+  it('sends the card\'s due time and waits longer than a hello does', async () => {
+    const { transport, sent } = fakeTransport(() => undefined);
+    const r = createRequester(transport);
+    const p = rateCard(r, 'ja', ratedCard, 3);
+    const assertion = expect(p).rejects.toBeInstanceOf(MainNotReady);
+    expect(sent[0]).toMatchObject({ kind: 'rate', cardId: 'v:v5-1', due: card.due, grade: 3 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent.filter((q) => q.kind === 'rate')).toHaveLength(1); // still waiting: 1.5 s would have given up by now
+    await vi.advanceTimersByTimeAsync(20_000);
+    await assertion;
+  });
+
+  it('after a timeout asks again and reports saved when the card has left the due list', async () => {
+    let helloCalls = 0;
+    const { transport } = fakeTransport((req) => {
+      if (req.kind === 'rate') return undefined; // the answer never arrives in time
+      helloCalls++;
+      return { id: req.id, ok: true, data: { ...hello, due: [], dueTotal: 0 } };
+    });
+    const p = rateCard(createRequester(transport), 'ja', ratedCard, 3);
+    await vi.advanceTimersByTimeAsync(8000);
+    await expect(p).resolves.toBe('saved');
+    expect(helloCalls).toBe(1);
+  });
+
+  it('reports saved when the card is still listed but moved to a new due time', async () => {
+    const { transport } = fakeTransport((req) => (req.kind === 'rate' ? undefined : { id: req.id, ok: true, data: { ...hello, due: [{ ...card, due: '2026-12-09T00:00:00.000Z' }] } }));
+    const p = rateCard(createRequester(transport), 'ja', ratedCard, 3);
+    await vi.advanceTimersByTimeAsync(8000);
+    await expect(p).resolves.toBe('saved');
+  });
+
+  it('reports not-saved only when the card is still due at the same time', async () => {
+    const { transport } = fakeTransport((req) => (req.kind === 'rate' ? undefined : { id: req.id, ok: true, data: hello }));
+    const p = rateCard(createRequester(transport), 'ja', ratedCard, 3);
+    await vi.advanceTimersByTimeAsync(8000);
+    await expect(p).resolves.toBe('not-saved');
+  });
+
+  it('a late answer to the timed-out rating is ignored and does not disturb the next request', async () => {
+    let deliver: (raw: unknown) => void = () => {};
+    let lateId = '';
+    const transport: Transport = {
+      send: async (req) => { if (req.kind === 'rate') lateId = req.id; else queueMicrotask(() => deliver({ id: req.id, ok: true, data: hello })); },
+      subscribe: (on) => { deliver = on; return () => {}; },
+    };
+    const r = createRequester(transport);
+    const p = rateCard(r, 'ja', ratedCard, 3);
+    await vi.advanceTimersByTimeAsync(8000);
+    await expect(p).resolves.toBe('not-saved');
+    // The main window finally answers the first rating: nothing waits for it any more.
+    expect(() => deliver({ id: lateId, ok: true, data: { intervals } })).not.toThrow();
+    await expect(r.request({ kind: 'hello' })).resolves.toEqual(hello);
+  });
+
+  it('throws MainNotReady when the main window stays silent for the re-check too', async () => {
+    const { transport } = fakeTransport(() => undefined);
+    const p = rateCard(createRequester(transport), 'ja', ratedCard, 3);
+    const assertion = expect(p).rejects.toBeInstanceOf(MainNotReady);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await assertion;
   });
 });

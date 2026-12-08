@@ -19,6 +19,7 @@ import { TitleBar } from './components/TitleBar';
 import { Rail } from './components/Rail';
 import { useDesktopBridge } from './desktop/useDesktopBridge';
 import { SubNav } from './components/SubNav';
+import { mirrorForBoot } from './lib/themeBoot';
 
 // Everything except the home page is split into its own chunk and fetched when first opened.
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -214,10 +215,8 @@ function useStudyTimer(page: string) {
  * Applies Settings > Appearance: "system" follows the OS (no attribute), otherwise html[data-theme] forces one.
  * The accent's derived colors are set inline on <html> (see lib/color.ts).
  */
-const THEME_BOOT_KEY = 'kotoba-theme';
-
 function useTheme() {
-  const { state, ready } = useApp();
+  const { state, ready, loadProblem } = useApp();
   const theme: Theme = state.settings.theme;
   const accent = state.settings.accent;
   const { morph, markReady } = useThemeMorph();
@@ -228,9 +227,9 @@ function useTheme() {
     morph();
     if (theme === 'system') delete root.dataset.theme;
     else root.dataset.theme = theme;
-    // Copy for theme-boot.js, which applies it before the next start paints.
-    try { localStorage.setItem(THEME_BOOT_KEY, theme); } catch { /* storage unavailable: first paint stays dark */ }
   }, [theme, ready, morph]);
+  // Copy for theme-boot.js (theme and accent), which applies it before the next start paints.
+  useEffect(() => { mirrorForBoot(localStorage, { ready, loadProblem, theme, accent }); }, [ready, loadProblem, theme, accent]);
   useEffect(() => {
     if (!ready) return;
     const root = document.documentElement;

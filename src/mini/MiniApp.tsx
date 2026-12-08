@@ -27,17 +27,28 @@ export function MiniApp() {
   const [failed, setFailed] = useState<string | null>(null);
   const shown = useRef(false);
 
+  const latest = useRef(0); // number of the newest load: an older one that finishes later is ignored
+
   const load = useCallback(() => {
+    const mine = ++latest.current;
     miniInit()
       .then(({ mode: m, appearance }) => {
+        if (mine !== latest.current) return;
         applyAppearance(appearance);
-        setMode(m ?? { mode: 'review' });
+        if (!m) { setFailed('kotoba sent a request this window does not understand. Press the shortcut again.'); return; }
+        setFailed(null);
+        setMode(m);
         setGeneration((n) => n + 1);
       })
-      .catch((e: unknown) => setFailed(String((e as Error)?.message ?? e)));
+      .catch((e: unknown) => { if (mine === latest.current) setFailed(String((e as Error)?.message ?? e)); });
   }, []);
 
-  useEffect(() => { load(); return onRefresh(load); }, [load]);
+  useEffect(() => {
+    load();
+    const stop = onRefresh(load);
+    const loads = latest;
+    return () => { loads.current++; stop(); };
+  }, [load]);
 
   // Ask Rust to show the window once the first content has painted (it starts hidden: no blank flash).
   useEffect(() => {
