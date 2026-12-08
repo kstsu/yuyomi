@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { checkStroke, samplePath, type Pt, type StrokeData } from '../lib/strokes';
+import { STROKE_SPACE, backingSize, movePoints, segmentStart, toStrokePoint } from '../lib/drawing';
 import { MotionButton } from './motion';
 
 interface Props { char: string; data: StrokeData; size?: number; onComplete?: (mistakes: number) => void }
@@ -17,15 +18,21 @@ function readPalette(el: HTMLElement): Palette {
   return p;
 }
 
-/** Re-render when the OS switches between light and dark (the app's own theme setting re-renders anyway). */
-function useSchemeChange() {
-  const [, setTick] = useState(0);
+/**
+ * Re-read the palette when the look may have changed: the OS scheme flips, or the app sets another theme or
+ * accent on <html>. A version number that changes then, so the static layer is drawn again.
+ */
+function usePaletteVersion() {
+  const [version, setVersion] = useState(0);
   useEffect(() => {
+    const bump = () => setVersion((n) => n + 1);
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const on = () => setTick((n) => n + 1);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    mq.addEventListener('change', bump);
+    const mo = new MutationObserver(bump);
+    mo.observe(document.documentElement, { attributes: true });
+    return () => { mq.removeEventListener('change', bump); mo.disconnect(); };
   }, []);
+  return version;
 }
 
 /** Draw a character stroke by stroke; each stroke is checked against the reference data. */
@@ -37,20 +44,44 @@ export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: P
   const [mistakes, setMistakes] = useState(0);
   const current = useRef<Pt[] | null>(null);
   const palette = useRef<Palette | null>(null);
-  useSchemeChange();
+  const ctx = useRef<CanvasRenderingContext2D | null>(null);
+  const rect = useRef<DOMRect | null>(null); // the canvas's box, measured once per stroke (no layout read per move)
+  const drawn = useRef(0);                    // points of the live stroke already on the canvas
+  const frame = useRef(0);
+  const paletteVersion = usePaletteVersion();
   const paths = STROKES[char] ?? [];
   const refPts = useMemo(() => paths.map((d) => samplePath(d)), [char]); // eslint-disable-line react-hooks/exhaustive-deps
-  const scale = size / 109;
+  const scale = size / STROKE_SPACE;
 
   // A different character starts a fresh attempt (state adjusted during render, not in an effect).
   const [shownChar, setShownChar] = useState(char);
   if (shownChar !== char) { setShownChar(char); setDone([]); setMistakes(0); setMsg('Draw the first stroke.'); }
 
-  const redraw = (fresh = false) => {
+  // The 2D context is made once. desynchronized lets the browser skip waiting for the compositor, which
+  // matters with the GPU off. The backing store follows devicePixelRatio, set once here, and every drawing
+  // call after it is in CSS pixels.
+  useLayoutEffect(() => {
     const c = ref.current; if (!c) return;
-    if (fresh || !palette.current) palette.current = readPalette(c.parentElement ?? c);
+    const px = backingSize(size, window.devicePixelRatio);
+    c.width = px; c.height = px;
+    const g = ctx.current ?? c.getContext('2d', { desynchronized: true });
+    if (!g) return;
+    ctx.current = g;
+    g.setTransform(px / size, 0, 0, px / size, 0, 0);
+  }, [size]);
+
+  const line = (g: CanvasRenderingContext2D, pts: Pt[], from = 0) => {
+    if (pts.length <= from) return;
+    g.beginPath(); g.moveTo(pts[from].x * scale, pts[from].y * scale);
+    for (let i = from + 1; i < pts.length; i++) g.lineTo(pts[i].x * scale, pts[i].y * scale);
+    g.stroke();
+  };
+
+  // The static layer (grid, guide, finished strokes): redrawn only when one of those changes, never per move.
+  useEffect(() => {
+    const c = ref.current, g = ctx.current; if (!c || !g) return;
+    palette.current = readPalette(c.parentElement ?? c);
     const col = palette.current;
-    const g = c.getContext('2d')!;
     g.clearRect(0, 0, size, size);
     g.strokeStyle = col.guide; g.lineWidth = 1; g.setLineDash([4, 4]);
     g.beginPath(); g.moveTo(size / 2, 0); g.lineTo(size / 2, size); g.moveTo(0, size / 2); g.lineTo(size, size / 2); g.stroke();
@@ -66,31 +97,48 @@ export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: P
     }
     g.lineWidth = 4 * scale;
     for (const s of done) { g.strokeStyle = s.ok ? col.accent : col.danger; line(g, s.pts); }
-    if (current.current) { g.strokeStyle = col.text; line(g, current.current); }
-  };
-  const line = (g: CanvasRenderingContext2D, pts: Pt[]) => {
-    if (!pts.length) return;
-    g.beginPath(); g.moveTo(pts[0].x * scale, pts[0].y * scale);
-    for (const p of pts.slice(1)) g.lineTo(p.x * scale, p.y * scale);
-    g.stroke();
-  };
-  useEffect(() => redraw(true)); // after every render: re-read the palette, the theme may have changed
+    drawn.current = 0;
+  }, [done, guide, refPts, size, scale, paletteVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toPt = (e: React.PointerEvent): Pt => {
-    const r = ref.current!.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * 109, y: ((e.clientY - r.top) / r.height) * 109 };
+  // The live stroke: only the points added since the last frame are drawn, on top of what is there.
+  const flush = () => {
+    frame.current = 0;
+    const g = ctx.current, pts = current.current, col = palette.current;
+    if (!g || !pts || !col) return;
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 4 * scale; g.strokeStyle = col.text;
+    line(g, pts, segmentStart(drawn.current));
+    drawn.current = pts.length;
   };
+  const schedule = () => { if (!frame.current) frame.current = requestAnimationFrame(flush); };
+  const cancelFrame = () => { if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
+  useEffect(() => cancelFrame, []);
+
+  /** Throw the live stroke away and put the static layer back (cancelled gesture, or a stroke too short to count). */
+  const abandon = () => { cancelFrame(); current.current = null; drawn.current = 0; setDone((d) => [...d]); };
+
   const finished = done.length >= paths.length;
 
   return (
     <div className="draw">
-      <canvas ref={ref} width={size} height={size} className="draw-canvas"
+      <canvas ref={ref} width={size} height={size} className="draw-canvas" style={{ width: size, aspectRatio: '1' }}
         aria-label={`Drawing area for ${char}`}
-        onPointerDown={(e) => { if (finished) return; ref.current!.setPointerCapture(e.pointerId); current.current = [toPt(e)]; redraw(); }}
-        onPointerMove={(e) => { if (current.current) { current.current.push(toPt(e)); redraw(); } }}
+        onPointerDown={(e) => {
+          if (finished) return;
+          ref.current!.setPointerCapture(e.pointerId);
+          rect.current = ref.current!.getBoundingClientRect();
+          current.current = [toStrokePoint(rect.current, e.clientX, e.clientY)];
+          drawn.current = 0;
+        }}
+        onPointerMove={(e) => {
+          const pts = current.current, r = rect.current;
+          if (!pts || !r) return;
+          for (const p of movePoints(e.nativeEvent)) pts.push(toStrokePoint(r, p.clientX, p.clientY));
+          schedule();
+        }}
+        onPointerCancel={abandon}
         onPointerUp={() => {
-          const pts = current.current; current.current = null;
-          if (!pts || pts.length < 2) { redraw(); return; }
+          const pts = current.current; current.current = null; cancelFrame();
+          if (!pts || pts.length < 2) { abandon(); return; }
           const i = done.length;
           const res = checkStroke(refPts[i], pts);
           const next = [...done, { pts, ok: res.ok }];
