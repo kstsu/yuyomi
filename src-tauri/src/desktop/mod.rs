@@ -174,7 +174,7 @@ struct Inner {
     /// Epoch seconds of the last nudge, reminder or quick review.
     last_prompt: Option<i64>,
     next_full_tick: i64,
-    mini_request: Option<Request>,
+    mini: mini::MiniSlot,
 }
 
 pub struct Desktop {
@@ -211,12 +211,23 @@ impl Desktop {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub fn set_mini_request(&self, r: Option<Request>) {
-        self.lock().mini_request = r;
+    /// Stores what the mini window should show next; returns the request's number.
+    pub fn set_mini_request(&self, r: Request) -> u64 {
+        self.lock().mini.set(r)
     }
 
     pub fn mini_request(&self) -> Option<Request> {
-        self.lock().mini_request.clone()
+        self.lock().mini.request().cloned()
+    }
+
+    /// Number of the newest request.
+    pub fn mini_gen(&self) -> u64 {
+        self.lock().mini.gen()
+    }
+
+    /// Forgets the request if it is number `gen` or older; a newer one is kept.
+    pub fn clear_mini_request_upto(&self, gen: u64) {
+        self.lock().mini.clear_upto(gen);
     }
 
     pub fn appearance(&self) -> Appearance {

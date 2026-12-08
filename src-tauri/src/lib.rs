@@ -158,10 +158,9 @@ pub fn run() {
             if window.label() == desktop::mini::LABEL {
                 match event {
                     WindowEvent::Focused(focused) => desktop::mini::on_focus_change(window.app_handle(), *focused),
+                    WindowEvent::CloseRequested { .. } => desktop::mini::on_close_requested(window.app_handle()),
                     // Forget what it showed (look-up text) as soon as the window is gone.
-                    WindowEvent::Destroyed if window.app_handle().get_webview_window(desktop::mini::LABEL).is_none() => {
-                        window.app_handle().state::<desktop::Desktop>().set_mini_request(None)
-                    }
+                    WindowEvent::Destroyed => desktop::mini::on_destroyed(window.app_handle()),
                     _ => {}
                 }
                 return;
