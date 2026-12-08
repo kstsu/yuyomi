@@ -41,4 +41,24 @@ describe('watchLook', () => {
     await settle();
     expect(on).not.toHaveBeenCalled();
   });
+
+  // The canvas calls watchLook, so these are the cases of a theme change reaching it (issue 6).
+  it('fires when only the theme is set on the root', async () => {
+    const on = vi.fn();
+    const stop = watchLook(root, on);
+    root.dataset.theme = 'light';
+    await settle();
+    stop();
+    expect(on).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires when the theme is removed again (follow the system)', async () => {
+    root.dataset.theme = 'dark';
+    const on = vi.fn();
+    const stop = watchLook(root, on);
+    delete root.dataset.theme;
+    await settle();
+    stop();
+    expect(on).toHaveBeenCalledTimes(1);
+  });
 });
