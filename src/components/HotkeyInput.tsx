@@ -89,7 +89,7 @@ export function HotkeyInput({ label, value, defaultValue, taken, registrationErr
         )}
       </div>
       <span className="field-help" id={helpId} aria-live="polite">
-        {recording ? 'Hold Ctrl, Alt, Shift or Win and press a letter, number or F-key. Esc cancels.' : 'Works in any app while Kotoba runs.'}
+        {recording ? 'Hold Ctrl, Alt, Shift or Win and press a letter, number or F-key. Esc cancels.' : 'Works in any app while kotoba runs.'}
       </span>
       {message && <p className="field-error" id={errId} role="alert"><WarningCircle />{message}</p>}
     </div>

@@ -30,7 +30,7 @@ pub enum Problem {
     NoSelection,
     EmptyClipboard,
     ClipboardBusy,
-    /// The clipboard held something large or unusual; Kotoba did not copy, to keep it safe.
+    /// The clipboard held something large or unusual; kotoba did not copy, to keep it safe.
     ClipboardKept,
     Unsupported,
 }
@@ -137,7 +137,7 @@ fn open_window(app: &AppHandle, placement: Placement) -> tauri::Result<()> {
         return Ok(());
     }
     let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("mini.html".into()))
-        .title("Kotoba")
+        .title("kotoba")
         .inner_size(WIDTH, HEIGHT)
         .decorations(false)
         .resizable(false)
@@ -234,7 +234,7 @@ pub fn mini_close(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-/// "Open Kotoba" from the mini window: show the main window on an allowed page and close the mini window.
+/// "Open kotoba" from the mini window: show the main window on an allowed page and close the mini window.
 #[tauri::command]
 pub fn mini_open_main(app: AppHandle, window: WebviewWindow, page: String) -> Result<(), String> {
     require_mini(&window)?;

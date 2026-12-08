@@ -41,7 +41,7 @@ impl std::fmt::Display for HotkeyError {
         match self {
             Self::Empty => write!(f, "no keys were given"),
             Self::TooLong => write!(f, "the shortcut is too long"),
-            Self::UnknownPart(p) => write!(f, "\"{p}\" is not a key Kotoba can use"),
+            Self::UnknownPart(p) => write!(f, "\"{p}\" is not a key kotoba can use"),
             Self::NoKey => write!(f, "add a letter, number or F-key"),
             Self::TwoKeys => write!(f, "use only one letter, number or F-key"),
             Self::RepeatedModifier => write!(f, "a modifier is listed twice"),

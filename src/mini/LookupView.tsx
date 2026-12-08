@@ -18,7 +18,7 @@ const PROBLEM_TEXT: Record<Problem, string> = {
   'no-selection': 'Nothing was selected. Select a word in any app, then press the hotkey again.',
   'empty-clipboard': 'The clipboard has no text. Copy a Japanese or Korean word and try again.',
   'clipboard-busy': 'Another app is using the clipboard right now. Try again in a moment.',
-  'clipboard-kept': 'Your clipboard holds something Kotoba cannot put back (like a large file or picture), so it did not copy the selection. Copy the word yourself and use Look up clipboard in the tray menu.',
+  'clipboard-kept': 'Your clipboard holds something kotoba cannot put back (like a large file or picture), so it did not copy the selection. Copy the word yourself and use Look up clipboard in the tray menu.',
   'unsupported': 'Look up is not available on this system.',
 };
 
@@ -64,20 +64,20 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
           configureSpeech(hello.settings, hello.lang, hello.ttsLocale);
           const { ids } = await r.request({ kind: 'has', lang, cardIds: found.map((e) => e.cardId) });
           if (!cancelled) setAdds(Object.fromEntries(ids.map((id) => [id, 'have' as const])));
-        }).catch((e: unknown) => console.warn('mini: could not reach Kotoba', e));
+        }).catch((e: unknown) => console.warn('mini: could not reach kotoba', e));
       })
       .catch((e: unknown) => { if (!cancelled) setLoadError(String((e as Error)?.message ?? e)); });
     return () => { cancelled = true; };
   }, [lang, mode.text, mode.candidates, connect]);
 
   const add = async (e: Entry) => {
-    if (!requester.current) { setAdds((a) => ({ ...a, [e.cardId]: { error: 'Kotoba did not answer. Open it and try again.' } })); return; }
+    if (!requester.current) { setAdds((a) => ({ ...a, [e.cardId]: { error: 'kotoba did not answer. Open it and try again.' } })); return; }
     setAdds((a) => ({ ...a, [e.cardId]: 'saving' }));
     try {
       const r = await requester.current.request({ kind: 'add', lang, cardId: e.cardId });
       setAdds((a) => ({ ...a, [e.cardId]: r.added ? 'added' : 'have' }));
       if (r.added && r.inStudy === false) setNotice('Added. Flashcards shows it once your level in Settings includes it.');
-      else if (r.added && r.inStudy === null) setNotice('Added to your other language. Switch to it in Kotoba to study it.');
+      else if (r.added && r.inStudy === null) setNotice('Added to your other language. Switch to it in kotoba to study it.');
     } catch (err) {
       setAdds((a) => ({ ...a, [e.cardId]: { error: String((err as Error)?.message ?? err) } }));
     }
@@ -88,7 +88,7 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
       <p className="mini-query" lang={lang}>{mode.text}{mode.truncated && <span className="muted small"> (shortened)</span>}</p>
       {loadError && <p className="mini-problem" role="alert"><WarningCircle />The word list could not be loaded: {loadError}</p>}
       {entries === null && !loadError && <p className="muted" role="status">Looking it up…</p>}
-      {entries?.length === 0 && <p className="muted" role="status">Kotoba does not know this word yet. Its lists cover the most common words for beginners.</p>}
+      {entries?.length === 0 && <p className="muted" role="status">kotoba does not know this word yet. Its lists cover the most common words for beginners.</p>}
       {entries && entries.length > 0 && (
         <ul className="mini-results" aria-label="Results">
           {entries.map((e, i) => {

@@ -55,7 +55,7 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
       return ok(req.id, { lang: lang.id, ttsLocale: lang.ttsLocale, settings, due: cards, dueTotal: total });
     }
     case 'rate': {
-      if (req.lang !== lang.id) return fail(req.id, 'Kotoba switched to another language. Open quick review again.');
+      if (req.lang !== lang.id) return fail(req.id, 'kotoba switched to another language. Open quick review again.');
       const stored = getProgress(state, lang.id).cards[req.cardId];
       const view = lang.cardView(req.cardId);
       if (!stored || !view) return fail(req.id, 'This card is no longer in your flashcards.');
@@ -65,7 +65,7 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
       return ok(req.id, { intervals: toIntervals(previewIntervals(review(stored, grade, now), now)) });
     }
     case 'add': {
-      if (req.lang === lang.id && !lang.cardView(req.cardId)) return fail(req.id, 'Kotoba does not know this word.');
+      if (req.lang === lang.id && !lang.cardView(req.cardId)) return fail(req.id, 'kotoba does not know this word.');
       const exists = Object.hasOwn(getProgress(state, req.lang).cards, req.cardId);
       if (!exists) {
         update((s) => updateLangProgress(s, req.lang, (p) => (Object.hasOwn(p.cards, req.cardId) ? p : { ...p, cards: { ...p.cards, [req.cardId]: newCard(now) } })));

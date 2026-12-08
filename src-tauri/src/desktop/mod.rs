@@ -411,7 +411,7 @@ pub fn autostart_get(app: AppHandle) -> Result<bool, String> {
     use tauri_plugin_autostart::ManagerExt;
     app.autolaunch().is_enabled().map_err(|e| {
         eprintln!("autostart: {e}");
-        "Windows did not say whether Kotoba starts at sign-in.".to_string()
+        "Windows did not say whether kotoba starts at sign-in.".to_string()
     })
 }
 
@@ -435,7 +435,7 @@ fn notify(app: &AppHandle, id: i32, title: &str, body: &str) {
     }
 }
 
-/// Clicking a nudge opens quick review; clicking the reminder opens Kotoba on Today.
+/// Clicking a nudge opens quick review; clicking the reminder opens kotoba on Today.
 pub fn on_notification_click(app: &AppHandle, id: Option<i32>) {
     match id {
         Some(NUDGE_ID) => quick_review(app),

@@ -18,9 +18,9 @@ pub struct LocalNow {
 pub enum CaptureError {
     /// Another app kept the clipboard open.
     Busy,
-    /// The clipboard holds more than SNAPSHOT_CAP bytes; Kotoba leaves it alone rather than lose it.
+    /// The clipboard holds more than SNAPSHOT_CAP bytes; kotoba leaves it alone rather than lose it.
     TooLarge,
-    /// The clipboard holds only data Kotoba can't copy back (e.g. GDI objects); left alone.
+    /// The clipboard holds only data kotoba can't copy back (e.g. GDI objects); left alone.
     Unrestorable,
     /// Not on Windows.
     #[cfg_attr(windows, allow(dead_code))]
@@ -301,7 +301,7 @@ mod win {
 
     /// Copies the current selection of the focused app and returns its text, then restores the clipboard.
     /// Ok(None): nothing was selected (the clipboard did not change, so it was not touched).
-    /// `owner` is Kotoba's main window (an isize so it can cross threads); it owns the restored clipboard.
+    /// `owner` is kotoba's main window (an isize so it can cross threads); it owns the restored clipboard.
     pub fn capture_selection(owner: isize) -> Result<Option<String>, CaptureError> {
         let owner = owner as HWND;
         mask_menu_keys();

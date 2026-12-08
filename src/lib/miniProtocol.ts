@@ -121,7 +121,7 @@ export function checkData<K extends keyof DataFor>(kind: K, data: unknown): Data
 
 /** Thrown when the main window did not answer in time (not started yet, or busy). */
 export class MainNotReady extends Error {
-  constructor() { super('Kotoba did not answer.'); this.name = 'MainNotReady'; }
+  constructor() { super('kotoba did not answer.'); this.name = 'MainNotReady'; }
 }
 
 /** How requests travel; the mini window plugs in Tauri events, tests plug in a fake. */
@@ -151,7 +151,7 @@ export function createRequester(transport: Transport, defaultTimeoutMs = 1500): 
     if (!res.ok) { p.reject(new Error(res.error)); return; }
     const data = checkData(p.kind, res.data);
     if (data) p.resolve(data);
-    else p.reject(new Error('Kotoba sent an answer this window does not understand.'));
+    else p.reject(new Error('kotoba sent an answer this window does not understand.'));
   });
   return {
     request(body, timeoutMs = defaultTimeoutMs) {

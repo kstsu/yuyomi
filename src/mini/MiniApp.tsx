@@ -59,7 +59,7 @@ export function MiniApp() {
     return () => { window.clearTimeout(timer); window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', bump); };
   }, []);
 
-  const title = !mode ? 'Kotoba' : mode.mode === 'review' ? 'Quick review' : 'Look up';
+  const title = !mode ? 'kotoba' : mode.mode === 'review' ? 'Quick review' : 'Look up';
   return (
     <div className="mini">
       <header className="mini-bar" data-tauri-drag-region>

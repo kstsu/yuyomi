@@ -4,7 +4,7 @@ import { isTauri } from './env';
 
 export { isTauri };
 
-// Kept from before the app was renamed to Kotoba: this key names the saved progress (and its backup and corrupt
+// Kept from before the app was renamed to kotoba: this key names the saved progress (and its backup and corrupt
 // copies below), so changing it would make existing users lose their data.
 const KEY = 'learn-japanese-state';
 const BACKUP_KEY = `${KEY}.backup`;

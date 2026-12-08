@@ -43,7 +43,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        setView({ kind: 'failed', message: e instanceof MainNotReady ? 'Kotoba is still starting or did not answer.' : String((e as Error)?.message ?? e) });
+        setView({ kind: 'failed', message: e instanceof MainNotReady ? 'kotoba is still starting or did not answer.' : String((e as Error)?.message ?? e) });
       });
     return () => { cancelled = true; };
   }, [connect, attempt]);
@@ -63,7 +63,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
       const next = view.hello.due[view.index + 1];
       setView(next ? { ...view, index: view.index + 1, shown: false, card: next } : { kind: 'done', hello: view.hello, reviewed: view.index + 1 });
     } catch (e) {
-      setError(e instanceof MainNotReady ? 'Kotoba did not answer, so this rating was not saved. Try again.' : String((e as Error)?.message ?? e));
+      setError(e instanceof MainNotReady ? 'kotoba did not answer, so this rating was not saved. Try again.' : String((e as Error)?.message ?? e));
     } finally {
       setBusy(false);
     }
@@ -104,7 +104,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
         <p className="mini-problem" role="alert"><WarningCircle />{view.message}</p>
         <div className="row center">
           <MotionButton className="btn small" onClick={() => { setView({ kind: 'connecting' }); setAttempt((n) => n + 1); }}>Try again</MotionButton>
-          <MotionButton className="btn small ghost" onClick={() => openMain('flashcards')}>Open Kotoba</MotionButton>
+          <MotionButton className="btn small ghost" onClick={() => openMain('flashcards')}>Open kotoba</MotionButton>
         </div>
       </div>
     );
@@ -117,9 +117,9 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
         <Reveal className="mini-done">
           <SealCheck className="mini-done-icon" />
           <p className="mini-done-title">{view.reviewed === 0 ? 'All caught up' : `${view.reviewed} ${view.reviewed === 1 ? 'card' : 'cards'} reviewed`}</p>
-          <p className="muted small">{view.reviewed === 0 ? 'Nothing is due right now.' : more > 0 ? `${more} more due in Kotoba.` : 'That was everything due.'}</p>
+          <p className="muted small">{view.reviewed === 0 ? 'Nothing is due right now.' : more > 0 ? `${more} more due in kotoba.` : 'That was everything due.'}</p>
         </Reveal>
-        {more > 0 && view.reviewed > 0 && <MotionButton className="btn small" onClick={() => openMain('flashcards')}>Keep going in Kotoba</MotionButton>}
+        {more > 0 && view.reviewed > 0 && <MotionButton className="btn small" onClick={() => openMain('flashcards')}>Keep going in kotoba</MotionButton>}
       </div>
     );
   }

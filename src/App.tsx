@@ -61,7 +61,7 @@ function Shell() {
   useTheme();
   return (
     <div className="window">
-      <TitleBar title="Kotoba" />
+      <TitleBar title="kotoba" />
       {ready ? <Body /> : <ShellSkeleton />}
     </div>
   );

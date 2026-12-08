@@ -43,7 +43,7 @@ fn build_tray(app: &App) -> tauri::Result<()> {
     let sep = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&study, &quick, &lookup, &sep, &open, &quit])?;
     let mut tray = TrayIconBuilder::with_id("main-tray")
-        .tooltip("Kotoba")
+        .tooltip("kotoba")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
