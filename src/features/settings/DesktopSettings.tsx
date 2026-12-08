@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../../lib/store';
 import type { Settings } from '../../lib/types';
-import { clampNum } from '../../lib/defaults';
 import { isTauri } from '../../lib/env';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY } from '../../lib/hotkeys';
 import { useHotkeyReport } from '../../desktop/hotkeyStatus';
 import { HotkeyInput } from '../../components/HotkeyInput';
+import { NumberInput } from '../../components/NumberInput';
 import { WarningCircle } from '../../components/icons';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -15,8 +15,6 @@ export function DesktopSettings() {
   const { state, update } = useApp();
   const s = state.settings;
   const set = (patch: Partial<Settings>) => update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
-  const setNum = (key: 'nudgesMaxPerDay' | 'nudgesGapMinutes', raw: string, min: number, max: number) =>
-    set({ [key]: Math.round(clampNum(raw, min, max, s[key])) });
   const setTime = (key: 'quietStart' | 'quietEnd', v: string) => { if (TIME_RE.test(v)) set({ [key]: v }); };
   const report = useHotkeyReport();
   const desktop = isTauri();
@@ -65,12 +63,12 @@ export function DesktopSettings() {
       <label className="check"><input type="checkbox" checked={s.nudgesEnabled} disabled={!desktop} onChange={(e) => set({ nudgesEnabled: e.target.checked })} /> Nudge me when cards are due</label>
       <div className="fields">
         <label className="field"><span className="field-label">At most per day</span>
-          <input type="number" min={1} max={12} value={s.nudgesMaxPerDay} disabled={!desktop || !s.nudgesEnabled}
-            onChange={(e) => setNum('nudgesMaxPerDay', e.target.value, 1, 12)} aria-describedby="h-nudge-max" />
+          <NumberInput min={1} max={12} value={s.nudgesMaxPerDay} disabled={!desktop || !s.nudgesEnabled}
+            onCommit={(n) => set({ nudgesMaxPerDay: n })} aria-describedby="h-nudge-max" />
           <span className="field-help" id="h-nudge-max">From 1 to 12</span></label>
         <label className="field"><span className="field-label">Minutes between nudges</span>
-          <input type="number" min={15} max={720} step={15} value={s.nudgesGapMinutes} disabled={!desktop || !s.nudgesEnabled}
-            onChange={(e) => setNum('nudgesGapMinutes', e.target.value, 15, 720)} aria-describedby="h-nudge-gap" />
+          <NumberInput min={15} max={720} step={15} value={s.nudgesGapMinutes} disabled={!desktop || !s.nudgesEnabled}
+            onCommit={(n) => set({ nudgesGapMinutes: n })} aria-describedby="h-nudge-gap" />
           <span className="field-help" id="h-nudge-gap">From 15 to 720</span></label>
         <label className="field"><span className="field-label">Quiet from</span>
           <input type="time" value={s.quietStart} disabled={!desktop || !s.nudgesEnabled} onChange={(e) => setTime('quietStart', e.target.value)} aria-describedby="h-quiet" /></label>

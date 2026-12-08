@@ -73,7 +73,8 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.code === 'Space' || e.key === 'Enter') {
+      // e.key as well as e.code: keys sent by other software (macro tools, remote desktop) can arrive without a code.
+      if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
         if (view.kind !== 'review' || view.shown) return;
         e.preventDefault();
         reveal();
