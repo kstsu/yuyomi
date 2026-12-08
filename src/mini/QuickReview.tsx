@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MainNotReady, waitForMain, type Grade, type HelloData, type MiniCard, type Requester } from '../lib/miniProtocol';
+import { MainNotReady, rateCard, waitForMain, type Grade, type HelloData, type MiniCard, type Requester } from '../lib/miniProtocol';
 import { playSound, setSoundConfig } from '../lib/sounds';
 import { MotionButton, Reveal } from '../components/motion';
 import { SealCheck, SpeakerHigh, WarningCircle } from '../components/icons';
@@ -25,7 +25,8 @@ const frontSize = (s: string) => { const n = [...s].length; return n <= 3 ? '' :
 
 export function QuickReview({ connect }: { connect: () => Promise<Requester> }) {
   const [view, setView] = useState<View>({ kind: 'connecting' });
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); // for the disabled look of the buttons
+  const rating = useRef(false); // the guard itself: a ref, so two quick key presses cannot both pass before a re-render
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const requester = useRef<Requester | null>(null);
@@ -54,20 +55,27 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
   }, [view]);
 
   const rate = useCallback(async (g: Grade) => {
-    if (view.kind !== 'review' || !view.shown || busy || !requester.current) return;
+    if (view.kind !== 'review' || !view.shown || rating.current || !requester.current) return;
+    rating.current = true;
     setBusy(true);
     setError(null);
     try {
-      await requester.current.request({ kind: 'rate', lang: view.hello.lang, cardId: view.card.id, grade: g });
+      const outcome = await rateCard(requester.current, view.hello.lang, view.card, g);
+      if (outcome === 'not-saved') {
+        setError('kotoba was slow to answer and this rating was not saved. Try again.');
+        return;
+      }
       playSound(g === 1 ? 'wrong' : 'correct');
       const next = view.hello.due[view.index + 1];
       setView(next ? { ...view, index: view.index + 1, shown: false, card: next } : { kind: 'done', hello: view.hello, reviewed: view.index + 1 });
     } catch (e) {
-      setError(e instanceof MainNotReady ? 'kotoba did not answer, so this rating was not saved. Try again.' : String((e as Error)?.message ?? e));
+      // Silent main window: unknown whether it was saved. Trying again is safe, a repeat of a saved rating is ignored.
+      setError(e instanceof MainNotReady ? 'kotoba did not answer, so this rating may not be saved. Try again.' : String((e as Error)?.message ?? e));
     } finally {
+      rating.current = false;
       setBusy(false);
     }
-  }, [view, busy]);
+  }, [view]);
 
   // Space shows the answer, 1 to 4 rate it (Esc is handled by the window).
   useEffect(() => {
