@@ -136,6 +136,22 @@ struct Slot {
     error: Option<String>,
 }
 
+/// Pauses of the hotkeys while Settings records new keys. A count rather than a flag: each pause is matched by
+/// one resume, and the two may arrive in either order (async commands, React running an effect twice), so the
+/// hotkeys come back once every pause has been resumed instead of whichever call arrived last winning.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct PauseCount(i32);
+
+impl PauseCount {
+    fn apply(&mut self, paused: bool) {
+        self.0 = if paused { self.0.saturating_add(1) } else { self.0.saturating_sub(1) };
+    }
+
+    fn is_paused(self) -> bool {
+        self.0 > 0
+    }
+}
+
 #[derive(Default)]
 struct Inner {
     configured: bool,
@@ -145,7 +161,7 @@ struct Inner {
     appearance: Appearance,
     quick: Slot,
     lookup: Slot,
-    paused: bool,
+    pause: PauseCount,
     due_at: Vec<i64>,
     status_day: String,
     reviews_today: u32,
@@ -260,7 +276,7 @@ fn apply_hotkeys(app: &AppHandle) -> HotkeyReport {
     for which in [Action::QuickReview, Action::Lookup] {
         let (registered, target) = {
             let mut inner = desktop.lock();
-            let paused = inner.paused;
+            let paused = inner.pause.is_paused();
             let slot = if which == Action::QuickReview { &mut inner.quick } else { &mut inner.lookup };
             let target = if slot.enabled && !paused { slot.desired } else { None };
             if slot.registered == target {
@@ -358,28 +374,32 @@ pub fn lookup(app: &AppHandle, from_selection: bool) {
 /// Settings from the main webview. Hotkeys are (re-)registered live; the report says which ones failed.
 #[tauri::command]
 pub async fn desktop_configure(app: AppHandle, config: DesktopConfig) -> Result<HotkeyReport, String> {
-    {
-        let desktop = app.state::<Desktop>();
-        let mut inner = desktop.lock();
-        plan_hotkeys(&mut inner, &config.quick_review, &config.lookup);
-        let n = &config.nudges;
-        inner.nudges = NudgeSettings {
-            enabled: n.enabled,
-            max_per_day: n.max_per_day,
-            gap_minutes: n.gap_minutes,
-            quiet_start: nudge::parse_hhmm(&n.quiet_start).unwrap_or(22 * 60),
-            quiet_end: nudge::parse_hhmm(&n.quiet_end).unwrap_or(8 * 60),
-        }
-        .clamped();
-        let r = &config.reminder;
-        inner.reminder = nudge::parse_hhmm(&r.time).map(|minute| ReminderSettings { enabled: r.enabled, minute, goal_reviews: r.goal_reviews.max(1) });
-        inner.reminder_goal_minutes = r.goal_minutes.clamp(1, 240);
-        inner.appearance = config.appearance.validated();
-        inner.configured = true;
-        inner.reminder_check_soon = true;
-    }
+    apply_config(&mut app.state::<Desktop>().lock(), config);
     app.state::<Desktop>().wake.notify_one();
     Ok(apply_hotkeys(&app))
+}
+
+/// Takes over the settings from the main window (hotkeys are registered by the caller).
+fn apply_config(inner: &mut Inner, config: DesktopConfig) {
+    plan_hotkeys(inner, &config.quick_review, &config.lookup);
+    // The main window sends its settings when it (re)loads: a pause left over from a page that reloaded while
+    // recording keys would otherwise keep the hotkeys off until kotoba restarts.
+    inner.pause = PauseCount::default();
+    let n = &config.nudges;
+    inner.nudges = NudgeSettings {
+        enabled: n.enabled,
+        max_per_day: n.max_per_day,
+        gap_minutes: n.gap_minutes,
+        quiet_start: nudge::parse_hhmm(&n.quiet_start).unwrap_or(22 * 60),
+        quiet_end: nudge::parse_hhmm(&n.quiet_end).unwrap_or(8 * 60),
+    }
+    .clamped();
+    let r = &config.reminder;
+    inner.reminder = nudge::parse_hhmm(&r.time).map(|minute| ReminderSettings { enabled: r.enabled, minute, goal_reviews: r.goal_reviews.max(1) });
+    inner.reminder_goal_minutes = r.goal_minutes.clamp(1, 240);
+    inner.appearance = config.appearance.validated();
+    inner.configured = true;
+    inner.reminder_check_soon = true;
 }
 
 /// Due times and today's reviews from the main webview, sent when they change.
@@ -399,10 +419,11 @@ pub fn desktop_status(state: tauri::State<'_, Desktop>, mut status: StudyStatus)
     state.wake.notify_one();
 }
 
-/// Turns the hotkeys off while Settings records new keys (so pressing the current keys reaches the page).
+/// Turns the hotkeys off while Settings records new keys (so pressing the current keys reaches the page). Each
+/// `paused: true` must be matched by one `paused: false`; see PauseCount.
 #[tauri::command]
 pub async fn hotkeys_pause(app: AppHandle, paused: bool) -> Result<HotkeyReport, String> {
-    app.state::<Desktop>().lock().paused = paused;
+    app.state::<Desktop>().lock().pause.apply(paused);
     Ok(apply_hotkeys(&app))
 }
 
@@ -592,6 +613,44 @@ mod tests {
         let mut inner = Inner::default();
         plan_hotkeys(&mut inner, &cfg(false, "nonsense"), &cfg(false, ""));
         assert_eq!(report(&inner), HotkeyReport::default());
+    }
+
+    #[test]
+    fn hotkeys_resume_once_every_pause_is_resumed() {
+        let mut p = PauseCount::default();
+        p.apply(true);
+        p.apply(true); // an effect run twice
+        p.apply(false);
+        assert!(p.is_paused());
+        p.apply(false);
+        assert!(!p.is_paused());
+    }
+
+    #[test]
+    fn a_resume_arriving_before_its_pause_leaves_the_hotkeys_on() {
+        let mut p = PauseCount::default();
+        p.apply(false);
+        p.apply(true);
+        assert!(!p.is_paused());
+    }
+
+    fn config() -> DesktopConfig {
+        DesktopConfig {
+            quick_review: cfg(true, "Ctrl+Alt+K"),
+            lookup: cfg(true, "Ctrl+Alt+L"),
+            nudges: NudgeConfig { enabled: true, max_per_day: 3, gap_minutes: 60, quiet_start: "22:00".into(), quiet_end: "08:00".into() },
+            reminder: ReminderConfig { enabled: true, time: "19:00".into(), goal_reviews: 20, goal_minutes: 10 },
+            appearance: Appearance::default(),
+        }
+    }
+
+    #[test]
+    fn configure_clears_a_pause_left_over_from_a_reload() {
+        let mut inner = Inner::default();
+        inner.pause.apply(true);
+        apply_config(&mut inner, config());
+        assert!(!inner.pause.is_paused());
+        assert!(inner.configured);
     }
 
     #[test]
