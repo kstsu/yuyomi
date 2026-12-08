@@ -5,8 +5,9 @@
  * near-black ink; dark theme is ink-black paper (never #000) with off-white text. Neutrals come from one
  * cool-gray family.
  *
- * Theme: colors are written as light-dark(light, dark). The page follows the operating system by default
- * (color-scheme: light dark); Settings > Appearance sets html[data-theme] to force one scheme.
+ * Theme: colors are written as light-dark(light, dark). The page follows the operating system
+ * (color-scheme: light dark) only when the choice is "Match my computer"; Settings > Appearance sets html[data-theme] to force
+ * one scheme. New installs start in Dark, and index.html carries data-theme="dark" so the first paint is dark.
  *
  * Accent: the user can pick another accent in Settings > Appearance. src/lib/color.ts derives the accent-*
  * values below for any color (AA text, 3:1 fills, black or white text on fills) and sets them inline on <html>.

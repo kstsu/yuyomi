@@ -72,13 +72,14 @@ describe('normalizeState', () => {
     expect(s.showRomaji).toBe(true);
     expect(s.voices).toEqual({ ja: 4, ko: 0 });
     expect(s.onboarded).toBe(true);
-    expect(s.theme).toBe('system');
+    expect(s.theme).toBe('dark');
   });
 
   it('keeps a valid theme choice', () => {
     expect(normalizeState({ settings: { theme: 'light' } }).settings.theme).toBe('light');
     expect(normalizeState({ settings: { theme: 'dark' } }).settings.theme).toBe('dark');
-    expect(normalizeState({ settings: {} }).settings.theme).toBe('system');
+    expect(normalizeState({ settings: { theme: 'system' } }).settings.theme).toBe('system');
+    expect(normalizeState({ settings: {} }).settings.theme).toBe('dark');
   });
 
   it('accepts a partial state and ignores unknown languages', () => {

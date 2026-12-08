@@ -23,7 +23,7 @@ export function defaultState(): AppState {
       audioSource: 'auto',
       voices: { ja: 0, ko: 0 },
       onboarded: false,
-      theme: 'system',
+      theme: 'dark',
       accent: DEFAULT_ACCENT,
       heatmapStyle: 'stamps',
       sounds: true,
