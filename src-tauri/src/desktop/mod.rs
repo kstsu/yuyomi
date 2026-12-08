@@ -445,11 +445,13 @@ pub fn on_notification_click(app: &AppHandle, id: Option<i32>) {
 }
 
 /// How long to sleep and whether the wake-up is a full tick (nudges) or only a reminder check.
+/// The next full tick is never more than TICK_SECS away: if the clock was set back, a tick planned by the old
+/// time would otherwise be hours ahead and nudges would stop until then.
 fn plan_wake(inner: &mut Inner, now: i64, minute_of_day: u32, today: &str) -> (u64, bool) {
-    if inner.next_full_tick == 0 {
+    if inner.next_full_tick == 0 || inner.next_full_tick > now + TICK_SECS {
         inner.next_full_tick = now + TICK_SECS;
     }
-    let until_full = (inner.next_full_tick - now).max(0);
+    let until_full = (inner.next_full_tick - now).clamp(0, TICK_SECS);
     let reminder = inner.reminder.filter(|r| r.enabled && inner.reminder_sent_on.as_deref() != Some(today));
     let until_reminder = reminder.and_then(|r| {
         if inner.reminder_check_soon {
@@ -635,5 +637,23 @@ mod tests {
         assert_eq!(plan_wake(&mut inner, 1000, 19 * 60 + 5, "d"), (2, false));
         inner.reminder_sent_on = Some("d".into());
         assert_eq!(plan_wake(&mut inner, 1000, 19 * 60 + 5, "d"), (TICK_SECS as u64, true));
+    }
+
+    #[test]
+    fn a_clock_set_back_never_delays_the_next_tick_past_one_interval() {
+        let mut inner = Inner { next_full_tick: 100_000 + TICK_SECS, ..Inner::default() };
+        // The clock jumps back three hours.
+        let now = 100_000 - 3 * 3600;
+        assert_eq!(plan_wake(&mut inner, now, 600, "d"), (TICK_SECS as u64, true));
+        assert_eq!(inner.next_full_tick, now + TICK_SECS);
+    }
+
+    #[test]
+    fn a_tick_already_due_wakes_at_once() {
+        let mut inner = Inner { next_full_tick: 900, ..Inner::default() };
+        assert_eq!(plan_wake(&mut inner, 1000, 600, "d"), (0, true));
+        // A tick inside the interval is kept as planned.
+        inner.next_full_tick = 1100;
+        assert_eq!(plan_wake(&mut inner, 1000, 600, "d"), (100, true));
     }
 }
