@@ -56,7 +56,7 @@ describe('MiniApp loading', () => {
     const slow = deferred<Init>();
     native.miniInit.mockReturnValueOnce(slow.promise);
     render(<MiniApp />);
-    native.miniInit.mockResolvedValueOnce({ mode: { mode: 'lookupProblem', problem: 'no-selection' }, appearance } satisfies Init);
+    native.miniInit.mockResolvedValueOnce({ mode: { mode: 'lookupProblem', problem: 'no-selection', notice: null }, appearance } satisfies Init);
     await act(async () => { native.refresh?.(); });
     expect(await screen.findByText('lookup screen')).toBeTruthy();
     await act(async () => { slow.resolve({ mode: { mode: 'review' }, appearance }); });
