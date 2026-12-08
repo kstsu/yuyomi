@@ -6,6 +6,7 @@
 //! opens the mini window and runs one coarse timer for notifications, so no JavaScript interval keeps the hidden
 //! renderer busy.
 
+mod capture;
 pub mod deinflect;
 pub mod hotkey;
 pub mod mini;
@@ -13,7 +14,7 @@ pub mod nudge;
 mod platform;
 pub mod selection;
 
-use mini::{Placement, Problem, Request};
+use mini::{Notice, Placement, Problem, Request};
 use nudge::{NudgeSettings, ReminderDecision, ReminderSettings};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -337,10 +338,12 @@ pub fn quick_review(app: &AppHandle) {
 }
 
 /// What the look-up window should show for a capture result. Pure, for tests.
-pub fn lookup_request(result: Result<Option<String>, platform::CaptureError>, from_selection: bool) -> Request {
+pub fn lookup_request(captured: platform::Captured, from_selection: bool) -> Request {
     use platform::CaptureError as E;
+    let restore_notice = captured.restore_failed.then_some(Notice::ClipboardNotRestored);
     let nothing = if from_selection { Problem::NoSelection } else { Problem::EmptyClipboard };
-    match result {
+    let problem = |problem| Request::LookupProblem { problem, notice: restore_notice };
+    match captured.text {
         Ok(Some(raw)) => match selection::sanitize(&raw) {
             Some(q) => {
                 let lang = selection::detect(&q.text);
@@ -349,14 +352,14 @@ pub fn lookup_request(result: Result<Option<String>, platform::CaptureError>, fr
                     Some(selection::Lang::Ko) => deinflect::korean(&q.text),
                     None => Vec::new(),
                 };
-                Request::Lookup { text: q.text, truncated: q.truncated, lang, candidates }
+                Request::Lookup { text: q.text, truncated: q.truncated, lang, candidates, notice: restore_notice }
             }
-            None => Request::LookupProblem { problem: nothing },
+            None => problem(nothing),
         },
-        Ok(None) => Request::LookupProblem { problem: nothing },
-        Err(E::Busy) => Request::LookupProblem { problem: Problem::ClipboardBusy },
-        Err(E::TooLarge | E::Unrestorable) => Request::LookupProblem { problem: Problem::ClipboardKept },
-        Err(E::Unsupported) => Request::LookupProblem { problem: Problem::Unsupported },
+        Ok(None) => problem(nothing),
+        Err(E::Busy) => problem(Problem::ClipboardBusy),
+        Err(E::TooLarge | E::Unrestorable) => problem(Problem::ClipboardKept),
+        Err(E::Unsupported) => problem(Problem::Unsupported),
     }
 }
 
@@ -372,11 +375,20 @@ pub fn lookup(app: &AppHandle, from_selection: bool) {
     #[cfg(not(windows))]
     let owner = 0isize;
     let app = app.clone();
+    let placement = cursor.map_or(Placement::Corner, Placement::NearCursor);
     tauri::async_runtime::spawn_blocking(move || {
-        let result = if from_selection { platform::capture_selection(owner) } else { platform::read_clipboard_text(owner) };
+        let (captured, late) = if from_selection {
+            platform::capture_selection(owner)
+        } else {
+            (platform::Captured::plain(platform::read_clipboard_text(owner)), None)
+        };
+        // A newer look-up may start while this one still watches for a late copy (platform.rs coordinates them).
         app.state::<Desktop>().lookup_busy.store(false, Ordering::SeqCst);
-        let request = lookup_request(result, from_selection);
-        mini::open(&app, request, cursor.map_or(Placement::Corner, Placement::NearCursor));
+        mini::open(&app, lookup_request(captured, from_selection), placement);
+        // The copy came after all (a slow app): show it, now that the user's clipboard is back.
+        if let Some(captured) = late.and_then(platform::LateCopy::wait) {
+            mini::open(&app, lookup_request(captured, true), placement);
+        }
     });
 }
 
@@ -672,26 +684,48 @@ mod tests {
         assert_eq!((a.theme.as_str(), a.accent.as_str(), a.language.as_str()), ("dark", "#aabbcc", "ko"));
     }
 
+    fn captured(text: Result<Option<String>, platform::CaptureError>) -> platform::Captured {
+        platform::Captured::plain(text)
+    }
+
+    fn problem(problem: Problem) -> Request {
+        Request::LookupProblem { problem, notice: None }
+    }
+
     #[test]
     fn lookup_requests_from_capture_results() {
-        match lookup_request(Ok(Some("  「食べました」 ".into())), true) {
-            Request::Lookup { text, lang, candidates, truncated } => {
+        match lookup_request(captured(Ok(Some("  「食べました」 ".into()))), true) {
+            Request::Lookup { text, lang, candidates, truncated, notice } => {
                 assert_eq!(text, "食べました");
                 assert_eq!(lang, Some(selection::Lang::Ja));
                 assert!(candidates.iter().any(|c| c == "食べる"));
                 assert!(!truncated);
+                assert_eq!(notice, None);
             }
             other => panic!("{other:?}"),
         }
-        assert_eq!(lookup_request(Ok(None), true), Request::LookupProblem { problem: Problem::NoSelection });
-        assert_eq!(lookup_request(Ok(Some("\u{200B} ".into())), false), Request::LookupProblem { problem: Problem::EmptyClipboard });
-        assert_eq!(lookup_request(Err(platform::CaptureError::TooLarge), true), Request::LookupProblem { problem: Problem::ClipboardKept });
-        assert_eq!(lookup_request(Err(platform::CaptureError::Busy), true), Request::LookupProblem { problem: Problem::ClipboardBusy });
-        match lookup_request(Ok(Some("water".into())), false) {
+        assert_eq!(lookup_request(captured(Ok(None)), true), problem(Problem::NoSelection));
+        assert_eq!(lookup_request(captured(Ok(Some("\u{200B} ".into()))), false), problem(Problem::EmptyClipboard));
+        assert_eq!(lookup_request(captured(Err(platform::CaptureError::TooLarge)), true), problem(Problem::ClipboardKept));
+        assert_eq!(lookup_request(captured(Err(platform::CaptureError::Busy)), true), problem(Problem::ClipboardBusy));
+        match lookup_request(captured(Ok(Some("water".into()))), false) {
             Request::Lookup { lang, candidates, .. } => assert!(lang.is_none() && candidates.is_empty()),
             other => panic!("{other:?}"),
         }
     }
+
+    #[test]
+    fn a_clipboard_that_was_not_put_back_is_reported() {
+        let lost = |text| platform::Captured { restore_failed: true, ..captured(text) };
+        match lookup_request(lost(Ok(Some("食べる".into()))), true) {
+            Request::Lookup { notice, .. } => assert_eq!(notice, Some(Notice::ClipboardNotRestored)),
+            other => panic!("{other:?}"),
+        }
+        let busy = lookup_request(lost(Err(platform::CaptureError::Busy)), true);
+        assert_eq!(busy, Request::LookupProblem { problem: Problem::ClipboardBusy, notice: Some(Notice::ClipboardNotRestored) });
+        assert_eq!(lookup_request(lost(Ok(None)), true), Request::LookupProblem { problem: Problem::NoSelection, notice: Some(Notice::ClipboardNotRestored) });
+    }
+
 
     #[test]
     fn wakes_for_the_reminder_before_the_next_full_tick() {

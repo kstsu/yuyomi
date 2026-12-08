@@ -38,12 +38,20 @@ pub enum Problem {
     Unsupported,
 }
 
+/// Something the user should know besides the result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Notice {
+    /// The user's clipboard could not be put back after the copy; it now holds the selection.
+    ClipboardNotRestored,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "mode", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Request {
     Review,
-    Lookup { text: String, truncated: bool, lang: Option<Lang>, candidates: Vec<String> },
-    LookupProblem { problem: Problem },
+    Lookup { text: String, truncated: bool, lang: Option<Lang>, candidates: Vec<String>, notice: Option<Notice> },
+    LookupProblem { problem: Problem, notice: Option<Notice> },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -386,24 +394,26 @@ mod tests {
     fn a_late_close_keeps_a_newer_request() {
         let mut slot = MiniSlot::default();
         let shown = slot.set(Request::Review);
-        let newer = slot.set(Request::LookupProblem { problem: Problem::NoSelection });
+        let newer = slot.set(Request::LookupProblem { problem: Problem::NoSelection, notice: None });
         assert!(newer > shown);
         slot.clear_upto(shown);
-        assert_eq!(slot.request(), Some(&Request::LookupProblem { problem: Problem::NoSelection }));
+        assert_eq!(slot.request(), Some(&Request::LookupProblem { problem: Problem::NoSelection, notice: None }));
         slot.clear_upto(newer);
         assert_eq!(slot.request(), None);
     }
 
     #[test]
     fn requests_serialize_for_the_page() {
-        let r = Request::Lookup { text: "食べた".into(), truncated: false, lang: Some(Lang::Ja), candidates: vec!["食べる".into()] };
+        let r = Request::Lookup { text: "食べた".into(), truncated: false, lang: Some(Lang::Ja), candidates: vec!["食べる".into()], notice: None };
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(v["mode"], "lookup");
         assert_eq!(v["lang"], "ja");
         assert_eq!(v["candidates"][0], "食べる");
-        let p = serde_json::to_value(Request::LookupProblem { problem: Problem::NoSelection }).unwrap();
+        assert_eq!(v["notice"], serde_json::Value::Null);
+        let p = serde_json::to_value(Request::LookupProblem { problem: Problem::NoSelection, notice: Some(Notice::ClipboardNotRestored) }).unwrap();
         assert_eq!(p["mode"], "lookupProblem");
         assert_eq!(p["problem"], "no-selection");
+        assert_eq!(p["notice"], "clipboard-not-restored");
         assert_eq!(serde_json::to_value(Request::Review).unwrap()["mode"], "review");
     }
 }
