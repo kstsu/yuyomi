@@ -10,6 +10,7 @@ mod tts;
 mod whisper;
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -22,6 +23,45 @@ const MINIMIZED_ARG: &str = "--minimized";
 
 /// Set once the tray icon exists; closing the window only hides it to the tray in that case.
 struct TrayReady(AtomicBool);
+
+/// Set once Quit was chosen in the tray.
+#[derive(Default)]
+struct Quitting(AtomicBool);
+
+/// Asks the main window to write pending progress before the app exits (see src/lib/storage.ts).
+const QUIT_EVENT: &str = "app:quit-requested";
+/// Exit anyway if the main window has not confirmed by then (still loading, or not answering).
+const QUIT_SAVE_WAIT: Duration = Duration::from_secs(5);
+
+/// Tray "Quit": saving is debounced in the webview, so let it write the last change first. The main window
+/// answers with `quit_ready`; choosing Quit again, or the time limit, exits without waiting.
+fn request_quit(app: &tauri::AppHandle) {
+    if app.state::<Quitting>().0.swap(true, Ordering::SeqCst) || app.get_webview_window("main").is_none() {
+        app.exit(0);
+        return;
+    }
+    if let Err(e) = app.emit_to("main", QUIT_EVENT, ()) {
+        eprintln!("could not ask the main window to save before quitting: {e}");
+        app.exit(0);
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(QUIT_SAVE_WAIT).await;
+        eprintln!("the main window did not confirm saving in time; quitting anyway");
+        app.exit(0);
+    });
+}
+
+/// The main window has written its pending progress after a tray Quit.
+#[tauri::command]
+fn quit_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != "main" || !app.state::<Quitting>().0.load(Ordering::SeqCst) {
+        return Err("Not quitting.".into());
+    }
+    app.exit(0);
+    Ok(())
+}
 
 pub(crate) fn show_main(app: &tauri::AppHandle, route: Option<&str>) {
     if let Some(w) = app.get_webview_window("main") {
@@ -51,7 +91,7 @@ fn build_tray(app: &App) -> tauri::Result<()> {
             "quick" => desktop::quick_review(app),
             "lookup" => desktop::lookup(app, false),
             "open" => show_main(app, None),
-            "quit" => app.exit(0),
+            "quit" => request_quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -91,6 +131,7 @@ pub fn run() {
         .manage(install::Busy::default())
         .manage(tts::TtsState::default())
         .manage(TrayReady(AtomicBool::new(false)))
+        .manage(Quitting::default())
         .manage(desktop::Desktop::default())
         .manage(desktop::mini::MiniTiming::default())
         .invoke_handler(tauri::generate_handler![
@@ -112,7 +153,8 @@ pub fn run() {
             desktop::mini::mini_init,
             desktop::mini::mini_ready,
             desktop::mini::mini_close,
-            desktop::mini::mini_open_main
+            desktop::mini::mini_open_main,
+            quit_ready
         ])
         .setup(|app| {
             // Remove leftovers of interrupted downloads/installs and old temp files. Holding the

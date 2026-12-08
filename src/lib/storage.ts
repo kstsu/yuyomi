@@ -19,7 +19,7 @@ const DEBOUNCE_MS = 400;
  *    `<key>.corrupt-<timestamp>` and saving stays blocked until the user chooses (see store.tsx).
  *  - One rolling backup of the last good state is kept under `<key>.backup`.
  *  - The latest state is kept in memory, writes are serialized on one promise chain, and pending
- *    changes are flushed when the page is hidden or the window is closing.
+ *    changes are flushed when the page is hidden, the window is closing, or the app quits from the tray.
  */
 
 type StoreHandle = { get: <T>(k: string) => Promise<T | undefined>; set: (k: string, v: unknown) => Promise<void>; save: () => Promise<void> };
@@ -125,6 +125,15 @@ export function flushState(): Promise<void> {
   return chain;
 }
 
+/** Sent by Rust when Quit is chosen in the tray; it exits once `quit_ready` arrives (or after a time limit). */
+const QUIT_EVENT = 'app:quit-requested';
+
+/** Writes any pending change, waits for the write to finish, then lets the app exit. */
+export async function saveThenQuit(quit: () => Promise<unknown>): Promise<void> {
+  await flushState();
+  await quit();
+}
+
 let handlersInstalled = false;
 /** Flush on tab hide, page unload and (desktop) window close-requested / blur. Safe to call repeatedly. */
 export function installFlushHandlers(): void {
@@ -141,5 +150,10 @@ export function installFlushHandlers(): void {
       void w.listen('tauri://close-requested', flush);
       void w.listen('tauri://blur', flush);
     }).catch((e) => console.error('Could not attach window handlers', e));
+    Promise.all([import('@tauri-apps/api/event'), import('@tauri-apps/api/core')]).then(([{ listen }, { invoke }]) =>
+      listen(QUIT_EVENT, () => {
+        saveThenQuit(() => invoke('quit_ready')).catch((e) => console.error('Could not quit', e));
+      }),
+    ).catch((e) => console.error('Could not attach the quit handler', e));
   }
 }
