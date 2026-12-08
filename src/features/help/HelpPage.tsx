@@ -3,6 +3,9 @@ import { useApp, useLang } from '../../lib/store';
 import { PageHeader } from '../../components/common';
 import type { Faq } from '../../languages/types';
 import { Disclosure, MotionButton } from '../../components/motion';
+import { hotkeyParts } from '../../lib/hotkeys';
+
+const Keys = ({ hotkey }: { hotkey: string }) => <>{hotkeyParts(hotkey).map((k) => <kbd key={k}>{k}</kbd>)}</>;
 
 const GENERAL: Faq[] = [
   { q: 'How do flashcards work?', a: 'The app uses spaced repetition (the FSRS method): it shows a card again just before you are likely to forget it. After you reveal the answer, rate yourself. Again means you forgot, and the card comes back soon. Hard, Good and Easy mean you remembered, and each one pushes the next review further out: minutes, then days, then weeks. Doing your reviews every day is the most useful habit you can build.' },
@@ -15,6 +18,10 @@ const GENERAL: Faq[] = [
   { q: 'Can I save a picture of my year?', a: 'Yes. Open Record and press "Make my year poster". Pick the year and a light or dark look, then Save as PNG.' },
   { q: 'What do the levels change?', a: 'Beginner shows romanization and only the first exam level. Intermediate hides romanization, so you read the native script, and adds the next levels. Advanced lets you turn all reading help off. Change your level in Settings. The Today page tells you when you are ready to move up.' },
   { q: 'Can I practice stroke order without a mouse?', a: 'Drawing a character needs a mouse, a pen or a touch screen. The stroke order animation and its Replay button work with the keyboard alone.' },
+  { q: 'Can I review without opening the app?', a: 'Yes, while Kotoba runs (also from the system tray). Press Ctrl+Alt+K in any app and a small quick review window opens with the cards that are due. Space shows the answer, 1 to 4 rate it, Esc closes it. Ratings count exactly like the Flashcards page. Change the keys in Settings > Desktop, or use Quick review in the tray menu.' },
+  { q: 'How do I look up a word I see in another app?', a: 'Select a Japanese or Korean word anywhere (a browser, a PDF, a chat) and press Ctrl+Alt+L. Kotoba shows its reading, meaning and level, plays it, and can add it to your flashcards. To read the selection, Kotoba copies it for a moment and then puts back the text that was on your clipboard. Pictures, files and other formats it cannot hold are left alone: it then asks you to copy the word yourself and use Look up clipboard in the tray menu. Nothing you look up is saved or sent anywhere. Inflected words are traced back to their dictionary form, for example 食べました to 食べる and 먹었어요 to 먹다.' },
+  { q: 'What are gentle nudges?', a: 'An optional notification when cards are due while you are at your computer. They are off until you turn them on in Settings > Desktop. You choose how many a day (3 by default), how far apart (90 minutes) and quiet hours (22:00 to 08:00). Nudges never come while you present or use an app full screen, or while you are away from the keyboard. Clicking one opens quick review.' },
+  { q: 'Can Kotoba start when I sign in?', a: 'Yes. Turn on Start Kotoba when I sign in to Windows in Settings > Desktop. It starts quietly in the system tray, so the hotkeys, nudges and the daily reminder are ready. Opening Kotoba yourself still shows the window.' },
   { q: 'Is my data private?', a: 'Yes. Everything is stored on your computer. Nothing is sent to the internet except the downloads you start yourself (voices, recordings and the speech model). You can export a backup in Settings.' },
 ];
 
@@ -31,7 +38,7 @@ function FaqList({ items }: { items: Faq[] }) {
 }
 
 export function HelpPage() {
-  const { nav } = useApp();
+  const { nav, state } = useApp();
   const { lang } = useLang();
   return (
     <section>
@@ -53,6 +60,9 @@ export function HelpPage() {
         <dt><kbd>1</kbd><kbd>2</kbd></dt><dd>In mistakes practice: still learning, or I knew it</dd>
         <dt><kbd>Ctrl</kbd><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Open Today, Study, Grammar, Listen, Speak, Notes or Record</dd>
         <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Move between the characters in the rail</dd>
+        <dt><Keys hotkey={state.settings.quickReviewHotkey} /></dt><dd>In any app: open quick review{state.settings.quickReviewEnabled ? '' : ' (turned off in Settings)'}</dd>
+        <dt><Keys hotkey={state.settings.lookupHotkey} /></dt><dd>In any app: look up the selected word{state.settings.lookupEnabled ? '' : ' (turned off in Settings)'}</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Close the quick review or look up window</dd>
       </dl>
     </section>
   );

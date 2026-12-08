@@ -7,6 +7,7 @@ import { isTauri } from '../../lib/storage';
 import { AudioSettings } from './AudioSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import { SoundSettings } from './SoundSettings';
+import { DesktopSettings } from './DesktopSettings';
 import { ArrowCounterClockwise, Bell, CheckCircle, DownloadSimple, UploadSimple, WarningCircle } from '../../components/icons';
 import { PageHeader } from '../../components/common';
 import { MotionButton, RevealText } from '../../components/motion';
@@ -129,6 +130,7 @@ export function SettingsPage() {
         <MotionButton className="btn small" onClick={testNotification}><Bell />Send a test reminder</MotionButton>
         {notifyMsg && <p className="field-error" role="alert"><WarningCircle />{notifyMsg}</p>}
       </div>
+      <DesktopSettings />
       <AudioSettings />
       <div className="section form">
         <h2>Speech recognition</h2>
