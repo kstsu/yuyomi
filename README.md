@@ -1,6 +1,6 @@
-# Kotoba
+# kotoba
 
-Kotoba is an offline desktop app for complete beginners learning **Japanese** and **Korean**. It is built with
+kotoba is an offline desktop app for complete beginners learning **Japanese** and **Korean**. It is built with
 Tauri 2, React and TypeScript.
 
 - **Getting started**: a welcome wizard, a step-by-step learning path that says what to do today (Japanese: hiragana → katakana → words → grammar → kanji; Korean: Hangul → words → particles and endings → TOPIK I), and a help page with FAQs.
@@ -19,6 +19,7 @@ Tauri 2, React and TypeScript.
 - **Soft sounds** for right and wrong answers, card flips and the daily goal. They are synthesized in the app (no audio files) and can be turned off or made quieter in Settings → Sounds.
 - **Your accent color**: seal red by default, five more presets or any hex color, checked for contrast. System, Dark and Light themes.
 - System **tray** icon ("Study now"), a daily **reminder** notification, **levels**, and progress export and import as JSON.
+- **Desktop extras** (Windows): a quick review window on a global hotkey, look up of selected text in any app, optional gentle nudges when cards are due, and starting with Windows. See [Desktop extras](#desktop-extras).
 
 ## Getting around
 
@@ -39,6 +40,43 @@ Settings, Help and About are the small icons at the bottom of the rail, and the 
 than one page show them as a row of text links above the page.
 
 Keyboard: `Ctrl+1` to `Ctrl+7` open the seven sections, the arrow keys move between rail items, and `Tab` reaches everything.
+
+## Desktop extras
+
+These work while kotoba runs, including when it is closed to the system tray. Settings > Desktop turns each one on or
+off and changes the keys; the keys are re-registered at once, and keys Windows refuses (another app holds them) are
+reported next to the field.
+
+| Default keys | What happens |
+|---|---|
+| `Ctrl+Alt+K` | **Quick review**: a small window opens in the bottom-right corner with up to 20 due cards. `Space` shows the answer, `1` to `4` rate it, `Esc` closes. Ratings are saved exactly like on the Flashcards page. With nothing due it says "All caught up". |
+| `Ctrl+Alt+L` | **Look up**: select a Japanese or Korean word in any app and press the keys. The window opens next to the mouse with the reading, meaning, level, a play button and "Add to my cards". Inflected forms are traced back (食べました → 食べる, 먹었어요 → 먹다). |
+
+The tray menu has **Quick review** and **Look up clipboard** (looks up what is already copied, without copying anything).
+
+How look up reads the selection: on the key press only, kotoba saves the clipboard, sends `Ctrl+C` to the active app, waits
+up to 600 ms for the copy, reads at most 64 characters of text, and puts the saved clipboard back (marked so it is not added
+to clipboard history a second time). The text is shown as plain text, never saved and never logged. If the clipboard holds
+something it cannot keep safely (over 32 MB, or only formats that cannot be copied back), it does not copy at all and asks
+you to use Look up clipboard instead.
+
+**Gentle nudges** (off by default) send a notification when cards are due and you are at your computer: at most 3 a day, at
+least 90 minutes apart, never in quiet hours (22:00 to 08:00), never while you present or use an app full screen, and not
+while kotoba itself is in front. Clicking one opens quick review. They are off by default because a notification nobody
+asked for is not gentle; the daily reminder (on by default) already covers "you have not studied today", and the two share
+one clock so you never get both within the nudge gap. Nudges and the daily reminder are scheduled in Rust with one timer
+that wakes every 5 minutes at most (or exactly at the reminder time), not in the web page.
+
+**Start with Windows** (off by default) adds a Startup apps entry named kotoba that starts the app with `--minimized`:
+straight to the tray, with no window flashing up. Opening kotoba yourself still shows the window. Windows keeps this
+setting, so it is not part of the progress export.
+
+How it is built: one mini window (`mini.html`, its own small entry that does not load the app bundle) is created when needed
+and destroyed when it closes, so nothing stays in memory. The main window's store is the only writer of progress: the mini
+window asks it for due cards and sends ratings and new cards over Tauri events (`mini:request` and `mini:response`, see
+`src/lib/miniProtocol.ts`), and both sides validate every message. If the main window is still starting, the mini window
+retries for a few seconds and then offers Try again or Open kotoba. The mini window has its own capability file
+(`src-tauri/capabilities/mini.json`) with only the permissions it needs.
 
 ## Prerequisites (Windows 11)
 
@@ -97,7 +135,7 @@ Upstream sources are pinned to commit SHAs (listed in `CREDITS.md`); downloads a
 
 ## Data storage
 
-The app was renamed from "Learn Japanese" to Kotoba, but the Tauri identifier (`com.learnjapanese.desktop` in `src-tauri/tauri.conf.json`) and the storage key (`learn-japanese-state` in `src/lib/storage.ts`) keep the old name on purpose. The identifier decides the app data folder, so changing either would hide existing progress and downloaded models. (`tauri.conf.json` is plain JSON and cannot hold a comment, hence this note.)
+The app was renamed from "Learn Japanese" to kotoba, but the Tauri identifier (`com.learnjapanese.desktop` in `src-tauri/tauri.conf.json`) and the storage key (`learn-japanese-state` in `src/lib/storage.ts`) keep the old name on purpose. The identifier decides the app data folder, so changing either would hide existing progress and downloaded models. (`tauri.conf.json` is plain JSON and cannot hold a comment, hence this note.)
 
 Progress is stored by `tauri-plugin-store` in `progress.json` in the app data directory. In a plain browser it uses
 `localStorage` instead. Each language has its own SRS cards, letter stats, grammar results and daily activity
@@ -174,6 +212,12 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - progress-file validation and migration, save/load safety, audio playback races, SRS details
 - link opening, kana normalization with Whisper-style input
 - stroke checking
+- global hotkey validation and the recorder, desktop settings validation, the mini window protocol (validation, timeouts,
+  retries), the main window's answers to it (due cards, ratings, new cards), look up matching
+
+`cargo test` (in `src-tauri`) covers hotkey parsing, nudge and reminder rules (quiet hours across midnight, daily maximum,
+gap, idle and presentation states), clipboard text sanitizing and capping, script detection, Japanese and Korean
+dictionary forms, and mini window placement.
 
 ## Reporting issues
 
@@ -188,6 +232,20 @@ For questions and help, please use GitHub Discussions. The forms live in `.githu
 
 ## Known limitations
 
+- Look up copies with a simulated `Ctrl+C`. Apps running as administrator ignore it when kotoba is not elevated, and a
+  few apps map `Ctrl+C` to something else (terminals); use Look up clipboard there. The clipboard is put back with its
+  ordinary formats (text, rich text, images, file lists); app-private and handle-based formats some programs add (for
+  example parts of an Office copy) are not, so pasting afterwards may give plain text or an image instead. If nothing on
+  the clipboard could be put back, kotoba does not copy at all.
+- On keyboard layouts where `Ctrl+Alt` acts as AltGr (Polish, German and others), `Ctrl+Alt+letter` may type a character
+  instead; pick other keys in Settings > Desktop.
+- Some newer Windows apps (Notepad on Windows 11, for example) show their Alt key hints when `Ctrl+Alt` is let go. If
+  those hints are still showing, the app ignores the copy and look up finds nothing; press `Esc` and try again, or pick
+  a hotkey without Alt, such as `Ctrl+Shift+L`.
+- Windows only reports a click on a nudge while the notification is on screen; clicking it later in the notification
+  center opens kotoba instead of quick review. Nudge counts reset when the app restarts.
+- Look up covers the app's own word lists (about 1,400 Japanese words and 245 kanji, about 3,000 Korean words), not a full
+  dictionary.
 - Reminders only fire while the app is running. Closing the window hides it to the tray; use the tray menu → Quit to exit.
 - Japanese data covers N5 and N4. Korean covers NIKL grades A and B (≈TOPIK 1–4). Higher levels can be selected but add no new words yet.
 - Only about 50 Japanese N5 words have example sentences. All Korean words have one.

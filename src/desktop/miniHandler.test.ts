@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { dueCards, handleMiniRequest, type MainContext } from './miniHandler';
+import { defaultState } from '../lib/defaults';
+import { newCard, previewIntervals, Rating, review } from '../lib/srs';
+import type { AppState } from '../lib/types';
+import type { CardView, LanguageConfig } from '../languages/types';
+import { MINI_REVIEW_LIMIT, type HelloData } from '../lib/miniProtocol';
+
+const now = new Date('2026-12-08T10:00:00');
+const past = new Date('2026-12-01T10:00:00');
+
+const views: Record<string, CardView> = {
+  'v:v5-1': { front: '水', word: '水', reading: 'みず', meaning: 'water', speak: 'みず', speakKey: '水' },
+  'v:v5-2': { front: '火', word: '火', reading: 'ひ', meaning: 'fire', speak: 'ひ' },
+  'k:日': { front: '日', frontLarge: true, word: '日', reading: 'ニチ', meaning: 'day, sun', speak: 'にち' },
+};
+const lang = {
+  id: 'ja',
+  ttsLocale: 'ja-JP',
+  decks: [{ id: 'vocab', label: 'Vocabulary', cardIds: () => Object.keys(views) }],
+  cardView: (id: string) => views[id] ?? null,
+} as unknown as LanguageConfig;
+
+/** A context whose `update` applies to its own state, like the store would. */
+function setup(cards: Record<string, ReturnType<typeof newCard>> = {}) {
+  let state: AppState = defaultState();
+  state = { ...state, settings: { ...state.settings, language: 'ja' }, progress: { ...state.progress, ja: { ...state.progress.ja!, cards } } };
+  const updates: number[] = [];
+  const ctx = (): MainContext => ({ state, lang, now, update: (fn) => { state = fn(state); updates.push(1); } });
+  return { ctx, get state() { return state; }, updates };
+}
+
+describe('hello', () => {
+  it('sends due cards with their intervals, the language and the audio settings', () => {
+    const t = setup({ 'v:v5-1': newCard(past), 'k:日': newCard(past), 'v:v5-2': review(newCard(past), Rating.Easy, now) });
+    const res = handleMiniRequest({ id: 'r1', kind: 'hello' }, t.ctx());
+    expect(res.ok).toBe(true);
+    const data = (res as { data: HelloData }).data;
+    expect(data.lang).toBe('ja');
+    expect(data.ttsLocale).toBe('ja-JP');
+    expect(Object.keys(data.settings).sort()).toEqual(['audioSource', 'soundVolume', 'sounds', 'voices']);
+    expect(data.due.map((c) => c.id).sort()).toEqual(['k:日', 'v:v5-1']);
+    expect(data.dueTotal).toBe(2);
+    const water = data.due.find((c) => c.id === 'v:v5-1');
+    expect(water).toMatchObject({ word: '水', speakKey: '水', intervals: previewIntervals(newCard(past), now) });
+    expect(data.due.find((c) => c.id === 'k:日')?.frontLarge).toBe(true);
+  });
+
+  it('caps the cards it sends but reports the full count', () => {
+    const many: Record<string, CardView> = {};
+    const cards: Record<string, ReturnType<typeof newCard>> = {};
+    for (let i = 0; i < MINI_REVIEW_LIMIT + 5; i++) { many[`v:v5-${i}`] = views['v:v5-1']!; cards[`v:v5-${i}`] = newCard(past); }
+    const big = { ...lang, decks: [{ id: 'vocab', label: 'V', cardIds: () => Object.keys(many) }], cardView: (id: string) => many[id] ?? null } as LanguageConfig;
+    const t = setup(cards);
+    const { cards: sent, total } = dueCards({ ...t.ctx(), lang: big });
+    expect(sent).toHaveLength(MINI_REVIEW_LIMIT);
+    expect(total).toBe(MINI_REVIEW_LIMIT + 5);
+  });
+});
+
+describe('rate', () => {
+  it('saves the rating through the store and answers with the saved card\'s next intervals', () => {
+    const t = setup({ 'v:v5-1': newCard(past) });
+    const res = handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', grade: 3 }, t.ctx());
+    const saved = t.state.progress.ja!.cards['v:v5-1']!;
+    expect(saved).toEqual(review(newCard(past), Rating.Good, now));
+    expect(res).toEqual({ id: 'r', ok: true, data: { intervals: previewIntervals(saved, now) } });
+    expect(t.state.progress.ja!.activity['2026-12-08']?.reviews).toBe(1);
+  });
+
+  it('sends Again to the mistakes notebook like the Flashcards page', () => {
+    const t = setup({ 'v:v5-1': newCard(past) });
+    handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-1', grade: 1 }, t.ctx());
+    expect(t.state.progress.ja!.mistakes[0]).toMatchObject({ item: '水', source: 'flashcards' });
+  });
+
+  it('refuses cards that are not in the flashcards, or another language, without changing anything', () => {
+    const t = setup({ 'v:v5-1': newCard(past) });
+    expect(handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: 'v:v5-2', grade: 3 }, t.ctx()).ok).toBe(false);
+    expect(handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ko', cardId: 'v:k1-1', grade: 3 }, t.ctx()).ok).toBe(false);
+    expect(t.updates).toHaveLength(0);
+  });
+});
+
+describe('add and has', () => {
+  it('adds a new card once and reports whether it was new', () => {
+    const t = setup();
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ja', cardId: 'v:v5-2' }, t.ctx())).toEqual({ id: 'a', ok: true, data: { added: true, inStudy: true } });
+    expect(t.state.progress.ja!.cards['v:v5-2']).toEqual(newCard(now));
+    expect(handleMiniRequest({ id: 'b', kind: 'add', lang: 'ja', cardId: 'v:v5-2' }, t.ctx())).toEqual({ id: 'b', ok: true, data: { added: false, inStudy: true } });
+    expect(t.updates).toHaveLength(1);
+  });
+
+  it('refuses words the active language does not know', () => {
+    const t = setup();
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ja', cardId: 'v:v4-999' }, t.ctx()).ok).toBe(false);
+    expect(t.updates).toHaveLength(0);
+  });
+
+  it('lists which of the given cards are already in the flashcards', () => {
+    const t = setup({ 'v:v5-1': newCard(past) });
+    expect(handleMiniRequest({ id: 'h', kind: 'has', lang: 'ja', cardIds: ['v:v5-1', 'v:v5-2'] }, t.ctx())).toEqual({ id: 'h', ok: true, data: { ids: ['v:v5-1'] } });
+    expect(handleMiniRequest({ id: 'h', kind: 'has', lang: 'ko', cardIds: ['v:k1-1'] }, t.ctx())).toEqual({ id: 'h', ok: true, data: { ids: [] } });
+  });
+});

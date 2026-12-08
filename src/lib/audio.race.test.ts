@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Controllable backend: every tts_speak call waits until the test resolves it.
 const pending: { text: string; resolve: (b64: string) => void; reject: (e: Error) => void }[] = [];
-vi.mock('./storage', () => ({ isTauri: () => true }));
+vi.mock('./env', () => ({ isTauri: () => true }));
 vi.mock('./voices', () => ({ getVoice: () => null, ttsSupported: () => true }));
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: (cmd: string, args: { text?: string }) => {

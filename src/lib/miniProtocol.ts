@@ -1,0 +1,190 @@
+/**
+ * The protocol between the mini window (quick review, look up) and the main window.
+ *
+ * The main window's store is the only writer of progress. The mini window never loads or saves its own copy: it
+ * sends requests on MINI_REQUEST (emitted to the "main" window) and the main window answers on MINI_RESPONSE
+ * (emitted to "mini"), matching by `id`. Both sides validate what they receive; nothing here trusts the other window.
+ *
+ * The main window only answers once its saved progress and language data are loaded, so the mini window retries
+ * `hello` until it gets an answer or gives up (see waitForMain).
+ */
+import type { LangId, Settings } from './types';
+import { isCardId } from '../languages/cardIds';
+
+export const MINI_REQUEST = 'mini:request';
+export const MINI_RESPONSE = 'mini:response';
+/** Most cards one quick review holds: it is meant to take a minute, not replace the Flashcards page. */
+export const MINI_REVIEW_LIMIT = 20;
+const MAX_ID = 64;
+const MAX_HAS = 20;
+
+export type Grade = 1 | 2 | 3 | 4;
+export type Intervals = Record<Grade, string>;
+
+/** The settings the mini window needs to sound and speak like the app. */
+export type MiniSettings = Pick<Settings, 'audioSource' | 'voices' | 'sounds' | 'soundVolume'>;
+
+export interface MiniCard {
+  id: string;
+  front: string;
+  frontLarge?: boolean;
+  word: string;
+  reading: string;
+  meaning: string;
+  speak: string;
+  speakKey?: string;
+  intervals: Intervals;
+}
+
+export interface HelloData { lang: LangId; ttsLocale: string; settings: MiniSettings; due: MiniCard[]; dueTotal: number }
+export interface RateData { intervals: Intervals }
+/** `inStudy`: whether Flashcards will show the card at the chosen level (null: another language, not known here). */
+export interface AddData { added: boolean; inStudy: boolean | null }
+export interface HasData { ids: string[] }
+
+export type MiniRequest =
+  | { id: string; kind: 'hello' }
+  | { id: string; kind: 'rate'; lang: LangId; cardId: string; grade: Grade }
+  | { id: string; kind: 'add'; lang: LangId; cardId: string }
+  | { id: string; kind: 'has'; lang: LangId; cardIds: string[] };
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+/** A request without its id (the requester adds one). */
+export type MiniRequestBody = DistributiveOmit<MiniRequest, 'id'>;
+
+export interface DataFor { hello: HelloData; rate: RateData; add: AddData; has: HasData }
+
+export type MiniResponse = { id: string; ok: true; data: unknown } | { id: string; ok: false; error: string };
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID;
+const isLang = (v: unknown): v is LangId => v === 'ja' || v === 'ko';
+const isGrade = (v: unknown): v is Grade => v === 1 || v === 2 || v === 3 || v === 4;
+
+/** Validates a request from the mini window. Anything unexpected gives null (and is ignored). */
+export function parseMiniRequest(raw: unknown): MiniRequest | null {
+  if (!isRecord(raw) || !isId(raw.id)) return null;
+  const id = raw.id;
+  switch (raw.kind) {
+    case 'hello':
+      return { id, kind: 'hello' };
+    case 'rate':
+      return isLang(raw.lang) && isCardId(raw.lang, raw.cardId) && isGrade(raw.grade) ? { id, kind: 'rate', lang: raw.lang, cardId: raw.cardId, grade: raw.grade } : null;
+    case 'add':
+      return isLang(raw.lang) && isCardId(raw.lang, raw.cardId) ? { id, kind: 'add', lang: raw.lang, cardId: raw.cardId } : null;
+    case 'has': {
+      const lang = raw.lang;
+      if (!isLang(lang) || !Array.isArray(raw.cardIds) || raw.cardIds.length > MAX_HAS) return null;
+      return raw.cardIds.every((c) => isCardId(lang, c)) ? { id, kind: 'has', lang, cardIds: raw.cardIds as string[] } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Validates a response from the main window. */
+export function parseMiniResponse(raw: unknown): MiniResponse | null {
+  if (!isRecord(raw) || !isId(raw.id)) return null;
+  if (raw.ok === true) return { id: raw.id, ok: true, data: raw.data };
+  if (raw.ok === false && typeof raw.error === 'string') return { id: raw.id, ok: false, error: raw.error.slice(0, 300) };
+  return null;
+}
+
+const isStr = (v: unknown, max = 300): v is string => typeof v === 'string' && v.length <= max;
+const isIntervals = (v: unknown): v is Intervals => isRecord(v) && [1, 2, 3, 4].every((g) => isStr(v[g], 12));
+
+function isMiniCard(v: unknown): v is MiniCard {
+  return isRecord(v) && isId(v.id) && isStr(v.front) && isStr(v.word) && isStr(v.reading) && isStr(v.meaning, 600) && isStr(v.speak)
+    && (v.speakKey === undefined || isStr(v.speakKey)) && (v.frontLarge === undefined || typeof v.frontLarge === 'boolean') && isIntervals(v.intervals);
+}
+
+/** Checks the `data` of a successful response against the shape its request kind expects. */
+export function checkData<K extends keyof DataFor>(kind: K, data: unknown): DataFor[K] | null {
+  if (!isRecord(data)) return null;
+  const ok = (() => {
+    switch (kind) {
+      case 'hello':
+        return isLang(data.lang) && isStr(data.ttsLocale, 16) && isRecord(data.settings) && Array.isArray(data.due)
+          && data.due.length <= MINI_REVIEW_LIMIT && data.due.every(isMiniCard) && typeof data.dueTotal === 'number';
+      case 'rate':
+        return isIntervals(data.intervals);
+      case 'add':
+        return typeof data.added === 'boolean' && (data.inStudy === null || typeof data.inStudy === 'boolean');
+      case 'has':
+        return Array.isArray(data.ids) && data.ids.every((x) => isId(x));
+      default:
+        return false;
+    }
+  })();
+  return ok ? (data as unknown as DataFor[K]) : null;
+}
+
+/** Thrown when the main window did not answer in time (not started yet, or busy). */
+export class MainNotReady extends Error {
+  constructor() { super('kotoba did not answer.'); this.name = 'MainNotReady'; }
+}
+
+/** How requests travel; the mini window plugs in Tauri events, tests plug in a fake. */
+export interface Transport {
+  send: (req: MiniRequest) => Promise<void>;
+  /** Calls `on` for every response; returns an unsubscribe function. */
+  subscribe: (on: (raw: unknown) => void) => () => void;
+}
+
+export interface Requester {
+  request: <K extends MiniRequestBody['kind']>(body: Extract<MiniRequestBody, { kind: K }>, timeoutMs?: number) => Promise<DataFor[K]>;
+  dispose: () => void;
+}
+
+let counter = 0;
+const newId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `r${Date.now()}-${++counter}`);
+
+/** Request/response over a transport, with a timeout per request. */
+export function createRequester(transport: Transport, defaultTimeoutMs = 1500): Requester {
+  const pending = new Map<string, { kind: keyof DataFor; resolve: (d: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  const unsubscribe = transport.subscribe((raw) => {
+    const res = parseMiniResponse(raw);
+    const p = res && pending.get(res.id);
+    if (!res || !p) return;
+    pending.delete(res.id);
+    clearTimeout(p.timer);
+    if (!res.ok) { p.reject(new Error(res.error)); return; }
+    const data = checkData(p.kind, res.data);
+    if (data) p.resolve(data);
+    else p.reject(new Error('kotoba sent an answer this window does not understand.'));
+  });
+  return {
+    request(body, timeoutMs = defaultTimeoutMs) {
+      const id = newId();
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => { pending.delete(id); reject(new MainNotReady()); }, timeoutMs);
+        pending.set(id, { kind: body.kind, resolve: resolve as (d: unknown) => void, reject, timer });
+        transport.send({ ...body, id } as MiniRequest).catch((e: unknown) => {
+          pending.delete(id);
+          clearTimeout(timer);
+          reject(e instanceof Error ? e : new Error(String(e)));
+        });
+      });
+    },
+    dispose() {
+      unsubscribe();
+      for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new MainNotReady()); }
+      pending.clear();
+    },
+  };
+}
+
+/**
+ * Says hello until the main window answers: it may still be starting (e.g. right after signing in to Windows).
+ * Gives up with MainNotReady after `totalMs`.
+ */
+export async function waitForMain(r: Requester, totalMs = 12_000, attemptMs = 1500): Promise<HelloData> {
+  const start = Date.now();
+  for (;;) {
+    try {
+      return await r.request({ kind: 'hello' }, attemptMs);
+    } catch (e) {
+      if (!(e instanceof MainNotReady) || Date.now() - start + attemptMs > totalMs) throw e;
+    }
+  }
+}

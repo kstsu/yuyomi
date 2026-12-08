@@ -106,7 +106,51 @@ describe('normalizeState', () => {
     d.settings.heatmapStyle = 'squares';
     d.settings.sounds = false;
     d.settings.soundVolume = 35;
+    d.settings.quickReviewHotkey = 'Alt+Shift+R';
+    d.settings.lookupEnabled = false;
+    d.settings.nudgesEnabled = true;
+    d.settings.nudgesMaxPerDay = 5;
+    d.settings.nudgesGapMinutes = 45;
+    d.settings.quietStart = '23:30';
+    d.settings.quietEnd = '07:15';
     expect(normalizeState(JSON.parse(JSON.stringify(d)))).toEqual(d);
+  });
+});
+
+describe('desktop settings', () => {
+  const settings = (v: Record<string, unknown>) => normalizeState({ settings: v }).settings;
+
+  it('defaults: both hotkeys on, nudges off and gentle', () => {
+    const d = defaultState().settings;
+    expect([d.quickReviewEnabled, d.quickReviewHotkey, d.lookupEnabled, d.lookupHotkey]).toEqual([true, 'Ctrl+Alt+K', true, 'Ctrl+Alt+L']);
+    expect([d.nudgesEnabled, d.nudgesMaxPerDay, d.nudgesGapMinutes, d.quietStart, d.quietEnd]).toEqual([false, 3, 90, '22:00', '08:00']);
+    // An older save without these fields gets the same defaults.
+    expect(settings({ language: 'ko' }).nudgesEnabled).toBe(false);
+  });
+
+  it('canonicalizes valid hotkeys and resets invalid ones', () => {
+    expect(settings({ quickReviewHotkey: 'alt + ctrl + q' }).quickReviewHotkey).toBe('Ctrl+Alt+Q');
+    expect(settings({ quickReviewHotkey: 'Ctrl+Q' }).quickReviewHotkey).toBe('Ctrl+Alt+K');
+    expect(settings({ lookupHotkey: '<script>' }).lookupHotkey).toBe('Ctrl+Alt+L');
+    expect(settings({ lookupHotkey: 42 }).lookupHotkey).toBe('Ctrl+Alt+L');
+  });
+
+  it('never lets both actions share one hotkey', () => {
+    expect(settings({ quickReviewHotkey: 'Ctrl+Alt+J', lookupHotkey: 'ctrl+alt+j' })).toMatchObject({ quickReviewHotkey: 'Ctrl+Alt+J', lookupHotkey: 'Ctrl+Alt+L' });
+    expect(settings({ quickReviewHotkey: 'Ctrl+Alt+L' })).toMatchObject({ quickReviewHotkey: 'Ctrl+Alt+L', lookupHotkey: 'Ctrl+Alt+K' });
+  });
+
+  it('clamps nudge numbers and checks the switches', () => {
+    expect(settings({ nudgesMaxPerDay: 0, nudgesGapMinutes: 1 })).toMatchObject({ nudgesMaxPerDay: 1, nudgesGapMinutes: 15 });
+    expect(settings({ nudgesMaxPerDay: 99, nudgesGapMinutes: 1e9 })).toMatchObject({ nudgesMaxPerDay: 12, nudgesGapMinutes: 720 });
+    expect(settings({ nudgesMaxPerDay: 'NaN', nudgesGapMinutes: null })).toMatchObject({ nudgesMaxPerDay: 3, nudgesGapMinutes: 90 });
+    expect(settings({ nudgesMaxPerDay: 4.6 }).nudgesMaxPerDay).toBe(5);
+    expect(settings({ nudgesEnabled: 'yes', quickReviewEnabled: 0, lookupEnabled: false })).toMatchObject({ nudgesEnabled: false, quickReviewEnabled: true, lookupEnabled: false });
+  });
+
+  it('accepts only HH:MM quiet hours', () => {
+    expect(settings({ quietStart: '21:30', quietEnd: '06:00' })).toMatchObject({ quietStart: '21:30', quietEnd: '06:00' });
+    expect(settings({ quietStart: '24:00', quietEnd: '7:00' })).toMatchObject({ quietStart: '22:00', quietEnd: '08:00' });
   });
 });
 

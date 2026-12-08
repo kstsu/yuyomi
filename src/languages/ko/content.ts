@@ -3,6 +3,7 @@ import type { LangProgress, Level, Vocab } from '../../lib/types';
 import { isLearned } from '../../lib/srs';
 import { BASIC_JAMO, JAMO, JAMO_LEARNED_THRESHOLD } from './jamo';
 import { KO_GRAMMAR } from '../../data/ko/grammar';
+import { vocabCardId } from '../cardIds';
 
 /** level 1 = NIKL grade A (≈TOPIK 1-2), 3 = grade B (≈TOPIK 3-4). */
 export const KO_VOCAB = vocabData as Vocab[];
@@ -14,7 +15,7 @@ export function topikLevelsFor(level: Level): number[] {
 }
 
 export const koVocabFor = (level: Level) => KO_VOCAB.filter((v) => topikLevelsFor(level).includes(v.level));
-export const koVocabCardId = (v: Vocab) => `v:${v.id}`;
+export const koVocabCardId = (v: Vocab): string => vocabCardId(v);
 export const koVocabById = new Map(KO_VOCAB.map((v) => [koVocabCardId(v), v]));
 
 export const KO_GREETINGS: { w: string; m: string }[] = [

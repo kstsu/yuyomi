@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { buildQueue } from './queue';
-import { newCard, previewIntervals, review, Rating, type Grade } from '../../lib/srs';
+import { newCard, previewIntervals, Rating, type Grade } from '../../lib/srs';
+import { applyRating } from '../../lib/rating';
 import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { MotionButton, Reveal } from '../../components/motion';
@@ -20,7 +21,7 @@ const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' :
 
 export function Flashcards() {
   const { state, nav } = useApp();
-  const { lang, progress, updateProgress, logActivity, logMistake } = useLang();
+  const { lang, progress, updateProgress } = useLang();
   const [deck, setDeck] = useState('all');
   // Snapshot the session queue when it starts so ratings don't reshuffle it.
   const [session, setSession] = useState<string[] | null>(null);
@@ -48,19 +49,15 @@ export function Flashcards() {
 
   const rate = useCallback((g: Grade) => {
     if (!id || !stored) return;
-    const isNew = !progress.cards[id];
-    const next = review(stored, g);
-    updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: next } }));
-    // A new card answered from memory for the first time counts as learned today (study record, Today).
-    logActivity({ reviews: 1, newCards: isNew ? 1 : 0 }, isNew && g !== Rating.Again && content ? [content.word] : undefined);
+    // Reschedule, count the review, record learned words and mistakes (shared with quick review).
+    updateProgress((p) => applyRating(p, id, g, content));
     setDoneCount((c) => c + 1);
-    // Cards rated Again come back at the end of this session.
     playSound(g === Rating.Again ? 'wrong' : 'correct');
-    if (g === Rating.Again && content) logMistake({ source: 'flashcards', item: content.word, reading: content.reading, answer: content.meaning, note: 'Rated Again' });
+    // Cards rated Again come back at the end of this session.
     setSession((q) => (q && g === Rating.Again ? [...q, id] : q));
     setIdx((i) => i + 1);
     setShown(false);
-  }, [id, stored, content, progress.cards, updateProgress, logActivity, logMistake]);
+  }, [id, stored, content, updateProgress]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
