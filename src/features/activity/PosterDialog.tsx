@@ -60,12 +60,13 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
     return () => { live = false; };
   }, [data, variant, s.accent, lang]);
 
-  // A modal: the app behind it is inert, focus starts inside and stays there, Escape closes, and focus returns
+  // A modal: the app behind it (below the title bar) is inert, focus starts inside and stays there, Escape closes, and focus returns
   // to the button that opened it.
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const shell = document.querySelector('.window');
-    shell?.setAttribute('inert', '');
+    // Everything in the window except the title bar, so drag, minimize, maximize and close keep working.
+    const shell = [...document.querySelectorAll('.window > :not(.titlebar)')];
+    shell.forEach((el) => el.setAttribute('inert', ''));
     closeBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       // An open dropdown inside the dialog takes Escape first: it closes its list, not the dialog.
@@ -79,7 +80,7 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     window.addEventListener('keydown', onKey, true);
-    return () => { window.removeEventListener('keydown', onKey, true); shell?.removeAttribute('inert'); opener?.focus(); };
+    return () => { window.removeEventListener('keydown', onKey, true); shell.forEach((el) => el.removeAttribute('inert')); opener?.focus(); };
   }, [onClose]);
 
   const save = async () => {
@@ -98,7 +99,7 @@ export function PosterDialog({ onClose }: { onClose: () => void }) {
   // Rendered into <body>, outside the app shell, so it is not made inert with it and no transformed ancestor
   // can trap its fixed position.
   return createPortal(
-    <ModalBackdrop className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <ModalBackdrop className="modal-backdrop below-titlebar" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <ModalPanel ref={dialog} className="modal poster-modal" role="dialog" aria-modal="true" aria-labelledby="poster-title">
         <div className="poster-preview">
           <canvas ref={canvas} width={POSTER_W} height={POSTER_H} hidden />

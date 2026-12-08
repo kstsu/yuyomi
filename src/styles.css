@@ -634,6 +634,7 @@ audio { height: 36px; max-width: 100%; }
 
 /* ---------- dialogs ---------- */
 .modal-backdrop { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--color-backdrop); display: grid; place-items: center; padding: var(--space-5); }
+.modal-backdrop.below-titlebar { top: var(--titlebar-h); } /* leaves the custom title bar (drag, minimize, close) reachable */
 .modal { position: relative; z-index: var(--z-modal); background: var(--color-bg); border: 1px solid var(--color-rule); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: var(--space-7); width: min(720px, 100%); max-height: 90vh; overflow-y: auto; }
 .modal h1 { margin-bottom: var(--space-3); }
 .modal-actions { margin-top: var(--space-6); }
