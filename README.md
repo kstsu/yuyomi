@@ -239,6 +239,9 @@ For questions and help, please use GitHub Discussions. The forms live in `.githu
   the clipboard could be put back, Kotoba does not copy at all.
 - On keyboard layouts where `Ctrl+Alt` acts as AltGr (Polish, German and others), `Ctrl+Alt+letter` may type a character
   instead; pick other keys in Settings > Desktop.
+- Some newer Windows apps (Notepad on Windows 11, for example) show their Alt key hints when `Ctrl+Alt` is let go. If
+  those hints are still showing, the app ignores the copy and look up finds nothing; press `Esc` and try again, or pick
+  a hotkey without Alt, such as `Ctrl+Shift+L`.
 - Windows only reports a click on a nudge while the notification is on screen; clicking it later in the notification
   center opens Kotoba instead of quick review. Nudge counts reset when the app restarts.
 - Look up covers the app's own word lists (about 1,400 Japanese words and 245 kanji, about 3,000 Korean words), not a full

@@ -254,6 +254,27 @@ mod win {
 
     /// Sends Ctrl+C to the focused app. The user's hotkey modifiers are probably still held (Ctrl+Alt+L), and
     /// Ctrl+Alt+C is not "copy", so we first wait briefly for them to be released and then lift any still held.
+    /// Pause between simulated key events.
+    const KEY_GAP: Duration = Duration::from_millis(15);
+    /// An unassigned virtual key: pressing it while Alt or Win is held means the later release of Alt or Win
+    /// is no longer a lone press, so apps don't open their menu or access keys (the Windows 11 Notepad shows
+    /// its key tips and then swallows the Ctrl+C) and Win doesn't open Start. AutoHotkey uses the same key.
+    const VK_MASK: u16 = 0xE8;
+
+    fn send_one(input: INPUT) {
+        // SAFETY: one valid INPUT.
+        unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
+        std::thread::sleep(KEY_GAP);
+    }
+
+    /// Call right away on the hotkey, while its modifiers are still held.
+    fn mask_menu_keys() {
+        if [VK_MENU, VK_LWIN, VK_RWIN].into_iter().any(key_down) {
+            send_one(key(VK_MASK, false));
+            send_one(key(VK_MASK, true));
+        }
+    }
+
     fn send_copy() {
         const MODS: [u16; 4] = [VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
         let start = Instant::now();
@@ -261,19 +282,21 @@ mod win {
             std::thread::sleep(Duration::from_millis(10));
         }
         let ctrl_held = key_down(VK_CONTROL);
-        let mut seq = Vec::with_capacity(8);
+        // One event at a time with a short pause: apps that read the live key state (WinUI apps such as the
+        // Windows 11 Notepad, some browsers) miss Ctrl when the whole chord arrives in one batch.
+        let send = send_one;
         // Ctrl goes down first, so lifting Alt or Win can't open a menu or the Start menu.
         if !ctrl_held {
-            seq.push(key(VK_CONTROL, false));
+            send(key(VK_CONTROL, false));
         }
-        seq.extend(MODS.iter().filter(|&&k| key_down(k)).map(|&k| key(k, true)));
-        seq.push(key(VK_C, false));
-        seq.push(key(VK_C, true));
+        for k in MODS.into_iter().filter(|&k| key_down(k)) {
+            send(key(k, true));
+        }
+        send(key(VK_C, false));
+        send(key(VK_C, true));
         if !ctrl_held {
-            seq.push(key(VK_CONTROL, true));
+            send(key(VK_CONTROL, true));
         }
-        // SAFETY: `seq` is a valid INPUT array of the given length.
-        unsafe { SendInput(seq.len() as u32, seq.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
     }
 
     /// Copies the current selection of the focused app and returns its text, then restores the clipboard.
@@ -281,6 +304,7 @@ mod win {
     /// `owner` is Kotoba's main window (an isize so it can cross threads); it owns the restored clipboard.
     pub fn capture_selection(owner: isize) -> Result<Option<String>, CaptureError> {
         let owner = owner as HWND;
+        mask_menu_keys();
         let saved = snapshot(owner)?;
         let before = unsafe { GetClipboardSequenceNumber() };
         send_copy();
