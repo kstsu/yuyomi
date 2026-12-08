@@ -1,6 +1,10 @@
 import kanjiData from '../../data/ja/kanji.json';
 import vocabData from '../../data/ja/vocab.json';
 import type { Kanji, Level, Vocab } from '../../lib/types';
+import { kanjiCardId, vocabCardId } from '../cardIds';
+
+export { kanjiCardId, vocabCardId };
+export { kanjiSpeakReading } from './kanjiReading';
 
 export const KANJI = kanjiData as Kanji[];
 /** Words with hand-written example sentences are the most common ones, so they are introduced first. */
@@ -16,8 +20,6 @@ export function jlptLevelsFor(level: Level): number[] {
 export const vocabFor = (level: Level): Vocab[] => VOCAB.filter((v) => jlptLevelsFor(level).includes(v.level));
 export const kanjiFor = (level: Level): Kanji[] => KANJI.filter((k) => jlptLevelsFor(level).includes(k.level));
 
-export const vocabCardId = (v: Vocab) => `v:${v.id}`;
-export const kanjiCardId = (k: Kanji) => `k:${k.k}`;
 
 export const vocabById = new Map(VOCAB.map((v) => [vocabCardId(v), v]));
 export const kanjiById = new Map(KANJI.map((k) => [kanjiCardId(k), k]));
@@ -27,11 +29,6 @@ export function formatKun(r: string): string {
   return r.replace(/\.(.+)$/, '($1)');
 }
 
-/** The kana reading to speak / compare for a kanji (first kun word, else first on). */
-export function kanjiSpeakReading(k: Kanji): string {
-  const kun = k.kun.find((r) => !r.startsWith('-') && !r.endsWith('-'));
-  return (kun ?? k.on[0] ?? k.k).replace('.', '').replace(/-/g, '');
-}
 
 export const GREETINGS: { w: string; r: string; m: string }[] = [
   { w: 'おはようございます', r: 'おはようございます', m: 'Good morning (polite)' },

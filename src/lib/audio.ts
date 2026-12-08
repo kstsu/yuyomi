@@ -6,7 +6,7 @@
  * `chooseSource` is pure so it can be unit-tested.
  */
 import type { NativeRecording, Settings } from './types';
-import { isTauri } from './storage';
+import { isTauri } from './env';
 import { getVoice, ttsSupported } from './voices';
 
 export type AudioSource = 'native' | 'engine' | 'system' | 'none';
@@ -120,7 +120,7 @@ export interface PlayRequest {
 }
 
 export interface PlayContext {
-  settings: Settings;
+  settings: Pick<Settings, 'audioSource' | 'voices'>;
   /** The recording index of the active language, loaded on first use (see languages/index.ts). */
   native: () => Promise<Record<string, NativeRecording[]>>;
 }
