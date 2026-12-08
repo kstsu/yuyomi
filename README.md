@@ -1,6 +1,6 @@
-# Learn Japanese & Korean
+# Kotoba
 
-An offline desktop app for complete beginners learning **Japanese** and **Korean**. It is built with
+Kotoba is an offline desktop app for complete beginners learning **Japanese** and **Korean**. It is built with
 Tauri 2, React and TypeScript.
 
 - **Getting started**: a welcome wizard, a step-by-step learning path that says what to do today (Japanese: hiragana → katakana → words → grammar → kanji; Korean: Hangul → words → particles and endings → TOPIK I), and a help page with FAQs.
@@ -96,6 +96,8 @@ Upstream sources are pinned to commit SHAs (listed in `CREDITS.md`); downloads a
 `npm run lint` runs ESLint through `eslint-ts6-shim.cjs`: typescript-eslint does not support the TypeScript 7 compiler yet, so ESLint loads the TS 6 API from `@typescript/typescript6`. Remove the shim once typescript-eslint supports TS 7.
 
 ## Data storage
+
+The app was renamed from "Learn Japanese" to Kotoba, but the Tauri identifier (`com.learnjapanese.desktop` in `src-tauri/tauri.conf.json`) and the storage key (`learn-japanese-state` in `src/lib/storage.ts`) keep the old name on purpose. The identifier decides the app data folder, so changing either would hide existing progress and downloaded models. (`tauri.conf.json` is plain JSON and cannot hold a comment, hence this note.)
 
 Progress is stored by `tauri-plugin-store` in `progress.json` in the app data directory. In a plain browser it uses
 `localStorage` instead. Each language has its own SRS cards, letter stats, grammar results and daily activity

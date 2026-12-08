@@ -1,11 +1,11 @@
 [package]
-name = "learn-japanese"
+name = "kotoba"
 version = "0.1.0"
-description = "Learn Japanese - offline desktop study app"
+description = "Kotoba - offline desktop app for learning Japanese and Korean"
 edition = "2021"
 
 [lib]
-name = "learn_japanese_lib"
+name = "kotoba_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

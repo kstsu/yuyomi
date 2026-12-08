@@ -1,3 +1,5 @@
+// Note: the Tauri identifier in tauri.conf.json (com.learnjapanese.desktop) keeps the pre-rename name on purpose.
+// It decides the app data folder, so changing it would hide saved progress and downloaded models.
 mod cache;
 mod export;
 mod install;
@@ -33,7 +35,7 @@ fn build_tray(app: &App) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&study, &open, &quit])?;
     let mut tray = TrayIconBuilder::with_id("main-tray")
-        .tooltip("Learn Japanese")
+        .tooltip("Kotoba")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {

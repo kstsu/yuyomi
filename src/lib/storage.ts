@@ -3,6 +3,8 @@ import { normalizeState } from './defaults';
 
 export const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
+// Kept from before the app was renamed to Kotoba: this key names the saved progress (and its backup and corrupt
+// copies below), so changing it would make existing users lose their data.
 const KEY = 'learn-japanese-state';
 const BACKUP_KEY = `${KEY}.backup`;
 const DEBOUNCE_MS = 400;
