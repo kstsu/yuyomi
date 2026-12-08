@@ -1,0 +1,43 @@
+/* The mini window (quick review, look up): one small frameless panel in the app's ink-and-paper look. */
+.mini {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%;
+  border: 1px solid var(--color-border); background: var(--color-bg); user-select: none; -webkit-user-select: none;
+}
+.mini-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  height: 34px; padding: 0 var(--space-1) 0 var(--space-3); border-bottom: 1px solid var(--color-rule); cursor: default;
+}
+.mini-title { font-size: var(--text-sm); font-weight: 500; color: var(--color-text-muted); }
+.mini-bar .icon-btn { width: 28px; height: 28px; }
+.mini-body { min-height: 0; overflow-y: auto; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); }
+.mini-center { justify-content: center; }
+.mini-foot { padding: 0 var(--space-3) var(--space-3); }
+.mini-count { margin: 0; align-self: flex-start; }
+.mini-front { font-size: 2.75rem; line-height: 1.15; overflow-wrap: anywhere; margin-top: var(--space-1); }
+.mini-front.len-m { font-size: 2.1rem; }
+.mini-front.len-l { font-size: 1.6rem; }
+.mini-front.xl { font-size: 3.5rem; }
+.mini-back { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); border-top: 1px solid var(--color-rule); padding-top: var(--space-2); width: 100%; }
+.mini-back .row { margin: 0; justify-content: center; }
+.mini-back .jp { font-size: var(--cjk-md); }
+.mini-meaning { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.mini-grades { gap: var(--space-1); }
+.mini-grades .grade { min-height: 56px; padding: var(--space-1); }
+.mini-grades .grade .g-label { font-size: var(--text-sm); }
+.mini-problem { display: flex; gap: var(--space-2); align-items: flex-start; text-align: left; margin: 0; color: var(--color-text); }
+.mini-problem svg { flex: none; margin-top: 3px; color: var(--color-danger); }
+.mini-done { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
+.mini-done p { margin: 0; }
+.mini-done-icon { font-size: 2rem; color: var(--color-accent); }
+.mini-done-title { font-size: var(--text-md); font-weight: 600; }
+
+/* Look up */
+.mini-lookup { align-items: stretch; text-align: left; }
+.mini-query { margin: 0; font-size: var(--cjk-md); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.mini-results { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.mini-results li + li { margin-top: 0; }
+.mini-result { border-top: 1px solid var(--color-rule); padding-top: var(--space-2); }
+.mini-result .row { margin: var(--space-1) 0 0; }
+.mini-result-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.mini-word { font-size: var(--cjk-lg); line-height: 1.2; }
+.mini-have { display: inline-flex; align-items: center; gap: var(--space-1); }

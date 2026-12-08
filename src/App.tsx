@@ -17,6 +17,7 @@ import { PageSkeleton } from './components/common';
 import { MotionButton, PageTransition, Skel } from './components/motion';
 import { TitleBar } from './components/TitleBar';
 import { Rail } from './components/Rail';
+import { useDesktopBridge } from './desktop/useDesktopBridge';
 import { SubNav } from './components/SubNav';
 
 // Everything except the home page is split into its own chunk and fetched when first opened.
@@ -69,7 +70,6 @@ function Shell() {
 function Body() {
   const { activeLang, langError, loadProblem, page, nav } = useApp();
   useStudyTimer(page);
-  useReminder();
   useNavigateEvent(nav);
 
   if (loadProblem) return <Recovery />;
@@ -86,6 +86,7 @@ function Loaded() {
   useEffect(() => setSoundConfig(state.settings.sounds, state.settings.soundVolume), [state.settings.sounds, state.settings.soundVolume]);
   useGoalSound();
   useReleaseWhenHidden();
+  useDesktopBridge();
   const [audioErr, setAudioErr] = useState<string | null>(null);
   useEffect(() => {
     const on = (e: Event) => setAudioErr((e as CustomEvent<string>).detail);
@@ -207,34 +208,6 @@ function useStudyTimer(page: string) {
     }, TICK * 1000);
     return () => { clearInterval(id); window.removeEventListener('pointerdown', bump); window.removeEventListener('keydown', bump); };
   }, [page, update, lang]);
-}
-
-/** Sends one notification per day at the reminder time if today's goal isn't met. */
-function useReminder() {
-  const { state, update, nav } = useApp();
-  const sRef = useRef(state);
-  useEffect(() => { sRef.current = state; }, [state]); // declared before the interval effect so it is current when it runs
-  useEffect(() => {
-    if (!isTauri()) return;
-    const check = async () => {
-      const s = sRef.current;
-      const today = dayKey();
-      if (!s.settings.reminderEnabled || s.notifiedOn === today) return;
-      const now = new Date();
-      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      if (hhmm < s.settings.reminderTime) return;
-      const reviews = Object.values(s.progress).reduce((n, p) => n + (p?.activity[today]?.reviews ?? 0), 0);
-      update((x) => ({ ...x, notifiedOn: today }));
-      if (reviews >= s.settings.dailyGoalReviews) return;
-      const n = await import('@tauri-apps/plugin-notification');
-      let ok = await n.isPermissionGranted();
-      if (!ok) ok = (await n.requestPermission()) === 'granted';
-      if (ok) n.sendNotification({ title: 'Time to study!', body: `Keep your streak going: study for ${s.settings.dailyGoalMinutes} minutes today.` });
-    };
-    const id = setInterval(check, 30_000);
-    void check();
-    return () => clearInterval(id);
-  }, [update, nav]);
 }
 
 /**
