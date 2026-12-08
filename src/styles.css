@@ -132,7 +132,8 @@ code.path-code { display: block; background: var(--color-inset); border-left: 2p
   display: grid; grid-template-columns: 4.5rem 1fr 16px; align-items: center; gap: var(--space-2); min-height: 38px; padding: 0 var(--space-3);
   background: none; border: 0; border-radius: var(--radius-sm); color: var(--color-text); font: 400 var(--text-sm) / 1.2 var(--font-sans); text-align: left; cursor: pointer;
 }
-.lang-option:hover:not(:disabled), .lang-option:focus-visible { background: var(--color-surface-2); }
+.lang-option:hover:not(:disabled), .lang-option:focus-visible { background: var(--color-accent-subtle); } /* same as .select-option.is-active */
+.lang-option[aria-checked='true'] { color: var(--color-accent); font-weight: 500; } /* same as .select-option.is-selected */
 .lang-option:focus-visible { outline-offset: -2px; }
 .lang-option:disabled { color: var(--color-text-muted); cursor: not-allowed; }
 .lang-native { font-size: var(--text-md); }
