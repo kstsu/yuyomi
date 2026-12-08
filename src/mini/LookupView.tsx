@@ -5,7 +5,7 @@ import { MotionButton, Reveal } from '../components/motion';
 import { Check, Plus, SpeakerHigh, WarningCircle } from '../components/icons';
 import { buildDictionary, lookUp, type Entry } from './lookup';
 import { configureSpeech, say } from './speech';
-import type { MiniMode, Problem } from './native';
+import type { MiniMode, Notice, Problem } from './native';
 
 /** Loaded only while the window is open; the window is destroyed afterwards, which frees it. */
 const DATA: Record<LangId, () => Promise<{ vocab: Vocab[]; kanji: Kanji[] }>> = {
@@ -19,15 +19,33 @@ const PROBLEM_TEXT: Record<Problem, string> = {
   'empty-clipboard': 'The clipboard has no text. Copy a Japanese or Korean word and try again.',
   'clipboard-busy': 'Another app is using the clipboard right now. Try again in a moment.',
   'clipboard-kept': 'Your clipboard holds something kotoba cannot put back (like a large file or picture), so it did not copy the selection. Copy the word yourself and use Look up clipboard in the tray menu.',
+  'terminal': 'kotoba does not press Ctrl+C in a terminal, because that can stop the running program. Copy the word first, then press the hotkey again.',
   'unsupported': 'Look up is not available on this system.',
 };
+
+const NOTICE_TEXT: Record<Notice, string> = {
+  'from-terminal': 'In a terminal kotoba does not press Ctrl+C, so this is what you copied last.',
+  'clipboard-not-restored': 'Your clipboard could not be put back. It now holds the selected text.',
+};
+
+/** A warning stands out; a plain note stays quiet. */
+function NoticeLine({ notice }: { notice: Notice | null }) {
+  if (!notice) return null;
+  if (notice === 'clipboard-not-restored') return <p className="mini-problem small" role="alert"><WarningCircle />{NOTICE_TEXT[notice]}</p>;
+  return <p className="muted small" role="status">{NOTICE_TEXT[notice]}</p>;
+}
 
 type Lookup = Extract<MiniMode, { mode: 'lookup' }>;
 type AddState = 'idle' | 'saving' | 'added' | 'have' | { error: string };
 
 export function LookupView({ mode, connect }: { mode: MiniMode; connect: () => Promise<Requester> }) {
   if (mode.mode === 'lookupProblem') {
-    return <div className="mini-body mini-center"><p className="mini-problem" role="alert"><WarningCircle />{PROBLEM_TEXT[mode.problem]}</p></div>;
+    return (
+      <div className="mini-body mini-center">
+        <p className="mini-problem" role="alert"><WarningCircle />{PROBLEM_TEXT[mode.problem]}</p>
+        <NoticeLine notice={mode.notice} />
+      </div>
+    );
   }
   if (mode.mode !== 'lookup') return null;
   if (!mode.lang) {
@@ -35,6 +53,7 @@ export function LookupView({ mode, connect }: { mode: MiniMode; connect: () => P
       <div className="mini-body mini-center">
         <p className="mini-query">{mode.text}</p>
         <p className="muted">This does not look like Japanese or Korean. Select a word written in kana, kanji or hangul.</p>
+        <NoticeLine notice={mode.notice} />
       </div>
     );
   }
@@ -86,6 +105,7 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
   return (
     <div className="mini-body mini-lookup">
       <p className="mini-query" lang={lang}>{mode.text}{mode.truncated && <span className="muted small"> (shortened)</span>}</p>
+      <NoticeLine notice={mode.notice} />
       {loadError && <p className="mini-problem" role="alert"><WarningCircle />The word list could not be loaded: {loadError}</p>}
       {entries === null && !loadError && <p className="muted" role="status">Looking it up…</p>}
       {entries?.length === 0 && <p className="muted" role="status">kotoba does not know this word yet. Its lists cover the most common words for beginners.</p>}

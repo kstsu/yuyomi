@@ -20,6 +20,7 @@ const COMMANDS: &[&str] = &[
     "mini_ready",
     "mini_close",
     "mini_open_main",
+    "quit_ready",
 ];
 
 fn main() {

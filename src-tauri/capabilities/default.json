@@ -29,6 +29,7 @@
     "allow-desktop-status",
     "allow-hotkeys-pause",
     "allow-autostart-get",
-    "allow-autostart-set"
+    "allow-autostart-set",
+    "allow-quit-ready"
   ]
 }

@@ -25,16 +25,25 @@ export function setHotkeyReport(raw: unknown): void {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useHotkeyReport = (): HotkeyReport => useSyncExternalStore(subscribe, () => report, () => NONE);
 
-/**
- * Turns the global hotkeys off while Settings records new keys, so pressing the current keys reaches the recorder
- * instead of opening quick review. Always resolves; a failure only means the hotkeys stay as they were.
- */
-export async function pauseHotkeys(paused: boolean): Promise<void> {
-  if (!isTauri()) return;
+async function sendPause(paused: boolean): Promise<void> {
   try {
     const { invoke } = await import('@tauri-apps/api/core');
     setHotkeyReport(await invoke('hotkeys_pause', { paused }));
   } catch (e) {
     console.error('Could not pause the hotkeys', e);
   }
+}
+
+/** Pause calls run one after another, so a pause can never overtake the resume that was sent after it. */
+let pauseChain: Promise<void> = Promise.resolve();
+
+/**
+ * Turns the global hotkeys off while Settings records new keys, so pressing the current keys reaches the recorder
+ * instead of opening quick review. Every `pauseHotkeys(true)` must be matched by one `pauseHotkeys(false)`: the
+ * native side counts them. Always resolves; a failure only means the hotkeys stay as they were.
+ */
+export function pauseHotkeys(paused: boolean): Promise<void> {
+  if (!isTauri()) return Promise.resolve();
+  pauseChain = pauseChain.then(() => sendPause(paused));
+  return pauseChain;
 }

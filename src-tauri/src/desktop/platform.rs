@@ -13,6 +13,23 @@ pub struct LocalNow {
     pub minute_of_day: u32,
 }
 
+/// What a look-up read, and what the user should know about their clipboard.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Captured {
+    /// Ok(None): nothing was selected (or the clipboard holds no text).
+    pub text: Result<Option<String>, CaptureError>,
+    /// The focused window is a terminal: no keys were sent and `text` is the clipboard as it was.
+    pub from_terminal: bool,
+    /// The copy replaced the user's clipboard and it could not be put back.
+    pub restore_failed: bool,
+}
+
+impl Captured {
+    pub fn plain(text: Result<Option<String>, CaptureError>) -> Self {
+        Self { text, from_terminal: false, restore_failed: false }
+    }
+}
+
 /// Why a look-up could not read the selection. The messages never include clipboard contents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureError {
@@ -28,16 +45,18 @@ pub enum CaptureError {
 }
 
 #[cfg(windows)]
-pub use win::{capture_selection, idle_secs, local_now, presence, read_clipboard_text};
+pub use win::{capture_selection, idle_secs, local_now, presence, read_clipboard_text, LateCopy};
 
 #[cfg(not(windows))]
-pub use other::{capture_selection, idle_secs, local_now, presence, read_clipboard_text};
+pub use other::{capture_selection, idle_secs, local_now, presence, read_clipboard_text, LateCopy};
 
 #[cfg(windows)]
 mod win {
-    use super::{CaptureError, LocalNow, Presence};
+    use super::{CaptureError, Captured, LocalNow, Presence};
+    use crate::desktop::capture::{self, copy_wait, vk, CopyWait, SnapshotBudget};
     use crate::desktop::selection::MAX_READ_UNITS;
     use std::ffi::c_void;
+    use std::sync::{Mutex, MutexGuard};
     use std::time::{Duration, Instant};
     use windows_sys::Win32::Foundation::{GlobalFree, HWND, SYSTEMTIME};
     use windows_sys::Win32::System::DataExchange::{
@@ -52,13 +71,19 @@ mod win {
     use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetTickCount};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, GetLastInputInfo, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
-        LASTINPUTINFO, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+        LASTINPUTINFO,
     };
     use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_ACCEPTS_NOTIFICATIONS, QUNS_NOT_PRESENT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
 
-    /// Most the clipboard snapshot may hold. Above it the look-up is refused instead of risking the user's data.
-    const SNAPSHOT_CAP: usize = 32 * 1024 * 1024;
-    const VK_C: u16 = 0x43;
+    /// Putting the clipboard back: tries, and the pause between them. Each try itself waits up to 250 ms for the
+    /// clipboard (Clipboard::open), so this gives up after about 1.3 s.
+    const RESTORE_TRIES: u32 = 4;
+    const RESTORE_PAUSE: Duration = Duration::from_millis(100);
+    /// Poll interval while waiting for the copy, and the time the source app gets to write its other formats.
+    const COPY_POLL: Duration = Duration::from_millis(10);
+    const LATE_POLL: Duration = Duration::from_millis(25);
+    const SETTLE: Duration = Duration::from_millis(40);
 
     pub fn local_now() -> LocalNow {
         // SAFETY: GetLocalTime only writes the struct we pass.
@@ -174,11 +199,15 @@ mod win {
         !skip.iter().any(|&f| u32::from(f) == format) && !(0x0200..=0x03FF).contains(&format)
     }
 
-    /// Everything we can put back, in the clipboard's own order.
-    fn snapshot(owner: HWND) -> Result<Vec<(u32, Vec<u8>)>, CaptureError> {
+    /// One clipboard format and its data.
+    type Snapshot = Vec<(u32, Vec<u8>)>;
+
+    /// Everything we can put back, in the clipboard's own order. Never holds more than SNAPSHOT_CAP bytes.
+    fn snapshot(owner: HWND) -> Result<Snapshot, CaptureError> {
         let _open = Clipboard::open(owner).ok_or(CaptureError::Busy)?;
         let mut items = Vec::new();
-        let (mut format, mut total, mut listed) = (0u32, 0usize, false);
+        let mut budget = SnapshotBudget::default();
+        let (mut format, mut listed) = (0u32, false);
         loop {
             // SAFETY: the clipboard is open.
             format = unsafe { EnumClipboardFormats(format) };
@@ -193,9 +222,8 @@ mod win {
             if handle.is_null() {
                 continue;
             }
-            if let Some(bytes) = read_global(handle, SNAPSHOT_CAP + 1) {
-                total += bytes.len();
-                if total > SNAPSHOT_CAP {
+            if let Some(bytes) = read_global(handle, budget.read_limit()) {
+                if !budget.take(bytes.len()) {
                     return Err(CaptureError::TooLarge);
                 }
                 items.push((format, bytes));
@@ -207,14 +235,18 @@ mod win {
         Ok(items)
     }
 
-    fn restore(owner: HWND, items: &[(u32, Vec<u8>)]) -> Result<(), CaptureError> {
-        let _open = Clipboard::open(owner).ok_or(CaptureError::Busy)?;
+    /// Puts the snapshot back. Each format is freed as soon as it is written, so the snapshot and its copy on the
+    /// clipboard are never both held in full. Ok(false): some formats could not be written. Err gives the
+    /// snapshot back untouched when the clipboard could not be opened, for another try.
+    fn restore(owner: HWND, items: Snapshot) -> Result<bool, Snapshot> {
+        let Some(_open) = Clipboard::open(owner) else { return Err(items) };
+        let had_items = !items.is_empty();
         // SAFETY: the clipboard is open; EmptyClipboard makes us the owner so SetClipboardData is allowed.
-        unsafe { EmptyClipboard() };
+        let mut complete = unsafe { EmptyClipboard() } != 0;
         for (format, bytes) in items {
-            set_bytes(*format, bytes);
+            complete &= set_bytes(format, &bytes);
         }
-        if !items.is_empty() {
+        if had_items {
             // The original item is already in Windows' clipboard history; don't add it a second time.
             for name in ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
                 let w = wide(name);
@@ -224,7 +256,12 @@ mod win {
                 }
             }
         }
-        Ok(())
+        Ok(complete)
+    }
+
+    /// Restores with a few tries over about a second. False when the user's clipboard was not fully put back.
+    fn restore_with_retry(owner: HWND, items: Snapshot) -> bool {
+        capture::retry(RESTORE_TRIES, items, |items| restore(owner, items), || std::thread::sleep(RESTORE_PAUSE)).unwrap_or(false)
     }
 
     fn read_text(owner: HWND) -> Result<Option<String>, CaptureError> {
@@ -252,8 +289,6 @@ mod win {
         }
     }
 
-    /// Sends Ctrl+C to the focused app. The user's hotkey modifiers are probably still held (Ctrl+Alt+L), and
-    /// Ctrl+Alt+C is not "copy", so we first wait briefly for them to be released and then lift any still held.
     /// Pause between simulated key events.
     const KEY_GAP: Duration = Duration::from_millis(15);
     /// An unassigned virtual key: pressing it while Alt or Win is held means the later release of Alt or Win
@@ -269,64 +304,126 @@ mod win {
 
     /// Call right away on the hotkey, while its modifiers are still held.
     fn mask_menu_keys() {
-        if [VK_MENU, VK_LWIN, VK_RWIN].into_iter().any(key_down) {
+        if [vk::MENU, vk::LWIN, vk::RWIN].into_iter().any(key_down) {
             send_one(key(VK_MASK, false));
             send_one(key(VK_MASK, true));
         }
     }
 
+    /// Sends Ctrl+C to the focused app (see capture::copy_keys). The user's hotkey modifiers are probably still
+    /// held (Ctrl+Alt+L), and Ctrl+Alt+C is not "copy", so it first waits briefly for them to be released.
     fn send_copy() {
-        const MODS: [u16; 4] = [VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
         let start = Instant::now();
-        while start.elapsed() < Duration::from_millis(600) && (MODS.iter().any(|&k| key_down(k)) || key_down(VK_CONTROL)) {
-            std::thread::sleep(Duration::from_millis(10));
+        while start.elapsed() < Duration::from_millis(600) && (capture::LIFTED.into_iter().any(key_down) || key_down(vk::CONTROL)) {
+            std::thread::sleep(COPY_POLL);
         }
-        let ctrl_held = key_down(VK_CONTROL);
         // One event at a time with a short pause: apps that read the live key state (WinUI apps such as the
         // Windows 11 Notepad, some browsers) miss Ctrl when the whole chord arrives in one batch.
-        let send = send_one;
-        // Ctrl goes down first, so lifting Alt or Win can't open a menu or the Start menu.
-        if !ctrl_held {
-            send(key(VK_CONTROL, false));
+        for k in capture::copy_keys(key_down) {
+            send_one(key(k.vk, k.up));
         }
-        for k in MODS.into_iter().filter(|&k| key_down(k)) {
-            send(key(k, true));
+    }
+
+    /// Whether the window in front is a terminal, where Ctrl+C stops the running program.
+    fn foreground_is_terminal() -> bool {
+        // SAFETY: plain Win32 calls; GetClassNameW writes at most `buf.len()` units into our buffer.
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if hwnd.is_null() {
+                return false;
+            }
+            let mut buf = [0u16; 256];
+            let n = GetClassNameW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+            n > 0 && capture::is_terminal_class(&String::from_utf16_lossy(&buf[..n as usize]))
         }
-        send(key(VK_C, false));
-        send(key(VK_C, true));
-        if !ctrl_held {
-            send(key(VK_CONTROL, true));
+    }
+
+    fn clipboard_sequence() -> u32 {
+        // SAFETY: no arguments, no side effects.
+        unsafe { GetClipboardSequenceNumber() }
+    }
+
+    /// Counts look-ups. A newer look-up ends an older one's grace period (its own snapshot then protects the
+    /// clipboard). Held while a late copy is restored, so the two never touch the clipboard at the same time.
+    static CAPTURES: Mutex<u64> = Mutex::new(0);
+
+    fn captures() -> MutexGuard<'static, u64> {
+        CAPTURES.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Reads the copied text, then puts the user's clipboard back.
+    fn finish_copy(owner: HWND, saved: Snapshot) -> Captured {
+        // The source app may still be writing its other formats.
+        std::thread::sleep(SETTLE);
+        let text = read_text(owner);
+        let restored = restore_with_retry(owner, saved);
+        if !restored {
+            eprintln!("look-up: the clipboard could not be restored");
+        }
+        Captured { text, from_terminal: false, restore_failed: !restored }
+    }
+
+    /// A copy that had not arrived when look-up gave up waiting. The clipboard snapshot is kept until the grace
+    /// period ends, so a late copy can still be undone.
+    pub struct LateCopy {
+        owner: isize,
+        saved: Snapshot,
+        before: u32,
+        sent_at: Instant,
+        id: u64,
+    }
+
+    impl LateCopy {
+        /// Watches the clipboard until the grace period ends (blocking). If the copy arrives, its text is read and
+        /// the user's clipboard put back. None: nothing arrived, or a newer look-up took over.
+        pub fn wait(self) -> Option<Captured> {
+            let owner = self.owner as HWND;
+            loop {
+                std::thread::sleep(LATE_POLL);
+                let current = captures();
+                if *current != self.id {
+                    return None;
+                }
+                match copy_wait(clipboard_sequence() != self.before, self.sent_at.elapsed()) {
+                    CopyWait::Copied => return Some(finish_copy(owner, self.saved)),
+                    CopyWait::Waiting | CopyWait::Late => {}
+                    CopyWait::GiveUp => return None,
+                }
+            }
         }
     }
 
     /// Copies the current selection of the focused app and returns its text, then restores the clipboard.
-    /// Ok(None): nothing was selected (the clipboard did not change, so it was not touched).
+    /// `text` Ok(None): nothing was selected (the clipboard did not change, so it was not touched). When the copy
+    /// is late, a LateCopy is returned too: call `wait` on it after showing the result.
+    /// In a terminal no keys are sent; the clipboard is read as it is instead.
     /// `owner` is kotoba's main window (an isize so it can cross threads); it owns the restored clipboard.
-    pub fn capture_selection(owner: isize) -> Result<Option<String>, CaptureError> {
-        let owner = owner as HWND;
+    pub fn capture_selection(owner: isize) -> (Captured, Option<LateCopy>) {
+        let hwnd = owner as HWND;
+        if foreground_is_terminal() {
+            return (Captured { from_terminal: true, ..Captured::plain(read_text(hwnd)) }, None);
+        }
         mask_menu_keys();
-        let saved = snapshot(owner)?;
-        let before = unsafe { GetClipboardSequenceNumber() };
+        let id = {
+            let mut n = captures();
+            *n += 1;
+            *n
+        };
+        let saved = match snapshot(hwnd) {
+            Ok(s) => s,
+            Err(e) => return (Captured::plain(Err(e)), None),
+        };
+        let before = clipboard_sequence();
         send_copy();
-        let start = Instant::now();
-        let mut changed = false;
-        while start.elapsed() < Duration::from_millis(600) {
-            if unsafe { GetClipboardSequenceNumber() } != before {
-                changed = true;
-                break;
+        let sent_at = Instant::now();
+        loop {
+            match copy_wait(clipboard_sequence() != before, sent_at.elapsed()) {
+                CopyWait::Copied => return (finish_copy(hwnd, saved), None),
+                CopyWait::Waiting => std::thread::sleep(COPY_POLL),
+                CopyWait::Late | CopyWait::GiveUp => break,
             }
-            std::thread::sleep(Duration::from_millis(10));
         }
-        if !changed {
-            return Ok(None);
-        }
-        // The source app may still be writing its other formats.
-        std::thread::sleep(Duration::from_millis(40));
-        let text = read_text(owner);
-        if restore(owner, &saved).is_err() {
-            eprintln!("look-up: the clipboard was busy and could not be restored");
-        }
-        text
+        (Captured::plain(Ok(None)), Some(LateCopy { owner, saved, before, sent_at, id }))
     }
 
     /// The clipboard's current text, without changing it (tray: "Look up clipboard").
@@ -337,7 +434,16 @@ mod win {
 
 #[cfg(not(windows))]
 mod other {
-    use super::{CaptureError, LocalNow, Presence};
+    use super::{CaptureError, Captured, LocalNow, Presence};
+
+    /// Never created: there is no simulated copy outside Windows.
+    pub struct LateCopy;
+
+    impl LateCopy {
+        pub fn wait(self) -> Option<Captured> {
+            None
+        }
+    }
 
     pub fn local_now() -> LocalNow {
         // UTC fallback: days since the epoch to a civil date (Howard Hinnant's algorithm).
@@ -360,8 +466,8 @@ mod other {
     pub fn presence() -> Presence {
         Presence::Available
     }
-    pub fn capture_selection(_owner: isize) -> Result<Option<String>, CaptureError> {
-        Err(CaptureError::Unsupported)
+    pub fn capture_selection(_owner: isize) -> (Captured, Option<LateCopy>) {
+        (Captured::plain(Err(CaptureError::Unsupported)), None)
     }
     pub fn read_clipboard_text(_owner: isize) -> Result<Option<String>, CaptureError> {
         Err(CaptureError::Unsupported)
