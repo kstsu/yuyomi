@@ -27,6 +27,21 @@ export interface Settings {
   sounds: boolean;
   /** Sound volume, 0-100. */
   soundVolume: number;
+  /** Desktop: quick review from any app with a global hotkey (canonical spelling, see lib/hotkeys.ts). */
+  quickReviewEnabled: boolean;
+  quickReviewHotkey: string;
+  /** Desktop: look up the selected word in any app with a global hotkey. */
+  lookupEnabled: boolean;
+  lookupHotkey: string;
+  /** Desktop: occasional notifications while cards are due and the user is at the PC (off by default). */
+  nudgesEnabled: boolean;
+  /** 1-12 nudges a day at most. */
+  nudgesMaxPerDay: number;
+  /** 15-720 minutes between two notifications at least. */
+  nudgesGapMinutes: number;
+  /** Quiet hours "HH:MM" (may wrap past midnight; equal times = no quiet hours). */
+  quietStart: string;
+  quietEnd: string;
 }
 
 export type Theme = 'system' | 'dark' | 'light';

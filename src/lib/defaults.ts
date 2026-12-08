@@ -1,6 +1,7 @@
 import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangProgress, Level, Mistake, ScriptStat, Settings, StoredCard, Theme } from './types';
 import { DEFAULT_ACCENT, normalizeHex } from './color';
 import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './notebook';
+import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY, parseHotkey } from './hotkeys';
 
 export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
 export const emptyProgress = (): LangProgress => ({ cards: {}, script: {}, grammar: {}, activity: {}, journal: {}, mistakes: [] });
@@ -27,6 +28,16 @@ export function defaultState(): AppState {
       heatmapStyle: 'stamps',
       sounds: true,
       soundVolume: 60,
+      quickReviewEnabled: true,
+      quickReviewHotkey: DEFAULT_QUICK_HOTKEY,
+      lookupEnabled: true,
+      lookupHotkey: DEFAULT_LOOKUP_HOTKEY,
+      // Off until the user asks for them: notifications nobody opted into are not gentle.
+      nudgesEnabled: false,
+      nudgesMaxPerDay: 3,
+      nudgesGapMinutes: 90,
+      quietStart: '22:00',
+      quietEnd: '08:00',
     },
     progress: { ja: emptyProgress() },
   };
@@ -156,6 +167,19 @@ function normalizeProgress(v: unknown): LangProgress {
   return p;
 }
 
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const time = (v: unknown, fallback: string): string => (typeof v === 'string' && TIME_RE.test(v) ? v : fallback);
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+const hotkey = (v: unknown, fallback: string): string => { const r = parseHotkey(v); return r.ok ? r.hotkey : fallback; };
+
+/** The two global hotkeys must differ; on a clash look-up gets a default that quick review doesn't use. */
+function hotkeys(v: Record<string, unknown>): Pick<Settings, 'quickReviewHotkey' | 'lookupHotkey'> {
+  const quickReviewHotkey = hotkey(v.quickReviewHotkey, DEFAULT_QUICK_HOTKEY);
+  let lookupHotkey = hotkey(v.lookupHotkey, DEFAULT_LOOKUP_HOTKEY);
+  if (lookupHotkey === quickReviewHotkey) lookupHotkey = quickReviewHotkey === DEFAULT_LOOKUP_HOTKEY ? DEFAULT_QUICK_HOTKEY : DEFAULT_LOOKUP_HOTKEY;
+  return { quickReviewHotkey, lookupHotkey };
+}
+
 function normalizeSettings(v: unknown): Settings {
   const d = defaultState().settings;
   if (!isRecord(v)) return d;
@@ -170,7 +194,7 @@ function normalizeSettings(v: unknown): Settings {
     dailyGoalMinutes: Math.round(clampNum(v.dailyGoalMinutes, 1, 240, d.dailyGoalMinutes)),
     dailyGoalReviews: Math.round(clampNum(v.dailyGoalReviews, 1, 1000, d.dailyGoalReviews)),
     reminderEnabled: typeof v.reminderEnabled === 'boolean' ? v.reminderEnabled : d.reminderEnabled,
-    reminderTime: typeof v.reminderTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.reminderTime) ? v.reminderTime : d.reminderTime,
+    reminderTime: time(v.reminderTime, d.reminderTime),
     showRomaji: typeof v.showRomaji === 'boolean' ? v.showRomaji : d.showRomaji,
     showFurigana: typeof v.showFurigana === 'boolean' ? v.showFurigana : d.showFurigana,
     whisperModel: oneOf(v.whisperModel, WHISPER_MODELS, d.whisperModel),
@@ -182,6 +206,14 @@ function normalizeSettings(v: unknown): Settings {
     heatmapStyle: oneOf(v.heatmapStyle, HEATMAP_STYLES, d.heatmapStyle),
     sounds: typeof v.sounds === 'boolean' ? v.sounds : d.sounds,
     soundVolume: Math.round(clampNum(v.soundVolume, 0, 100, d.soundVolume)),
+    quickReviewEnabled: bool(v.quickReviewEnabled, d.quickReviewEnabled),
+    lookupEnabled: bool(v.lookupEnabled, d.lookupEnabled),
+    ...hotkeys(v),
+    nudgesEnabled: bool(v.nudgesEnabled, d.nudgesEnabled),
+    nudgesMaxPerDay: Math.round(clampNum(v.nudgesMaxPerDay, 1, 12, d.nudgesMaxPerDay)),
+    nudgesGapMinutes: Math.round(clampNum(v.nudgesGapMinutes, 15, 720, d.nudgesGapMinutes)),
+    quietStart: time(v.quietStart, d.quietStart),
+    quietEnd: time(v.quietEnd, d.quietEnd),
   };
 }
 
