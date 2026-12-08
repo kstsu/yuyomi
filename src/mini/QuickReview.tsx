@@ -5,6 +5,7 @@ import { MotionButton, Reveal } from '../components/motion';
 import { SealCheck, SpeakerHigh, WarningCircle } from '../components/icons';
 import { configureSpeech, say } from './speech';
 import { miniClose, openMain } from './native';
+import { isControlTarget } from './keys';
 
 const GRADES: { g: Grade; label: string; cls: string }[] = [
   { g: 1, label: 'Again', cls: 'again' },
@@ -77,12 +78,14 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
     }
   }, [view]);
 
-  // Space shows the answer, 1 to 4 rate it (Esc is handled by the window).
+  // Space or Enter shows the answer (unless a control has focus), 1 to 4 rate it (Esc is handled by the window).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
       // e.key as well as e.code: keys sent by other software (macro tools, remote desktop) can arrive without a code.
       if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
+        // On a button or link the key belongs to it (Enter on Close must close; on Show answer it clicks anyway).
+        if (isControlTarget(e.target)) return;
         if (view.kind !== 'review' || view.shown) return;
         e.preventDefault();
         reveal();
