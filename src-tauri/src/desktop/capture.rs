@@ -1,5 +1,5 @@
 //! The decisions behind look-up's simulated copy, kept apart from the Win32 calls in platform.rs so they can be
-//! tested on their own: which keys are sent, how long the copy may take, how
+//! tested on their own: which windows get no keys at all, which keys are sent, how long the copy may take, how
 //! much of the clipboard is held in memory, and how often putting it back is tried.
 
 use std::time::Duration;
@@ -38,6 +38,25 @@ pub fn copy_wait(changed: bool, elapsed: Duration) -> CopyWait {
     } else {
         CopyWait::GiveUp
     }
+}
+
+/// Window classes of terminal hosts: conhost (Command Prompt, PowerShell), Windows Terminal, mintty (Git Bash,
+/// MSYS2, Cygwin), ConEmu and Cmder, PuTTY and KiTTY, WezTerm. In a terminal Ctrl+C with nothing selected stops
+/// the running program, so look-up sends no keys there.
+const TERMINAL_CLASSES: &[&str] = &[
+    "ConsoleWindowClass",
+    "CASCADIA_HOSTING_WINDOW_CLASS",
+    "PseudoConsoleWindow",
+    "mintty",
+    "VirtualConsoleClass",
+    "PuTTY",
+    "KiTTY",
+    "org.wezfurlong.wezterm",
+];
+
+/// Window class names are case-insensitive in Windows.
+pub fn is_terminal_class(class: &str) -> bool {
+    TERMINAL_CLASSES.iter().any(|t| t.eq_ignore_ascii_case(class))
 }
 
 /// Virtual-key codes (winuser.h), here so the key sequence can be tested on any platform.
@@ -134,6 +153,20 @@ mod tests {
         assert_eq!(copy_wait(false, MS(600)), CopyWait::Late);
         assert_eq!(copy_wait(false, COPY_TIMEOUT + LATE_GRACE - MS(1)), CopyWait::Late);
         assert_eq!(copy_wait(false, COPY_TIMEOUT + LATE_GRACE), CopyWait::GiveUp);
+    }
+
+    #[test]
+    fn recognizes_terminal_windows() {
+        for class in ["ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "mintty", "VirtualConsoleClass", "PuTTY", "consolewindowclass"] {
+            assert!(is_terminal_class(class), "{class}");
+        }
+    }
+
+    #[test]
+    fn ordinary_windows_are_not_terminals() {
+        for class in ["Chrome_WidgetWin_1", "Notepad", "MozillaWindowClass", "OpusApp", "", "ConsoleWindowClassX"] {
+            assert!(!is_terminal_class(class), "{class}");
+        }
     }
 
     #[test]

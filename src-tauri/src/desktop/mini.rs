@@ -35,6 +35,8 @@ pub enum Problem {
     ClipboardBusy,
     /// The clipboard held something large or unusual; kotoba did not copy, to keep it safe.
     ClipboardKept,
+    /// The hotkey was pressed in a terminal and the clipboard has no text: copy first.
+    Terminal,
     Unsupported,
 }
 
@@ -42,6 +44,8 @@ pub enum Problem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Notice {
+    /// A terminal was in front: kotoba sent no keys and looked up the clipboard as it was.
+    FromTerminal,
     /// The user's clipboard could not be put back after the copy; it now holds the selection.
     ClipboardNotRestored,
 }
@@ -410,10 +414,12 @@ mod tests {
         assert_eq!(v["lang"], "ja");
         assert_eq!(v["candidates"][0], "食べる");
         assert_eq!(v["notice"], serde_json::Value::Null);
-        let p = serde_json::to_value(Request::LookupProblem { problem: Problem::NoSelection, notice: Some(Notice::ClipboardNotRestored) }).unwrap();
+        let p = serde_json::to_value(Request::LookupProblem { problem: Problem::Terminal, notice: Some(Notice::ClipboardNotRestored) }).unwrap();
         assert_eq!(p["mode"], "lookupProblem");
-        assert_eq!(p["problem"], "no-selection");
+        assert_eq!(p["problem"], "terminal");
         assert_eq!(p["notice"], "clipboard-not-restored");
+        let n = serde_json::to_value(Request::LookupProblem { problem: Problem::NoSelection, notice: Some(Notice::FromTerminal) }).unwrap();
+        assert_eq!((n["problem"].as_str(), n["notice"].as_str()), (Some("no-selection"), Some("from-terminal")));
         assert_eq!(serde_json::to_value(Request::Review).unwrap()["mode"], "review");
     }
 }

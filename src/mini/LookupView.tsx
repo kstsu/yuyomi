@@ -19,16 +19,20 @@ const PROBLEM_TEXT: Record<Problem, string> = {
   'empty-clipboard': 'The clipboard has no text. Copy a Japanese or Korean word and try again.',
   'clipboard-busy': 'Another app is using the clipboard right now. Try again in a moment.',
   'clipboard-kept': 'Your clipboard holds something kotoba cannot put back (like a large file or picture), so it did not copy the selection. Copy the word yourself and use Look up clipboard in the tray menu.',
+  'terminal': 'kotoba does not press Ctrl+C in a terminal, because that can stop the running program. Copy the word first, then press the hotkey again.',
   'unsupported': 'Look up is not available on this system.',
 };
 
 const NOTICE_TEXT: Record<Notice, string> = {
+  'from-terminal': 'In a terminal kotoba does not press Ctrl+C, so this is what you copied last.',
   'clipboard-not-restored': 'Your clipboard could not be put back. It now holds the selected text.',
 };
 
+/** A warning stands out; a plain note stays quiet. */
 function NoticeLine({ notice }: { notice: Notice | null }) {
   if (!notice) return null;
-  return <p className="mini-problem small" role="alert"><WarningCircle />{NOTICE_TEXT[notice]}</p>;
+  if (notice === 'clipboard-not-restored') return <p className="mini-problem small" role="alert"><WarningCircle />{NOTICE_TEXT[notice]}</p>;
+  return <p className="muted small" role="status">{NOTICE_TEXT[notice]}</p>;
 }
 
 type Lookup = Extract<MiniMode, { mode: 'lookup' }>;

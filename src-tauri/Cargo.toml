@@ -33,8 +33,9 @@ sha2 = "0.10"
 tokio = { version = "1", features = ["fs", "io-util", "process", "sync", "time"] }
 url = "2"
 
-# Win32 calls for the desktop features (clipboard + simulated copy for look-up, idle time and the
-# "busy/presentation" state for study nudges). windows-sys 0.61 is already in the tree through Tauri,
+# Win32 calls for the desktop features (clipboard + simulated copy for look-up, the foreground window's
+# class so look-up never sends Ctrl+C to a terminal, idle time and the "busy/presentation" state for study
+# nudges). windows-sys 0.61 is already in the tree through Tauri,
 # so this adds feature flags, not a new crate.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -45,4 +46,5 @@ windows-sys = { version = "0.61", features = [
   "Win32_System_SystemInformation",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
 ] }

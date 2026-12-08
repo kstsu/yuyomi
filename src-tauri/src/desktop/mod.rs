@@ -341,7 +341,12 @@ pub fn quick_review(app: &AppHandle) {
 pub fn lookup_request(captured: platform::Captured, from_selection: bool) -> Request {
     use platform::CaptureError as E;
     let restore_notice = captured.restore_failed.then_some(Notice::ClipboardNotRestored);
-    let nothing = if from_selection { Problem::NoSelection } else { Problem::EmptyClipboard };
+    let (nothing, problem_notice) = match (captured.from_terminal, from_selection) {
+        (true, _) => (Problem::Terminal, None),
+        (false, true) => (Problem::NoSelection, restore_notice),
+        (false, false) => (Problem::EmptyClipboard, restore_notice),
+    };
+    let notice = if captured.from_terminal { Some(Notice::FromTerminal) } else { restore_notice };
     let problem = |problem| Request::LookupProblem { problem, notice: restore_notice };
     match captured.text {
         Ok(Some(raw)) => match selection::sanitize(&raw) {
@@ -352,11 +357,11 @@ pub fn lookup_request(captured: platform::Captured, from_selection: bool) -> Req
                     Some(selection::Lang::Ko) => deinflect::korean(&q.text),
                     None => Vec::new(),
                 };
-                Request::Lookup { text: q.text, truncated: q.truncated, lang, candidates, notice: restore_notice }
+                Request::Lookup { text: q.text, truncated: q.truncated, lang, candidates, notice }
             }
-            None => problem(nothing),
+            None => Request::LookupProblem { problem: nothing, notice: problem_notice },
         },
-        Ok(None) => problem(nothing),
+        Ok(None) => Request::LookupProblem { problem: nothing, notice: problem_notice },
         Err(E::Busy) => problem(Problem::ClipboardBusy),
         Err(E::TooLarge | E::Unrestorable) => problem(Problem::ClipboardKept),
         Err(E::Unsupported) => problem(Problem::Unsupported),
@@ -726,6 +731,19 @@ mod tests {
         assert_eq!(lookup_request(lost(Ok(None)), true), Request::LookupProblem { problem: Problem::NoSelection, notice: Some(Notice::ClipboardNotRestored) });
     }
 
+    #[test]
+    fn a_terminal_look_up_uses_the_clipboard_and_says_so() {
+        let term = |text| platform::Captured { from_terminal: true, ..captured(text) };
+        match lookup_request(term(Ok(Some("勉強".into()))), true) {
+            Request::Lookup { text, notice, .. } => {
+                assert_eq!(text, "勉強");
+                assert_eq!(notice, Some(Notice::FromTerminal));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(lookup_request(term(Ok(None)), true), problem(Problem::Terminal));
+        assert_eq!(lookup_request(term(Ok(Some(" ".into()))), true), problem(Problem::Terminal));
+    }
 
     #[test]
     fn wakes_for_the_reminder_before_the_next_full_tick() {

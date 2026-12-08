@@ -18,13 +18,15 @@ pub struct LocalNow {
 pub struct Captured {
     /// Ok(None): nothing was selected (or the clipboard holds no text).
     pub text: Result<Option<String>, CaptureError>,
+    /// The focused window is a terminal: no keys were sent and `text` is the clipboard as it was.
+    pub from_terminal: bool,
     /// The copy replaced the user's clipboard and it could not be put back.
     pub restore_failed: bool,
 }
 
 impl Captured {
     pub fn plain(text: Result<Option<String>, CaptureError>) -> Self {
-        Self { text, restore_failed: false }
+        Self { text, from_terminal: false, restore_failed: false }
     }
 }
 
@@ -72,6 +74,7 @@ mod win {
         LASTINPUTINFO,
     };
     use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_ACCEPTS_NOTIFICATIONS, QUNS_NOT_PRESENT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
 
     /// Putting the clipboard back: tries, and the pause between them. Each try itself waits up to 250 ms for the
     /// clipboard (Clipboard::open), so this gives up after about 1.3 s.
@@ -321,6 +324,20 @@ mod win {
         }
     }
 
+    /// Whether the window in front is a terminal, where Ctrl+C stops the running program.
+    fn foreground_is_terminal() -> bool {
+        // SAFETY: plain Win32 calls; GetClassNameW writes at most `buf.len()` units into our buffer.
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if hwnd.is_null() {
+                return false;
+            }
+            let mut buf = [0u16; 256];
+            let n = GetClassNameW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+            n > 0 && capture::is_terminal_class(&String::from_utf16_lossy(&buf[..n as usize]))
+        }
+    }
+
     fn clipboard_sequence() -> u32 {
         // SAFETY: no arguments, no side effects.
         unsafe { GetClipboardSequenceNumber() }
@@ -343,7 +360,7 @@ mod win {
         if !restored {
             eprintln!("look-up: the clipboard could not be restored");
         }
-        Captured { text, restore_failed: !restored }
+        Captured { text, from_terminal: false, restore_failed: !restored }
     }
 
     /// A copy that had not arrived when look-up gave up waiting. The clipboard snapshot is kept until the grace
@@ -379,9 +396,13 @@ mod win {
     /// Copies the current selection of the focused app and returns its text, then restores the clipboard.
     /// `text` Ok(None): nothing was selected (the clipboard did not change, so it was not touched). When the copy
     /// is late, a LateCopy is returned too: call `wait` on it after showing the result.
+    /// In a terminal no keys are sent; the clipboard is read as it is instead.
     /// `owner` is kotoba's main window (an isize so it can cross threads); it owns the restored clipboard.
     pub fn capture_selection(owner: isize) -> (Captured, Option<LateCopy>) {
         let hwnd = owner as HWND;
+        if foreground_is_terminal() {
+            return (Captured { from_terminal: true, ..Captured::plain(read_text(hwnd)) }, None);
+        }
         mask_menu_keys();
         let id = {
             let mut n = captures();

@@ -7,9 +7,9 @@ import { emitTo, listen } from '@tauri-apps/api/event';
 import { createRequester, MINI_REQUEST, MINI_RESPONSE, type Requester } from '../lib/miniProtocol';
 import type { LangId } from '../lib/types';
 
-export type Problem = 'no-selection' | 'empty-clipboard' | 'clipboard-busy' | 'clipboard-kept' | 'unsupported';
+export type Problem = 'no-selection' | 'empty-clipboard' | 'clipboard-busy' | 'clipboard-kept' | 'terminal' | 'unsupported';
 /** Something to tell the user besides the result (see Notice in src-tauri/src/desktop/mini.rs). */
-export type Notice = 'clipboard-not-restored';
+export type Notice = 'from-terminal' | 'clipboard-not-restored';
 export type MiniMode =
   | { mode: 'review' }
   | { mode: 'lookup'; text: string; truncated: boolean; lang: LangId | null; candidates: string[]; notice: Notice | null }
@@ -17,8 +17,8 @@ export type MiniMode =
 
 export interface Appearance { theme: 'system' | 'light' | 'dark'; accent: string; language: LangId }
 
-const PROBLEMS: readonly Problem[] = ['no-selection', 'empty-clipboard', 'clipboard-busy', 'clipboard-kept', 'unsupported'];
-const NOTICES: readonly Notice[] = ['clipboard-not-restored'];
+const PROBLEMS: readonly Problem[] = ['no-selection', 'empty-clipboard', 'clipboard-busy', 'clipboard-kept', 'terminal', 'unsupported'];
+const NOTICES: readonly Notice[] = ['from-terminal', 'clipboard-not-restored'];
 /** Same caps as src-tauri/src/desktop/selection.rs (MAX_CHARS) and deinflect.rs. */
 const MAX_TEXT = 64;
 const MAX_CANDIDATES = 40;
