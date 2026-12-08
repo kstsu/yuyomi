@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-  Memory use of learn-japanese.exe and all of its WebView2 child processes.
+  Memory use of kotoba.exe and all of its WebView2 child processes.
 .DESCRIPTION
-  Finds learn-japanese.exe, walks Win32_Process ParentProcessId recursively to collect every descendant
+  Finds kotoba.exe, walks Win32_Process ParentProcessId recursively to collect every descendant
   (msedgewebview2.exe and friends), and prints Type (from --type=), PrivateMB and WorkingSetMB per process
   plus totals. Private = private bytes (commit); Working set includes shared pages, so it double counts.
 .PARAMETER Watch
@@ -12,10 +12,10 @@
 .PARAMETER Samples
   Number of samples in -Watch mode (default: until Ctrl+C).
 .PARAMETER Name
-  Root process name (default learn-japanese).
+  Root process name (default kotoba).
 .PARAMETER RootPid
   Measure only the tree under this process id (use it when more than one copy is running, e.g. a dev build).
-  Without it, every learn-japanese.exe found is measured.
+  Without it, every kotoba.exe found is measured.
 .EXAMPLE
   .\scripts\measure-ram.ps1
   .\scripts\measure-ram.ps1 -Watch -IntervalSec 10 -Samples 30
@@ -24,7 +24,7 @@ param(
   [switch]$Watch,
   [int]$IntervalSec = 5,
   [int]$Samples = 0,
-  [string]$Name = 'learn-japanese',
+  [string]$Name = 'kotoba',
   [int]$RootPid = 0
 )
 

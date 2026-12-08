@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    learn_japanese_lib::run()
+    kotoba_lib::run()
 }

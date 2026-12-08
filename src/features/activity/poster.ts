@@ -122,7 +122,7 @@ export function drawPoster(ctx: CanvasRenderingContext2D, data: PosterData, look
   // Header: app name, the native name in the accent, the year large.
   ctx.fillStyle = c.muted;
   ctx.font = `400 28px ${SANS}`;
-  ctx.fillText(`Learn ${look.langName}`, M, M + 20);
+  ctx.fillText('Kotoba', M, M + 20);
   ctx.textAlign = 'right';
   ctx.fillStyle = accent.text;
   ctx.font = `400 44px ${cjk(look.lang)}`;

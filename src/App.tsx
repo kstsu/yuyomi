@@ -56,12 +56,11 @@ const ShellSkeleton = () => (
 
 /** The window: a title bar the app draws itself, then whatever state the app is in. */
 function Shell() {
-  const { ready, state } = useApp();
-  const meta = LANGUAGES.find((l) => l.id === state.settings.language) ?? LANGUAGES[0];
+  const { ready } = useApp();
   useTheme();
   return (
     <div className="window">
-      <TitleBar title={`Learn ${meta.name}`} />
+      <TitleBar title="Kotoba" />
       {ready ? <Body /> : <ShellSkeleton />}
     </div>
   );
