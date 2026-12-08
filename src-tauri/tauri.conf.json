@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "Kotoba", "width": 1200, "height": 820, "minWidth": 900, "minHeight": 600, "decorations": false, "shadow": true, "resizable": true,
+      { "label": "main", "title": "Kotoba", "width": 1200, "height": 820, "minWidth": 900, "minHeight": 600, "decorations": false, "shadow": true, "resizable": true, "visible": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,AutofillServerCommunication,OptimizationHints,MediaRouter --enable-features=NetworkServiceInProcess2 --disable-background-networking --disable-component-update --disable-gpu --enable-low-end-device-mode" }
     ],
     "security": {
