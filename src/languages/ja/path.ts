@@ -15,7 +15,7 @@ export const JA_PATH: PathStage[] = [
     progress: (p) => ({ value: jaTotals(p).katakanaBasic, max: 46 }),
   },
   {
-    id: 'vocab', title: '3. Basic words & greetings', page: 'flashcards', cta: 'Study flashcards',
+    id: 'vocab', title: '3. Basic words & greetings', page: 'flashcards', cta: 'Learn greetings and basic words',
     why: 'With kana done, start building vocabulary with spaced-repetition flashcards. Start with greetings and the most common N5 words. Saying them aloud with the pronunciation checker trains your ear and mouth at the same time.',
     today: ['Learn the 14 greetings on the Vocabulary page', 'Do your daily flashcards (new + reviews)', 'Practice saying 3 words aloud'],
     progress: (p) => ({ value: Math.min(jaTotals(p).wordsN5, 150), max: 150 }),
