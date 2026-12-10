@@ -6,7 +6,8 @@ import type { AppState } from '../lib/types';
 import type { LanguageConfig } from '../languages/types';
 import { getProgress } from '../lib/defaults';
 import { updateLangProgress } from '../lib/store';
-import { newCard, previewIntervals, review, type Grade } from '../lib/srs';
+import { previewIntervals, review, type Grade } from '../lib/srs';
+import { isInStudy, withNewCard } from '../lib/cards';
 import { applyRating } from '../lib/rating';
 import { buildQueue } from '../features/flashcards/queue';
 import { MINI_REVIEW_LIMIT, type Intervals, type MiniCard, type MiniRequest, type MiniResponse, type MiniSettings } from '../lib/miniProtocol';
@@ -69,10 +70,8 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
     case 'add': {
       if (req.lang === lang.id && !lang.cardView(req.cardId)) return fail(req.id, 'kotoba does not know this word.');
       const exists = Object.hasOwn(getProgress(state, req.lang).cards, req.cardId);
-      if (!exists) {
-        update((s) => updateLangProgress(s, req.lang, (p) => (Object.hasOwn(p.cards, req.cardId) ? p : { ...p, cards: { ...p.cards, [req.cardId]: newCard(now) } })));
-      }
-      const inStudy = req.lang === lang.id ? lang.decks.some((d) => d.cardIds(state.settings.level).includes(req.cardId)) : null;
+      if (!exists) update((s) => updateLangProgress(s, req.lang, (p) => withNewCard(p, req.cardId, now)));
+      const inStudy = req.lang === lang.id ? isInStudy(lang.decks, state.settings.level, req.cardId) : null;
       return ok(req.id, { added: !exists, inStudy });
     }
     case 'has': {
