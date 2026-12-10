@@ -1,0 +1,17 @@
+/* ---------- Built-in converter: the mode line and typing help under a converting field (#12) ---------- */
+.typing-mode { display: grid; gap: var(--space-1); width: min(560px, 100%); }
+.typing-mode-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.typing-mode-status { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-text-muted); }
+.typing-mode-status svg { flex: none; font-size: 14px; }
+.typing-mode .btn.small { padding: 0 var(--space-2); }
+.typing-help > summary { padding: var(--space-1) 0; font-size: var(--text-xs); color: var(--color-text-muted); justify-content: flex-start; width: fit-content; }
+.typing-help > summary:hover { color: var(--color-text); }
+.typing-help > summary svg { font-size: 14px; }
+.typing-rules { display: grid; gap: var(--space-2); margin: var(--space-2) 0 var(--space-3); padding: var(--space-3); background: var(--color-inset); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+.typing-rules > div { display: grid; grid-template-columns: minmax(9rem, auto) 1fr; gap: var(--space-1) var(--space-4); align-items: baseline; }
+.typing-rules dt { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.typing-rules dt kbd { width: auto; height: auto; padding: 2px var(--space-1); }
+.typing-rules dt [lang='ja'], .typing-rules dt [lang='ko'] { font-size: var(--text-base); }
+.typing-rule-to { color: var(--color-text-muted); }
+.typing-rules dd { margin: 0; color: var(--color-text-muted); }
+@media (max-width: 640px) { .typing-rules > div { grid-template-columns: 1fr; } }
