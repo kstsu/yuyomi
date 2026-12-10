@@ -126,6 +126,7 @@ function DayView({ activity, k, onChange, lang }: { activity: Record<string, Day
     ['Lessons completed', a?.lessons ?? 0],
     ['Pronunciation attempts', a?.pron ?? 0],
     ['Journal sentences written', a?.writing ?? 0],
+    ['Stories read', a?.reading ?? 0],
     ['Minutes studied', Math.floor((a?.seconds ?? 0) / 60)],
   ];
   return (

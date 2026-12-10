@@ -61,6 +61,8 @@ export interface DayActivity {
   writing: number;
   /** Characters and words first learned that day (newest last, capped), shown on the study record. */
   learned?: string[];
+  /** Graded reading stories finished that day (absent on days without one). */
+  reading?: number;
 }
 
 /** FSRS card serialized for storage (dates as ISO strings). */
@@ -104,6 +106,8 @@ export interface LangProgress {
   decks?: CustomDeck[];
   /** Conjugation drill score per form id ("te", "past"), so weak forms come up more often. */
   conjugation?: Record<string, ScriptStat>;
+  /** Graded reading: story id → day it was last finished, "YYYY-MM-DD" (absent until a story is read). */
+  read?: Record<string, string>;
 }
 
 /** One of the learner's own decks. */

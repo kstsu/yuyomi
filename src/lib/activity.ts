@@ -1,10 +1,10 @@
 import { addDays, dayKey, parseDayKey } from './dates';
 import type { DayActivity } from './types';
 
-/** Activity score for a day = reviews + lessons + pronunciation attempts + journal sentences + minutes studied. */
+/** Activity score for a day = reviews + lessons + pronunciation attempts + journal sentences + stories read + minutes studied. */
 export function activityCount(d: DayActivity | undefined): number {
   if (!d) return 0;
-  return d.reviews + d.lessons + d.pron + (d.writing ?? 0) + Math.floor(d.seconds / 60);
+  return d.reviews + d.lessons + d.pron + (d.writing ?? 0) + (d.reading ?? 0) + Math.floor(d.seconds / 60);
 }
 
 export interface HeatCell {
@@ -113,6 +113,8 @@ export function mergeActivity(maps: Record<string, DayActivity>[]): Record<strin
     };
     const learned = [...(c.learned ?? []), ...(d.learned ?? [])];
     if (learned.length) merged.learned = learned;
+    const reading = (c.reading ?? 0) + (d.reading ?? 0);
+    if (reading) merged.reading = reading;
     out[k] = merged;
   }
   return out;

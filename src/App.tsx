@@ -30,6 +30,7 @@ const LearningPath = lazyPage(() => import('./features/path/LearningPath'), 'Lea
 const Flashcards = lazyPage(() => import('./features/flashcards/Flashcards'), 'Flashcards');
 const DecksPage = lazyPage(() => import('./features/decks/DecksPage'), 'DecksPage');
 const VocabPage = lazyPage(() => import('./features/vocab/VocabPage'), 'VocabPage');
+const ReadingPage = lazyPage(() => import('./features/reading/ReadingPage'), 'ReadingPage');
 const GrammarPage = lazyPage(() => import('./features/grammar/GrammarPage'), 'GrammarPage');
 const ConjugationPage = lazyPage(() => import('./features/conjugation/ConjugationPage'), 'ConjugationPage');
 const ListeningPage = lazyPage(() => import('./features/listening/ListeningPage'), 'ListeningPage');
@@ -53,6 +54,7 @@ const PAGES: Record<string, ComponentType> = {
   'study-now': StudyNowPage,
   shadowing: ShadowingPage,
   decks: DecksPage,
+  reading: ReadingPage,
 };
 
 const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard', 'decks']);

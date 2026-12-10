@@ -14,6 +14,7 @@ CC BY-SA is redistributed under the same license (the files in `src/data/` deriv
 | Pitch accent positions (`pitch.json`) | [UniDic](https://clrd.ninjal.ac.jp/unidic/) for Contemporary Written Japanese 3.1.0, accent type (`aType`) of the lexicon. Copyright (c) 2011-2021, The UniDic Consortium. Only the entries for this app's vocabulary are kept, rebuilt by `scripts/build-pitch.mjs`. | BSD 3-clause (UniDic is tri-licensed GPL v2 / LGPL v2.1 / BSD; the BSD option is used). Full text: [`src/data/ja/LICENSE-unidic.txt`](src/data/ja/LICENSE-unidic.txt) |
 | Example sentences (`vocab-examples.json`), grammar lessons (`grammar.ts`) | Written for this app | MIT |
 | Conjugation rules and checked verb and adjective lists (`src/languages/ja/conjugation/`) | Written for this app | MIT |
+| Graded reading stories and their translations (`stories.json`) | Written for this app, using only words of the N5/N4 list above (stories store word ids, not glosses) | MIT |
 
 The kanji example words are vocabulary entries from the list above that contain the kanji.
 
@@ -26,6 +27,7 @@ The kanji example words are vocabulary entries from the list above that contain 
 | Grammar lessons (`grammar.ts`), hangul stroke diagrams (`src/languages/ko/strokes.ts`), sound-change rules and romanization (`hangul.ts`) | Written for this app | MIT |
 | Romanization-to-Hangul typing converter (`src/languages/ko/romanInput.ts`) | Written for this app | MIT |
 | Conjugation rules and checked verb and adjective lists (`src/languages/ko/conjugation/`) | Written for this app | MIT |
+| Graded reading stories and their translations (`stories.json`) | Written for this app, using only words of the list above (stories store word ids, not glosses) | MIT |
 
 공공누리 notice: 이 저작물은 공공누리 제1유형에 따라 국립국어원의 공공저작물 「한국어 학습용 어휘 목록」(2003)을
 이용하였으며, 해당 저작물은 국립국어원 누리집(https://www.korean.go.kr)에서 무료로 내려받을 수 있습니다.

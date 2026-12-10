@@ -10,6 +10,7 @@ Tauri 2, React and TypeScript.
 - **Study now**: one button on Today runs a calm daily session of about 15 minutes (due reviews, new cards up to the daily limit, one listening question, one sentence to say) and ends with a short summary. Each part counts in the study record exactly like doing it on its own page; leaving halfway keeps everything done so far.
 - **Flashcards** with FSRS spaced repetition (Again/Hard/Good/Easy, a daily new-card limit, keyboard keys `Space` and `1`–`4`).
 - **Your own decks**: make decks of your own cards (front, back, optional reading and notes), or import an Anki package (`.apkg`, desktop app) or a CSV/TSV file. They are studied, scheduled and counted like the built-in cards, and each deck can be turned off. See [Own decks](#own-decks).
+- **Graded reading**: 10 short stories per language, written with the app's own word lists. Each shows how many of its words you know, the most readable come first, and any word opens its reading, meaning and level with "Add to my cards". Furigana and romanization toggles, per-sentence translations, and audio for one sentence or the whole story.
 - **Content**:
   - Japanese: JLPT N5 and N4 vocabulary (1,384 words), 245 kanji with readings, example words and stroke order, and 27 N5 grammar lessons.
   - Korean: 3,011 words with example sentences (beginner and intermediate) and 24 beginner grammar lessons.
@@ -34,7 +35,7 @@ instead of a sidebar. Each character is one section; hover it or focus it with t
 | Japanese | Korean | Section | What is in it |
 |---|---|---|---|
 | 今 | 오늘 | Today | the "Study now" button for the daily session, the day's counts, your study record, the learning path |
-| 学 | 공부 | Study | flashcards, your own decks, vocabulary, kana or Hangul trainer, kanji |
+| 学 | 공부 | Study | flashcards, your own decks, vocabulary, graded reading, kana or Hangul trainer, kanji |
 | 文 | 문법 | Grammar | lessons and quizzes |
 | 聞 | 듣기 | Listen | listening practice |
 | 話 | 발음 | Speak | pronunciation practice and shadowing |
