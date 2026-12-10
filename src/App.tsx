@@ -36,12 +36,15 @@ const ActivityPage = lazyPage(() => import('./features/activity/ActivityPage'), 
 const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 'SettingsPage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 const AboutPage = lazyPage(() => import('./features/about/AboutPage'), 'AboutPage');
+const StudyNowPage = lazyPage(() => import('./features/session/StudyNowPage'), 'StudyNowPage');
 const ShadowingPage = lazyPage(() => import('./features/shadowing/ShadowingPage'), 'ShadowingPage');
 
 const PAGES: Record<string, ComponentType> = {
   dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage,
   listening: ListeningPage, pronunciation: PronunciationPage, journal: JournalPage, mistakes: MistakesPage, activity: ActivityPage, settings: SettingsPage,
   help: HelpPage, about: AboutPage,
+  // Study now is opened from Today (and the tray); it has no rail entry of its own, so the rail shows Today.
+  'study-now': StudyNowPage,
   shadowing: ShadowingPage,
 };
 

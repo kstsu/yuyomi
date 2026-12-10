@@ -7,6 +7,7 @@ Tauri 2, React and TypeScript.
 - **Script trainers**:
   - Japanese: hiragana and katakana tables (including dakuten and combinations), quizzes, KanjiVG stroke-order animation, and a drawing canvas that checks each stroke.
   - Korean: Hangul letters (basic, double and compound), quizzes, a syllable-block builder, and animated stroke diagrams with a drawing canvas.
+- **Study now**: one button on Today runs a calm daily session of about 15 minutes (due reviews, new cards up to the daily limit, one listening question, one sentence to say) and ends with a short summary. Each part counts in the study record exactly like doing it on its own page; leaving halfway keeps everything done so far.
 - **Flashcards** with FSRS spaced repetition (Again/Hard/Good/Easy, a daily new-card limit, keyboard keys `Space` and `1`–`4`).
 - **Content**:
   - Japanese: JLPT N5 and N4 vocabulary (1,384 words), 245 kanji with readings, example words and stroke order, and 27 N5 grammar lessons.
@@ -29,7 +30,7 @@ instead of a sidebar. Each character is one section; hover it or focus it with t
 
 | Japanese | Korean | Section | What is in it |
 |---|---|---|---|
-| 今 | 오늘 | Today | the day's plan and one "Begin" button, your study record, the learning path |
+| 今 | 오늘 | Today | the "Study now" button for the daily session, the day's counts, your study record, the learning path |
 | 学 | 공부 | Study | flashcards, vocabulary, kana or Hangul trainer, kanji |
 | 文 | 문법 | Grammar | lessons and quizzes |
 | 聞 | 듣기 | Listen | listening practice |
@@ -219,7 +220,8 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - progress-file validation and migration, save/load safety, audio playback races, SRS details
 - link opening, kana normalization with Whisper-style input
 - stroke checking
-- example sentences for shadowing, reading kanji in Whisper transcripts as kana, the audio and speech-engine checks
+- the Study now session (step order, skips and their notes, the card cap, the summary, the Today button text), example
+  sentences for shadowing, reading kanji in Whisper transcripts as kana, the audio and speech-engine checks
 - global hotkey validation and the recorder, desktop settings validation, the mini window protocol (validation, timeouts,
   retries), the main window's answers to it (due cards, ratings, new cards), look up matching
 

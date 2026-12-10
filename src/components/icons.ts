@@ -45,6 +45,7 @@ export { Play } from '@phosphor-icons/react/dist/csr/Play';
 export { Plus } from '@phosphor-icons/react/dist/csr/Plus';
 export { Question } from '@phosphor-icons/react/dist/csr/Question';
 export { SealCheck } from '@phosphor-icons/react/dist/csr/SealCheck';
+export { SkipForward } from '@phosphor-icons/react/dist/csr/SkipForward';
 export { SpeakerHigh } from '@phosphor-icons/react/dist/csr/SpeakerHigh';
 export { SpeakerSimpleHigh } from '@phosphor-icons/react/dist/csr/SpeakerSimpleHigh';
 export { SpeakerSimpleSlash } from '@phosphor-icons/react/dist/csr/SpeakerSimpleSlash';
