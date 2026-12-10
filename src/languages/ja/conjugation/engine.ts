@@ -18,18 +18,18 @@ export type JaEntry =
   | { kind: 'adjective'; cls: JaAdjClass; w: string; r: string };
 
 export const JA_FORMS: readonly FormDef[] = [
-  { id: 'masu', label: 'ます form', hint: 'Polite present: I do, I will do', step: 1, kind: 'verb' },
-  { id: 'nai', label: 'ない form', hint: 'Plain negative: I do not', step: 1, kind: 'verb' },
-  { id: 'ta', label: 'た form', hint: 'Plain past: I did', step: 1, kind: 'verb' },
-  { id: 'te', label: 'て form', hint: 'Joins actions, and asks with ください', step: 1, kind: 'verb' },
-  { id: 'nakatta', label: 'なかった form', hint: 'Plain past negative: I did not', step: 2, kind: 'verb' },
-  { id: 'mashou', label: 'ましょう form', hint: "Polite invitation: let's", step: 2, kind: 'verb' },
-  { id: 'adj-nai', label: 'Negative', hint: 'It is not', step: 2, kind: 'adjective' },
-  { id: 'adj-ta', label: 'Past', hint: 'It was', step: 2, kind: 'adjective' },
-  { id: 'potential', label: 'Potential form', hint: 'I can', step: 3, kind: 'verb' },
-  { id: 'volitional', label: 'Volitional form', hint: "Plain let's, I think I will", step: 3, kind: 'verb' },
-  { id: 'adj-nakatta', label: 'Past negative', hint: 'It was not', step: 3, kind: 'adjective' },
-  { id: 'adj-te', label: 'て form', hint: 'Joins two descriptions: it is … and …', step: 3, kind: 'adjective' },
+  { id: 'masu', label: 'ます form', hint: 'Polite present: I do, I will do', step: 1, kinds: ['verb'] },
+  { id: 'nai', label: 'ない form', hint: 'Plain negative: I do not', step: 1, kinds: ['verb'] },
+  { id: 'ta', label: 'た form', hint: 'Plain past: I did', step: 1, kinds: ['verb'] },
+  { id: 'te', label: 'て form', hint: 'Joins actions, and asks with ください', step: 1, kinds: ['verb'] },
+  { id: 'nakatta', label: 'なかった form', hint: 'Plain past negative: I did not', step: 2, kinds: ['verb'] },
+  { id: 'mashou', label: 'ましょう form', hint: "Polite invitation: let's", step: 2, kinds: ['verb'] },
+  { id: 'adj-nai', label: 'Negative', hint: 'It is not', step: 2, kinds: ['adjective'] },
+  { id: 'adj-ta', label: 'Past', hint: 'It was', step: 2, kinds: ['adjective'] },
+  { id: 'potential', label: 'Potential form', hint: 'I can', step: 3, kinds: ['verb'] },
+  { id: 'volitional', label: 'Volitional form', hint: "Plain let's, I think I will", step: 3, kinds: ['verb'] },
+  { id: 'adj-nakatta', label: 'Past negative', hint: 'It was not', step: 3, kinds: ['adjective'] },
+  { id: 'adj-te', label: 'て form', hint: 'Joins two descriptions: it is … and …', step: 3, kinds: ['adjective'] },
 ];
 
 type VerbForm = 'masu' | 'nai' | 'ta' | 'te' | 'nakatta' | 'mashou' | 'potential' | 'volitional';

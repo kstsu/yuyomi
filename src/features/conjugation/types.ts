@@ -30,7 +30,8 @@ export interface FormDef {
   /** What the form means, in plain English. */
   hint: string;
   step: Step;
-  kind: WordKind;
+  /** Which words take this form (Korean adjectives take most verb endings). */
+  kinds: readonly WordKind[];
 }
 
 export interface Conjugated {

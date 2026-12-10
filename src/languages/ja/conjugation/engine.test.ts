@@ -275,7 +275,7 @@ describe('Japanese conjugation: the whole list', () => {
 
   it('gives every word all its forms in kana, with a rule that ends in the answer', () => {
     for (const w of engine.words) {
-      for (const f of engine.forms.filter((form) => form.kind === w.kind)) {
+      for (const f of engine.forms.filter((form) => form.kinds.includes(w.kind))) {
         const out = engine.conjugate(w, f.id);
         if (!out) continue;
         expect(out.reading, `${w.word} ${f.id}`).toMatch(/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u);
@@ -287,7 +287,7 @@ describe('Japanese conjugation: the whole list', () => {
   it('offers at least three wrong choices that are never a right answer', () => {
     const toHira = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
     for (const w of engine.words) {
-      for (const f of engine.forms.filter((form) => form.kind === w.kind)) {
+      for (const f of engine.forms.filter((form) => form.kinds.includes(w.kind))) {
         const out = engine.conjugate(w, f.id);
         if (!out) continue;
         const wrong = engine.distractors(w, f.id);
