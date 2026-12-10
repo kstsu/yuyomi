@@ -1,8 +1,10 @@
 import { useApp, useLang } from '../../lib/store';
 import { ArrowRight, Info, SealCheck } from '../../components/icons';
 import { MotionButton } from '../../components/motion';
-import { useStudyQueue } from '../flashcards/queue';
+import { useStudyCounts } from '../flashcards/queue';
+import { enabledDeckIds, keepSchedule } from '../../lib/customDecks';
 import { currentStage } from '../path/currentStage';
+import type { LangProgress } from '../../lib/types';
 import { STEPS, reviewsDueTomorrow, skipNote, summarize, type SessionState } from './session';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -12,9 +14,10 @@ export function SessionSummary({ session }: { session: SessionState }) {
   const { state, nav } = useApp();
   const { lang, progress } = useLang();
   const s = summarize(session);
-  const queue = useStudyQueue('all');
-  const waiting = queue.due.length + queue.newCards.length;
-  const tomorrow = reviewsDueTomorrow(progress.cards) - queue.due.length;
+  // Counted like Today: built-in decks plus own decks that are on, without loading the deck file.
+  const queue = useStudyCounts();
+  const waiting = queue.due + queue.fresh;
+  const tomorrow = reviewsDueTomorrow(studiedCards(progress)) - queue.due;
   const stage = currentStage(lang.path, progress, state);
   const notes = STEPS.flatMap((step) => { const r = session.skipped[step]; return r ? [skipNote(step, r)] : []; });
 
@@ -70,4 +73,11 @@ export function SessionSummary({ session }: { session: SessionState }) {
       </div>
     </div>
   );
+}
+
+/** Schedules that count as reviews: built-in cards and own cards of decks that are on. */
+function studiedCards(p: LangProgress): LangProgress['cards'] {
+  if (!p.decks?.length) return p.cards;
+  const on = enabledDeckIds(p.decks);
+  return Object.fromEntries(Object.entries(p.cards).filter(([id]) => keepSchedule(id, on)));
 }

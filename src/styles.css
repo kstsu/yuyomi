@@ -845,3 +845,8 @@ mark.known { background: none; color: inherit; text-decoration: underline 2px va
 .pitch-also { font-size: var(--text-xs); }
 .fc-back .pitch { justify-content: center; font-size: var(--text-base); }
 .pitch-help { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 0 var(--space-1); margin-bottom: var(--space-2); border: 0; background: none; color: var(--color-accent); font: inherit; font-size: var(--text-sm); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* ---- Own decks (issue #18): own cards on the flashcard. The Decks page has its own file, features/decks/decks.css. ---- */
+.fc-front.len-xl { font-size: var(--text-xl); line-height: var(--leading-body); max-width: 36ch; margin-inline: auto; }
+.fc-plain { white-space: pre-line; overflow-wrap: anywhere; text-align: center; }
+.fc-notes { margin: 0; max-width: var(--reading-max); white-space: pre-line; overflow-wrap: anywhere; text-align: center; color: var(--color-text-muted); font-size: var(--text-sm); }

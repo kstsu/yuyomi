@@ -3,7 +3,7 @@ import { MAIN_SECTIONS, landingPage, railSections, sectionOf } from './nav';
 
 const JA = railSections([{ id: 'ja-kana', label: 'Kana trainer' }, { id: 'ja-kanji', label: 'Kanji' }]);
 const KO = railSections([{ id: 'ko-hangul', label: 'Hangul trainer' }]);
-const PAGES = ['dashboard', 'path', 'flashcards', 'vocab', 'grammar', 'listening', 'pronunciation', 'shadowing', 'journal', 'mistakes', 'activity', 'settings', 'help', 'about'];
+const PAGES = ['dashboard', 'path', 'flashcards', 'decks', 'vocab', 'grammar', 'listening', 'pronunciation', 'shadowing', 'journal', 'mistakes', 'activity', 'settings', 'help', 'about'];
 
 describe('rail sections', () => {
   it('puts every page in exactly one section', () => {

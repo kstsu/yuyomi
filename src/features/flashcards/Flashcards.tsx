@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { buildQueue } from './queue';
-import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
-import { EmptyState, PageHeader } from '../../components/common';
+import { ArrowClockwise, ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix, WarningCircle } from '../../components/icons';
+import { EmptyState, LineSkeleton, PageHeader } from '../../components/common';
 import { MotionButton } from '../../components/motion';
 import { Select } from '../../components/Select';
+import { useStudySource } from '../../lib/useDecks';
 import { CardReview } from './CardReview';
 import { currentCard, reviewReducer, startRun, type ReviewAction, type ReviewRun } from './review';
 
@@ -20,11 +21,14 @@ function runReducer(run: RunState, a: RunAction): RunState {
 export function Flashcards() {
   const { state, nav } = useApp();
   const { lang, progress } = useLang();
-  const [deck, setDeck] = useState('all');
+  const study = useStudySource();
+  const [picked, setPicked] = useState('all');
+  // A deck that was deleted or turned off since it was picked falls back to all decks.
+  const deck = study.decks.some((d) => d.id === picked) ? picked : 'all';
   // The session's queue is a snapshot taken when it starts (see review.ts).
   const [session, dispatch] = useReducer(runReducer, null);
 
-  const mk = useCallback(() => buildQueue(lang.decks, deck, progress, state.settings.level, state.settings.newPerDay), [lang, deck, progress, state.settings.level, state.settings.newPerDay]);
+  const mk = useCallback(() => buildQueue(study.decks, deck, progress, state.settings.level, state.settings.newPerDay), [study.decks, deck, progress, state.settings.level, state.settings.newPerDay]);
   const preview = useMemo(() => mk(), [mk]);
 
   const start = () => {
@@ -33,7 +37,7 @@ export function Flashcards() {
   };
 
   const id = session ? currentCard(session) : undefined;
-  const content = id ? lang.cardView(id) : null;
+  const content = id ? study.cardView(id) : null;
 
   if (!session) {
     const nothing = !preview.due.length && !preview.newCards.length;
@@ -41,16 +45,25 @@ export function Flashcards() {
       <section>
         <PageHeader title="Flashcards" sub={<>Each card comes back right before you would forget it. Rate yourself honestly: <b>Again</b> if you forgot, <b>Good</b> if you remembered.</>} />
         <div className="card raised fc-start">
-          {lang.decks.length > 1 && (
+          {study.error && (
+            <div className="banner error" role="alert">
+              <WarningCircle />
+              <span className="banner-body">Your own decks could not be loaded, so only the built-in cards are here. {study.error}</span>
+              <MotionButton className="btn small" onClick={study.retry}><ArrowClockwise />Try again</MotionButton>
+            </div>
+          )}
+          {study.decks.length > 1 && (
             <div className="field deck-field">
               <span className="field-label" id="deck-label">Deck</span>
-              <Select value={deck} onChange={setDeck} aria-labelledby="deck-label" options={[
-                { value: 'all', label: `All (${lang.decks.map((d) => d.label).join(' and ')})` },
-                ...lang.decks.map((d) => ({ value: d.id, label: `${d.label} only` })),
+              <Select value={deck} onChange={setPicked} aria-labelledby="deck-label" options={[
+                { value: 'all', label: study.decks.length > lang.decks.length ? 'All decks' : `All (${study.decks.map((d) => d.label).join(' and ')})` },
+                ...study.decks.map((d) => ({ value: d.id, label: `${d.label} only` })),
               ]} />
             </div>
           )}
-          {nothing ? (
+          {study.loading ? (
+            <LineSkeleton lines={3} label="Loading your decks" />
+          ) : nothing ? (
             <EmptyState icon={<CheckCircle />} title="You are all caught up"
               actions={<>
                 <MotionButton className="btn" onClick={() => nav('vocab')}><BookOpenText />Add words</MotionButton>
@@ -90,7 +103,7 @@ export function Flashcards() {
   return (
     <section>
       <PageHeader title="Flashcards" />
-      <CardReview run={session} dispatch={dispatch} />
+      <CardReview run={session} dispatch={dispatch} cardView={study.cardView} />
     </section>
   );
 }

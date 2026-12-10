@@ -28,6 +28,7 @@ const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>
   lazy(() => load().then((m) => ({ default: m[name] })));
 const LearningPath = lazyPage(() => import('./features/path/LearningPath'), 'LearningPath');
 const Flashcards = lazyPage(() => import('./features/flashcards/Flashcards'), 'Flashcards');
+const DecksPage = lazyPage(() => import('./features/decks/DecksPage'), 'DecksPage');
 const VocabPage = lazyPage(() => import('./features/vocab/VocabPage'), 'VocabPage');
 const GrammarPage = lazyPage(() => import('./features/grammar/GrammarPage'), 'GrammarPage');
 const ListeningPage = lazyPage(() => import('./features/listening/ListeningPage'), 'ListeningPage');
@@ -50,9 +51,10 @@ const PAGES: Record<string, ComponentType> = {
   // Study now is opened from Today (and the tray); it has no rail entry of its own, so the rail shows Today.
   'study-now': StudyNowPage,
   shadowing: ShadowingPage,
+  decks: DecksPage,
 };
 
-const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard']);
+const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard', 'decks']);
 
 /** Icons inherit the text size and are hidden from screen readers (the visible label names the control). */
 const ICONS = { weight: 'regular', size: '1em', 'aria-hidden': true } as const;

@@ -5,6 +5,7 @@
 import type { AppState, Level, Settings, StoredCard } from '../lib/types';
 import type { Deck } from '../languages/types';
 import { dayKey } from '../lib/dates';
+import { parseCustomCardId } from '../lib/customIds';
 
 /** Same cap as MAX_DUE_TIMES in src-tauri/src/desktop/mod.rs. */
 export const MAX_DUE_TIMES = 5000;
@@ -37,12 +38,16 @@ export function desktopConfig(s: Settings): DesktopConfig {
   };
 }
 
-/** Due times of the cards quick review could show (the same set the Flashcards page reviews). */
-export function dueTimes(cards: Record<string, StoredCard>, decks: Deck[], level: Level): number[] {
+/**
+ * Due times of the cards quick review could show (the same set the Flashcards page reviews): built-in decks, plus
+ * the learner's own decks in `ownDecks` (those turned on), told apart by the deck in the card id.
+ */
+export function dueTimes(cards: Record<string, StoredCard>, decks: Deck[], level: Level, ownDecks: ReadonlySet<string> = new Set()): number[] {
   const inDeck = new Set(decks.flatMap((d) => d.cardIds(level)));
+  const studied = (id: string) => inDeck.has(id) || ownDecks.has(parseCustomCardId(id)?.deck ?? '');
   const out: number[] = [];
   for (const [id, c] of Object.entries(cards)) {
-    if (!inDeck.has(id)) continue;
+    if (!studied(id)) continue;
     const t = Date.parse(c.due);
     if (Number.isFinite(t)) out.push(t);
   }

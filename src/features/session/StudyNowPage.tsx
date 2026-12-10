@@ -21,20 +21,38 @@ import { SessionSteps } from './SessionSteps';
 import { SessionSummary } from './SessionSummary';
 import './session.css';
 import { newSession } from './start';
+import { useStudySource } from '../../lib/useDecks';
+import type { StudySource } from '../../lib/customDecks';
+import { ArrowClockwise, WarningCircle } from '../../components/icons';
 
 /**
  * Study now: today's session, opened from the big button on Today (or "Study now" in the tray menu). An unfinished
  * session of the same day is continued; its cards are taken again from the live queue, so nothing is done twice.
+ * The learner's own decks that are on are part of the cards, like Flashcards' "All decks", so their file is loaded
+ * before the session is planned.
  */
 export function StudyNowPage() {
+  const study = useStudySource();
+  if (study.loading) {
+    return (
+      <section className="session">
+        <PageHeader title="Study now" />
+        <div className="card"><LineSkeleton lines={3} label="Loading your decks" /></div>
+      </section>
+    );
+  }
+  return <StudyNowSession study={study} />;
+}
+
+function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }) {
   const { state, nav } = useApp();
   const { lang, progress } = useLang();
   const key = sessionKey(lang.id, dayKey());
   const [session, dispatch] = useReducer(sessionReducer, null, (): SessionState => {
     const saved = recalledSession(key);
-    if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings);
+    if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study);
     if (saved.step !== 'cards') return saved;
-    const q = buildQueue(lang.decks, 'all', progress, state.settings.level, state.settings.newPerDay);
+    const q = buildQueue(study.decks, 'all', progress, state.settings.level, state.settings.newPerDay);
     // The cards already done count towards the session's size, so coming back does not start a second full round.
     return sessionReducer(saved, { type: 'refreshCards', plan: planCards(q.due, q.newCards, Math.max(0, SESSION_CARD_CAP - saved.run.rated)) });
   });
@@ -46,10 +64,17 @@ export function StudyNowPage() {
       <PageHeader title="Study now"
         sub={session.step === 'summary' ? undefined : 'One short session: your cards, one listening question and one sentence to say. Everything you do is saved as you go.'}
         actions={session.step === 'summary' ? undefined : <MotionButton className="btn ghost" onClick={() => nav('dashboard')}>Finish later</MotionButton>} />
+      {study.error && (
+        <div className="banner error" role="alert">
+          <WarningCircle />
+          <span className="banner-body">Your own decks could not be loaded, so this session uses only the built-in cards. {study.error}</span>
+          <MotionButton className="btn small" onClick={study.retry}><ArrowClockwise />Try again</MotionButton>
+        </div>
+      )}
       <SessionSteps session={session} />
       <AnimatePresence mode="wait" initial={false}>
         <Reveal key={session.step} className="session-step">
-          {session.step === 'cards' ? <CardsStep session={session} dispatch={dispatch} />
+          {session.step === 'cards' ? <CardsStep session={session} dispatch={dispatch} cardView={study.cardView} />
             : session.step === 'listen' ? <ListenStep session={session} dispatch={dispatch} audioOk={probe ? canSpeak(probe) : null} />
               : session.step === 'speak' ? <SpeakStep session={session} dispatch={dispatch} />
                 : <SessionSummary session={session} />}
@@ -65,11 +90,11 @@ function SkipButton({ label, onSkip }: { label: string; onSkip: () => void }) {
   return <MotionButton className="btn ghost small session-skip" onClick={onSkip}><SkipForward />{label}</MotionButton>;
 }
 
-function CardsStep({ session, dispatch }: StepProps) {
+function CardsStep({ session, dispatch, cardView }: StepProps & { cardView: StudySource['cardView'] }) {
   const cardDispatch = useCallback((action: ReviewAction) => dispatch({ type: 'card', action }), [dispatch]);
   return (
     <>
-      <CardReview run={session.run} dispatch={cardDispatch} />
+      <CardReview run={session.run} dispatch={cardDispatch} cardView={cardView} />
       <div className="session-foot">
         <p className="shortcut-hint"><kbd>Space</kbd> shows the answer, then <kbd>1</kbd> to <kbd>4</kbd> rate the card.</p>
         <SkipButton label="Stop the cards here" onSkip={() => dispatch({ type: 'skip', reason: 'byUser' })} />

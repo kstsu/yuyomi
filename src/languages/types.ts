@@ -35,6 +35,10 @@ export interface CardView {
   pitchId?: string;
   /** Written form for native-recording lookup. */
   speakKey?: string;
+  /** The learner's own card: shown as written, with no reading aid or romanization unless it has a reading. */
+  plain?: boolean;
+  /** The learner's own notes on the card, shown under the answer. */
+  notes?: string;
 }
 
 export interface Deck { id: string; label: string; cardIds: (level: Level) => string[] }

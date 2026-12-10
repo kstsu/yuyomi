@@ -13,6 +13,9 @@ import { MINI_REQUEST, MINI_RESPONSE, parseMiniRequest } from '../lib/miniProtoc
 import { handleMiniRequest } from './miniHandler';
 import { desktopConfig, dueTimes, studyStatus } from './desktopSync';
 import { setHotkeyReport } from './hotkeyStatus';
+import { enabledDeckIds, studySource, type StudySource } from '../lib/customDecks';
+import { ensureDecks, loadedDecks } from '../lib/deckStore';
+import type { MainContext } from './miniHandler';
 
 const STATUS_DELAY_MS = 1000;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,7 +54,8 @@ export function useDesktopBridge() {
   }, [configKey]);
 
   // Study summary → native, debounced (answers arrive in bursts). Due times only change with the cards.
-  const dueAt = useMemo(() => dueTimes(progress.cards, lang.decks, level), [progress.cards, lang.decks, level]);
+  const ownDecks = useMemo(() => enabledDeckIds(progress.decks), [progress.decks]);
+  const dueAt = useMemo(() => dueTimes(progress.cards, lang.decks, level, ownDecks), [progress.cards, lang.decks, level, ownDecks]);
   const status = studyStatus(state, dueAt);
   const statusRef = useRef(status);
   useEffect(() => { statusRef.current = status; });
@@ -72,9 +76,9 @@ export function useDesktopBridge() {
   useTauriEvent<unknown>(MINI_REQUEST, (raw) => {
     const req = parseMiniRequest(raw);
     if (!req) return;
-    const res = handleMiniRequest(req, latest.current);
-    import('@tauri-apps/api/event')
-      .then(({ emitTo }) => emitTo('mini', MINI_RESPONSE, res))
+    loadOwnDecks(latest.current)
+      .then(() => import('@tauri-apps/api/event'))
+      .then(({ emitTo }) => emitTo('mini', MINI_RESPONSE, handleMiniRequest(req, withOwnDecks(latest.current))))
       .catch((e) => console.error('Could not answer the mini window', e));
   });
 
@@ -82,4 +86,21 @@ export function useDesktopBridge() {
   useTauriEvent<unknown>('reminder-handled', (day) => {
     if (typeof day === 'string' && DAY_RE.test(day)) update((x) => (x.notifiedOn === day ? x : { ...x, notifiedOn: day }));
   });
+}
+
+/**
+ * Quick review studies the learner's own decks too: when any are on, their file is loaded first (once; it stays
+ * loaded). If it cannot be read, quick review goes on with the built-in cards.
+ */
+function loadOwnDecks(ctx: MainContext): Promise<void> {
+  const decks = ctx.state.progress[ctx.lang.id]?.decks;
+  return decks?.some((d) => d.enabled) ? ensureDecks(ctx.lang.id) : Promise.resolve();
+}
+
+function withOwnDecks(ctx: MainContext): MainContext {
+  const decks = ctx.state.progress[ctx.lang.id]?.decks;
+  const content = loadedDecks(ctx.lang.id);
+  if (!content || !decks?.some((d) => d.enabled)) return ctx;
+  const study: StudySource = studySource(ctx.lang.decks, ctx.lang.cardView, decks, content);
+  return { ...ctx, study };
 }

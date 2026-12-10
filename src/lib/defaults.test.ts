@@ -278,3 +278,49 @@ describe('milestones', () => {
     expect(Object.keys(progress(many).milestones!)).toHaveLength(60);
   });
 });
+
+describe('normalizeState: own decks (issue #18)', () => {
+  const deck = { id: 'deckaaaa', name: 'Class words', enabled: true, size: 2 };
+
+  it('loads a save from before own decks unchanged', () => {
+    const old = { version: 2, settings: defaultState().settings, progress: { ja: { cards: { 'v:v5-1': goodCard, 'k:日': goodCard }, script: {}, grammar: {}, activity: {}, journal: {}, mistakes: [] } } };
+    const s = normalizeState(JSON.parse(JSON.stringify(old)));
+    expect(s.progress.ja).toEqual(old.progress.ja);
+    expect('decks' in s.progress.ja!).toBe(false);
+  });
+
+  it('keeps own decks and the schedules of their cards', () => {
+    const s = normalizeState({ version: 2, progress: { ko: { decks: [deck], cards: { 'c:deckaaaa:card0001': goodCard, 'v:k1-1': goodCard } } } });
+    expect(s.progress.ko!.decks).toEqual([deck]);
+    expect(Object.keys(s.progress.ko!.cards)).toEqual(['c:deckaaaa:card0001', 'v:k1-1']);
+  });
+
+  it('drops damaged deck data safely and loses nothing else', () => {
+    const s = normalizeState({
+      version: 2,
+      progress: { ja: {
+        decks: [deck, { id: 'bad', name: 'x' }, { id: 'deckbbbb', name: '' }, 'junk'],
+        cards: {
+          'v:v5-1': goodCard,
+          'c:deckaaaa:card0001': goodCard,
+          'c:deckzzzz:card0001': goodCard, // its deck is not listed
+          'c:deckaaaa': goodCard, // malformed own id
+          'c:deckaaaa:card0002': { ...goodCard, due: 'never' },
+        },
+        journal: { '2026-12-01': { text: '今日は寒い。' } },
+        mistakes: [{ source: 'flashcards', item: '水', answer: 'water', date: '2026-12-01', count: 2 }],
+      } },
+    });
+    const ja = s.progress.ja!;
+    expect(ja.decks).toEqual([deck]);
+    expect(Object.keys(ja.cards)).toEqual(['v:v5-1', 'c:deckaaaa:card0001']);
+    expect(ja.journal['2026-12-01'].text).toBe('今日は寒い。');
+    expect(ja.mistakes).toHaveLength(1);
+  });
+
+  it('drops every own schedule when the deck list itself is damaged', () => {
+    const s = normalizeState({ version: 2, progress: { ja: { decks: 'not a list', cards: { 'c:deckaaaa:card0001': goodCard, 'v:v5-1': goodCard } } } });
+    expect(Object.keys(s.progress.ja!.cards)).toEqual(['v:v5-1']);
+    expect(s.progress.ja!.decks).toBeUndefined();
+  });
+});

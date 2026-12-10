@@ -7,6 +7,7 @@ import { MotionButton, Reveal } from '../../components/motion';
 import { playSound } from '../../lib/sounds';
 import { PitchAccent } from '../pitch/PitchAccent';
 import { cardsLeft, currentCard, type ReviewAction, type ReviewRun } from './review';
+import type { StudySource } from '../../lib/customDecks';
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Again, label: 'Again', key: '1', cls: 'again' },
@@ -15,18 +16,19 @@ const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Easy, label: 'Easy', key: '4', cls: 'easy' },
 ];
 
-/** Long words get a smaller display size so they stay on one line. */
-const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' : n <= 7 ? 'len-m' : 'len-l'; };
+/** Long words get a smaller display size so they stay on one line; long fronts of own cards wrap as text. */
+const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' : n <= 7 ? 'len-m' : n <= 16 ? 'len-l' : 'len-xl'; };
 
 /**
  * The card being reviewed in a run: front, answer, the four grades and their keys (Space, 1 to 4). Ratings are saved
  * through applyRating, exactly like everywhere else, then passed to `dispatch`. Renders nothing when the run is over.
+ * `cardView` shows any card of the run, the learner's own cards included (useStudySource).
  */
-export function CardReview({ run, dispatch }: { run: ReviewRun; dispatch: (a: ReviewAction) => void }) {
+export function CardReview({ run, dispatch, cardView }: { run: ReviewRun; dispatch: (a: ReviewAction) => void; cardView: StudySource['cardView'] }) {
   const { state } = useApp();
   const { lang, progress, updateProgress } = useLang();
   const id = currentCard(run);
-  const content = id ? lang.cardView(id) : null;
+  const content = id ? cardView(id) : null;
   const stored = id ? progress.cards[id] ?? newCard() : null;
   const { shown } = run;
 
@@ -71,9 +73,13 @@ export function CardReview({ run, dispatch }: { run: ReviewRun; dispatch: (a: Re
         <Reveal key={`${id}-${run.idx}`} className={`fc-front jp ${content.frontLarge ? 'xxl' : frontSize(content.front)}`} lang={lang.id}>{content.front}</Reveal>
         {shown && (
           <Reveal className="fc-back">
-            <div className="row center"><JpText w={content.word} r={content.reading} size="lg" /><SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit /></div>
+            <div className="row center">
+              {content.plain && !content.reading ? <span className="jp lg fc-plain" lang={lang.id}>{content.word}</span> : <JpText w={content.word} r={content.reading} size="lg" />}
+              <SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit />
+            </div>
             {content.pitchId && <PitchAccent id={content.pitchId} reading={content.reading} />}
-            <p className="meaning">{content.meaning}</p>
+            <p className={content.plain ? 'meaning fc-plain' : 'meaning'}>{content.meaning}</p>
+            {content.notes && <p className="fc-notes">{content.notes}</p>}
             {content.example && (
               <div className="example">
                 <div className="row center"><span className="jp" lang={lang.id}>{content.example.text}</span><SpeakButton text={content.example.reading && lang.id === 'ja' ? content.example.reading : content.example.text} nativeKey={content.example.text} credit /></div>
@@ -83,7 +89,7 @@ export function CardReview({ run, dispatch }: { run: ReviewRun; dispatch: (a: Re
               </div>
             )}
             {content.extra}
-            <PracticeButton text={content.word} reading={content.reading} meaning={content.meaning} />
+            {(!content.plain || content.reading) && <PracticeButton text={content.word} reading={content.reading} meaning={content.meaning} />}
           </Reveal>
         )}
       </div>
