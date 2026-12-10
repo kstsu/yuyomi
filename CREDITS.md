@@ -12,6 +12,7 @@ CC BY-SA is redistributed under the same license (the files in `src/data/` deriv
 | JLPT level assignments | Jonathan Waller's JLPT resources, [tanos.co.uk](http://www.tanos.co.uk/jlpt/) | CC BY |
 | N5/N4 vocabulary (`vocab.json`) | [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (MIT), from Jonathan Waller's lists with JMdict glosses (EDRDG) | CC BY / CC BY-SA 4.0 |
 | Example sentences (`vocab-examples.json`), grammar lessons (`grammar.ts`) | Written for this app | MIT |
+| Graded reading stories and their translations (`stories.json`) | Written for this app, using only words of the N5/N4 list above (stories store word ids, not glosses) | MIT |
 
 The kanji example words are vocabulary entries from the list above that contain the kanji.
 
@@ -22,6 +23,7 @@ The kanji example words are vocabulary entries from the list above that contain 
 | Vocabulary, English glosses, example sentences (`vocab.json`) | [PZDA](https://github.com/munhkuu/pzda) by Undarmaa Munkhtulkhuur | MIT |
 | Headwords and difficulty grades | 국립국어원 「한국어 학습용 어휘 목록」 (2003), National Institute of Korean Language | Korea Open Government License (공공누리) Type 1 |
 | Grammar lessons (`grammar.ts`), hangul stroke diagrams (`src/languages/ko/strokes.ts`), sound-change rules and romanization (`hangul.ts`) | Written for this app | MIT |
+| Graded reading stories and their translations (`stories.json`) | Written for this app, using only words of the list above (stories store word ids, not glosses) | MIT |
 
 공공누리 notice: 이 저작물은 공공누리 제1유형에 따라 국립국어원의 공공저작물 「한국어 학습용 어휘 목록」(2003)을
 이용하였으며, 해당 저작물은 국립국어원 누리집(https://www.korean.go.kr)에서 무료로 내려받을 수 있습니다.
