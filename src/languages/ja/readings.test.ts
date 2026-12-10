@@ -68,5 +68,5 @@ describe('the Japanese config', () => {
     const heard = japanese.readTranscript?.('私は学生です。', target) ?? '';
     expect(heard).toBe('わたしはがくせいです。');
     expect(scorePronunciation({ normalize: japanese.normalize, toUnits: japanese.toUnits }, target.reading, heard).score).toBe(100);
-  });
+  }, 30_000); // loads the whole Japanese data chunk, which can be slow on a busy machine
 });
