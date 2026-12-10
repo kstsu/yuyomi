@@ -4,6 +4,15 @@ import { clampNum, defaultState, normalizeState } from './defaults';
 const goodCard = { due: '2026-01-02T03:04:05.000Z', stability: 2, difficulty: 5, scheduled_days: 1, learning_steps: 0, reps: 1, lapses: 0, state: 2 };
 
 describe('normalizeState', () => {
+  it('showPitch defaults on, keeps a boolean and ignores junk', () => {
+    expect(defaultState().settings.showPitch).toBe(true);
+    const load = (v: unknown) => normalizeState({ version: 2, settings: { showPitch: v }, progress: {} }).settings.showPitch;
+    expect(load(false)).toBe(false);
+    expect(load(true)).toBe(true);
+    expect(load('no')).toBe(true);
+    expect(load(undefined)).toBe(true);
+  });
+
   it('returns defaults for null/undefined (first launch)', () => {
     expect(normalizeState(null)).toEqual(defaultState());
     expect(normalizeState(undefined)).toEqual(defaultState());

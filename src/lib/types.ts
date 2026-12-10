@@ -11,6 +11,8 @@ export interface Settings {
   reminderTime: string; // "HH:MM"
   showRomaji: boolean; // "romanization" generically
   showFurigana: boolean; // "reading aids" generically
+  /** Japanese only: draw the pitch accent line over vocabulary readings. */
+  showPitch: boolean;
   whisperModel: 'base' | 'small';
   /** auto = native recording → offline voice engine → OS voice; engine = skip native recordings; system = OS voices only. */
   audioSource: 'auto' | 'engine' | 'system';

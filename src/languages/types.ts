@@ -30,6 +30,8 @@ export interface CardView {
   /** Language-specific extras on the back (e.g. kanji readings + stroke order). */
   extra?: ReactNode;
   speak: string;
+  /** Vocabulary id for the pitch accent lookup (Japanese words only). */
+  pitchId?: string;
   /** Written form for native-recording lookup. */
   speakKey?: string;
 }
