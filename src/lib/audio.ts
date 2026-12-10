@@ -75,6 +75,40 @@ function stopAll(): void {
   if (ttsSupported()) speechSynthesis.cancel();
 }
 
+/** Stops whatever is playing and makes a play() that is still loading give up (it rejects with PlayCancelled). */
+export function stopPlayback(): void {
+  reqId++;
+  stopAll();
+}
+
+/** How often an OS voice is checked for having finished (speechSynthesis has no promise). */
+const SPEECH_POLL_MS = 150;
+
+/**
+ * Resolves once the sound that the last play() started has finished, or was stopped or replaced. play() itself
+ * resolves as soon as playback starts, so this is what a caller awaits to play several things one after another.
+ */
+export function playbackFinished(): Promise<void> {
+  const c = current;
+  if (c && !c.audio.paused && !c.audio.ended) {
+    return new Promise((resolve) => {
+      const done = () => {
+        for (const ev of ['ended', 'pause', 'error', 'emptied'] as const) c.audio.removeEventListener(ev, done);
+        resolve();
+      };
+      for (const ev of ['ended', 'pause', 'error', 'emptied'] as const) c.audio.addEventListener(ev, done);
+    });
+  }
+  if (!ttsSupported()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const check = () => {
+      if (speechSynthesis.speaking || speechSynthesis.pending) window.setTimeout(check, SPEECH_POLL_MS);
+      else resolve();
+    };
+    check();
+  });
+}
+
 async function playBase64(b64: string, mime: string, rate: number): Promise<void> {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
