@@ -14,7 +14,7 @@ export const LEARNED_PER_DAY = 40;
 /** Pronunciation scores below this go into the notebook. */
 export const PRON_MISTAKE_BELOW = 60;
 
-export const MISTAKE_SOURCES: readonly MistakeSource[] = ['flashcards', 'quiz', 'listening', 'grammar', 'pronunciation'];
+export const MISTAKE_SOURCES: readonly MistakeSource[] = ['flashcards', 'quiz', 'listening', 'grammar', 'pronunciation', 'conjugation'];
 
 export const SOURCE_LABEL: Record<MistakeSource, string> = {
   flashcards: 'Flashcards',
@@ -22,6 +22,7 @@ export const SOURCE_LABEL: Record<MistakeSource, string> = {
   listening: 'Listening',
   grammar: 'Grammar quiz',
   pronunciation: 'Pronunciation',
+  conjugation: 'Conjugation',
 };
 
 export type NewMistake = Omit<Mistake, 'id' | 'count' | 'date'>;

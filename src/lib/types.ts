@@ -90,13 +90,15 @@ export interface LangProgress {
   journal: Record<string, JournalEntry>;
   /** Mistakes notebook: items answered wrong, newest first, capped (see lib/notebook.ts). */
   mistakes: Mistake[];
+  /** Conjugation drill score per form id ("te", "past"), so weak forms come up more often. */
+  conjugation?: Record<string, ScriptStat>;
 }
 
 export interface JournalEntry {
   text: string;
 }
 
-export type MistakeSource = 'flashcards' | 'quiz' | 'listening' | 'grammar' | 'pronunciation';
+export type MistakeSource = 'flashcards' | 'quiz' | 'listening' | 'grammar' | 'pronunciation' | 'conjugation';
 
 export interface Mistake {
   /** Stable id: source + item, so the same miss is counted instead of listed twice. */
