@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { checkStroke, samplePath, type Pt, type StrokeData } from '../lib/strokes';
+import { checkStroke, samplePath, type Pt, type StrokeData, type StrokeGrade } from '../lib/strokes';
+import { finishMessage, strokeMessage } from '../lib/strokeFeedback';
 import { STROKE_SPACE, backingSize, movePoints, segmentStart, toStrokePoint } from '../lib/drawing';
 import { watchLook } from '../lib/lookWatch';
 import { MotionButton } from './motion';
@@ -38,7 +39,7 @@ function usePaletteVersion() {
 /** Draw a character stroke by stroke; each stroke is checked against the reference data. */
 export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [done, setDone] = useState<{ pts: Pt[]; ok: boolean }[]>([]);
+  const [done, setDone] = useState<{ pts: Pt[]; ok: boolean; grade: StrokeGrade }[]>([]);
   const [msg, setMsg] = useState('Draw the first stroke.');
   const [guide, setGuide] = useState(true);
   const [mistakes, setMistakes] = useState(0);
@@ -144,13 +145,13 @@ export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: P
           if (!pts || pts.length < 2) { abandon(); return; }
           const i = done.length;
           const res = checkStroke(refPts[i], pts);
-          const next = [...done, { pts, ok: res.ok }];
+          const next = [...done, { pts, ok: res.ok, grade: res.grade }];
           const m = mistakes + (res.ok ? 0 : 1);
           setDone(next); setMistakes(m);
-          const strokeMsg = res.ok ? `Stroke ${i + 1} is correct.` : res.reversed ? `Stroke ${i + 1}: right shape, wrong direction.` : `Stroke ${i + 1} does not match. Watch the animation and try again.`;
+          const strokeMsg = strokeMessage(i, res);
           setMsg(strokeMsg);
           if (next.length >= paths.length) {
-            setMsg(m === 0 ? 'Perfect! All strokes correct.' : `${res.ok ? '' : strokeMsg + ' '}Finished with ${m} stroke mistake${m > 1 ? 's' : ''}.`);
+            setMsg(finishMessage(next.map((s) => s.grade), m, strokeMsg));
             onComplete?.(m);
           }
         }} />
