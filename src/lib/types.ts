@@ -42,6 +42,8 @@ export interface Settings {
   /** Quiet hours "HH:MM" (may wrap past midnight; equal times = no quiet hours). */
   quietStart: string;
   quietEnd: string;
+  /** Typing Japanese/Korean answers: the built-in converter (romaji to kana, romanization to Hangul) or the system keyboard. */
+  typingConverter: boolean;
 }
 
 export type Theme = 'system' | 'dark' | 'light';

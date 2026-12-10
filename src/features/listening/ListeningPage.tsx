@@ -6,6 +6,8 @@ import { ArrowRight, CheckCircle, Headphones, Play, XCircle } from '../../compon
 import { EmptyState, JpText, PageHeader } from '../../components/common';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
 import { playSound } from '../../lib/sounds';
+import { matchAnswer } from '../../lib/answers';
+import { TypingInput } from '../typing/TypingInput';
 
 type Mode = 'meaning' | 'type' | 'sentence';
 interface Item { audio: string; display: string; reading: string; answer: string }
@@ -100,14 +102,12 @@ export function ListeningPage() {
           <form onSubmit={(e) => {
             e.preventDefault();
             if (result) { next(); return; }
-            const typed = lang.normalize(lang.toNativeInput(input));
-            grade(typed === lang.normalize(item.reading), lang.toNativeInput(input));
+            // Same spelling, or the same sound (the word was only heard, so a sound-alike spelling is fair).
+            grade(matchAnswer(input, [item.reading, item.display], lang.id) !== 'wrong', lang.toNativeInput(input));
           }}>
             <label className="field" htmlFor="heard"><span className="field-label">What did you hear?</span></label>
-            <input id="heard" className="input center" lang={lang.id} value={input} onChange={(e) => setInput(e.target.value)} readOnly={!!result} autoComplete="off"
-              placeholder={lang.id === 'ja' ? 'Hiragana or romaji' : `In ${lang.scripts[0]}`} aria-describedby="heard-help" />
-            <span id="heard-help" className="field-help">{lang.id === 'ja' ? 'Romaji turns into hiragana as you type.' : `Needs the ${lang.name} keyboard. See Help for how to add it.`}</span>
-            {input && !result && <div className="muted jp">{lang.toNativeInput(input)}</div>}
+            <TypingInput id="heard" className="input center" lang={lang.id} expected={item.reading} value={input} onValueChange={setInput} readOnly={!!result}
+              placeholder={lang.id === 'ja' ? 'In kana' : 'In Hangul'} />
             <MotionButton className="btn primary" type="submit">{result ? <>Next<ArrowRight /></> : 'Check'}</MotionButton>
           </form>
         ) : (

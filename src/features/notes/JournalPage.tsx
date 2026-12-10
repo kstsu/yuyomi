@@ -7,6 +7,7 @@ import { EmptyState, PageHeader } from '../../components/common';
 import { MotionButton, RevealText } from '../../components/motion';
 import type { LanguageConfig } from '../../languages/types';
 import type { LangProgress } from '../../lib/types';
+import { TypingTextarea } from '../typing/TypingInput';
 
 const TITLE: Record<string, string> = { ja: '一日一文', ko: '하루 한 문장' };
 
@@ -106,11 +107,11 @@ export function JournalPage() {
             <label className="field" htmlFor="journal-text">
               <span className="field-label">Today's sentence</span>
             </label>
-            <textarea id="journal-text" ref={area} lang={lang.id} rows={3} maxLength={JOURNAL_MAX} value={text}
-              onChange={(e) => { setDraft(e.target.value); setSaved(false); setBlank(false); }} aria-describedby="journal-help journal-err" aria-invalid={blank}
+            <TypingTextarea id="journal-text" fieldRef={area} lang={lang.id} rows={3} maxLength={JOURNAL_MAX} value={text}
+              onValueChange={(v) => { setDraft(v); setSaved(false); setBlank(false); }} aria-describedby="journal-help journal-err" aria-invalid={blank}
               placeholder={lang.id === 'ja' ? '例: 毎朝、水を飲みます。' : '예: 매일 아침 물을 마셔요.'} />
             <span className="field-help" id="journal-help">
-              {lang.id === 'ja' ? 'Type with the Japanese keyboard (IME).' : 'Type with the Korean keyboard.'} {text.length} of {JOURNAL_MAX} characters. Pick a word above to insert it.
+              {text.length} of {JOURNAL_MAX} characters. Pick a word above to insert it.
             </span>
             <div id="journal-err">
               {blank && <p className="field-error" role="alert"><WarningCircle />Write a sentence first. A few words are enough.</p>}
