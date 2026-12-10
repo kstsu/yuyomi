@@ -41,6 +41,8 @@ export function defaultState(): AppState {
       nudgesGapMinutes: 90,
       quietStart: '22:00',
       quietEnd: '08:00',
+      // On: most learners have no Japanese or Korean keyboard installed.
+      typingConverter: true,
     },
     progress: { ja: emptyProgress() },
   };
@@ -137,6 +139,20 @@ function normalizeMistake(v: unknown): Mistake | null {
   return m;
 }
 
+/** Conjugation form ids are short lowercase words ("te", "adj-nai"). */
+const FORM_ID_RE = /^[a-z0-9-]{1,40}$/;
+
+/** Conjugation drill scores per form; undefined when there are none (older saves have no such field). */
+function normalizeFormStats(v: unknown): Record<string, ScriptStat> | undefined {
+  const out: Record<string, ScriptStat> = {};
+  for (const [id, st] of safeEntries(v)) {
+    if (!FORM_ID_RE.test(id) || !isRecord(st)) continue;
+    const seen = Math.round(nonNeg(st.seen));
+    out[id] = { seen, correct: Math.min(seen, Math.round(nonNeg(st.correct))) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function normalizeProgress(v: unknown): LangProgress {
   const p = emptyProgress();
   if (!isRecord(v)) return p;
@@ -164,6 +180,8 @@ function normalizeProgress(v: unknown): LangProgress {
     const entry = normalizeJournalEntry(e);
     if (entry && DAY_RE.test(day)) p.journal[day] = entry;
   }
+  const conjugation = normalizeFormStats(v.conjugation);
+  if (conjugation) p.conjugation = conjugation;
   if (Array.isArray(v.mistakes)) {
     const seen = new Set<string>();
     for (const raw of v.mistakes) {
@@ -233,6 +251,7 @@ function normalizeSettings(v: unknown): Settings {
     nudgesGapMinutes: Math.round(clampNum(v.nudgesGapMinutes, 15, 720, d.nudgesGapMinutes)),
     quietStart: time(v.quietStart, d.quietStart),
     quietEnd: time(v.quietEnd, d.quietEnd),
+    typingConverter: bool(v.typingConverter, d.typingConverter),
   };
 }
 

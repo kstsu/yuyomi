@@ -7,6 +7,8 @@ import { AnimatePresence, MotionButton } from '../../components/motion';
 import { playSound } from '../../lib/sounds';
 import { answerOptions, listeningMistake, listeningPool, type ListenMode } from './quiz';
 import { ChoiceOptions, ListenFeedback, PlayButtons, playItem } from './ListenParts';
+import { matchAnswer } from '../../lib/answers';
+import { TypingInput } from '../typing/TypingInput';
 
 /** State updater that picks a new random position (called by React, not during render). */
 const randomPick = () => Math.random();
@@ -66,14 +68,12 @@ export function ListeningPage() {
           <form onSubmit={(e) => {
             e.preventDefault();
             if (result) { next(); return; }
-            const typed = lang.normalize(lang.toNativeInput(input));
-            grade(typed === lang.normalize(item.reading), lang.toNativeInput(input));
+            // Same spelling, or the same sound (the word was only heard, so a sound-alike spelling is fair).
+            grade(matchAnswer(input, [item.reading, item.display], lang.id) !== 'wrong', lang.toNativeInput(input));
           }}>
             <label className="field" htmlFor="heard"><span className="field-label">What did you hear?</span></label>
-            <input id="heard" className="input center" lang={lang.id} value={input} onChange={(e) => setInput(e.target.value)} readOnly={!!result} autoComplete="off"
-              placeholder={lang.id === 'ja' ? 'Hiragana or romaji' : `In ${lang.scripts[0]}`} aria-describedby="heard-help" />
-            <span id="heard-help" className="field-help">{lang.id === 'ja' ? 'Romaji turns into hiragana as you type.' : `Needs the ${lang.name} keyboard. See Help for how to add it.`}</span>
-            {input && !result && <div className="muted jp">{lang.toNativeInput(input)}</div>}
+            <TypingInput id="heard" className="input center" lang={lang.id} expected={item.reading} value={input} onValueChange={setInput} readOnly={!!result}
+              placeholder={lang.id === 'ja' ? 'In kana' : 'In Hangul'} />
             <MotionButton className="btn primary" type="submit">{result ? <>Next<ArrowRight /></> : 'Check'}</MotionButton>
           </form>
         ) : <ChoiceOptions options={options} answer={item.answer} answered={!!result} onPick={(o) => grade(o === item.answer, o)} />}

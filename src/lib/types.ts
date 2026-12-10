@@ -44,6 +44,8 @@ export interface Settings {
   /** Quiet hours "HH:MM" (may wrap past midnight; equal times = no quiet hours). */
   quietStart: string;
   quietEnd: string;
+  /** Typing Japanese/Korean answers: the built-in converter (romaji to kana, romanization to Hangul) or the system keyboard. */
+  typingConverter: boolean;
 }
 
 export type Theme = 'system' | 'dark' | 'light';
@@ -100,6 +102,8 @@ export interface LangProgress {
    * in a separate file per language (lib/deckStore.ts) and their schedules are in `cards` as "c:<deck>:<card>".
    */
   decks?: CustomDeck[];
+  /** Conjugation drill score per form id ("te", "past"), so weak forms come up more often. */
+  conjugation?: Record<string, ScriptStat>;
 }
 
 /** One of the learner's own decks. */
@@ -117,7 +121,7 @@ export interface JournalEntry {
   text: string;
 }
 
-export type MistakeSource = 'flashcards' | 'quiz' | 'listening' | 'grammar' | 'pronunciation';
+export type MistakeSource = 'flashcards' | 'quiz' | 'listening' | 'grammar' | 'pronunciation' | 'conjugation';
 
 export interface Mistake {
   /** Stable id: source + item, so the same miss is counted instead of listed twice. */

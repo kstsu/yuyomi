@@ -31,6 +31,7 @@ const Flashcards = lazyPage(() => import('./features/flashcards/Flashcards'), 'F
 const DecksPage = lazyPage(() => import('./features/decks/DecksPage'), 'DecksPage');
 const VocabPage = lazyPage(() => import('./features/vocab/VocabPage'), 'VocabPage');
 const GrammarPage = lazyPage(() => import('./features/grammar/GrammarPage'), 'GrammarPage');
+const ConjugationPage = lazyPage(() => import('./features/conjugation/ConjugationPage'), 'ConjugationPage');
 const ListeningPage = lazyPage(() => import('./features/listening/ListeningPage'), 'ListeningPage');
 const PronunciationPage = lazyPage(() => import('./features/pronunciation/PronunciationPage'), 'PronunciationPage');
 const JournalPage = lazyPage(() => import('./features/notes/JournalPage'), 'JournalPage');
@@ -45,7 +46,7 @@ const StudyNowPage = lazyPage(() => import('./features/session/StudyNowPage'), '
 const ShadowingPage = lazyPage(() => import('./features/shadowing/ShadowingPage'), 'ShadowingPage');
 
 const PAGES: Record<string, ComponentType> = {
-  dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage,
+  dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage, conjugation: ConjugationPage,
   listening: ListeningPage, pronunciation: PronunciationPage, journal: JournalPage, mistakes: MistakesPage, activity: ActivityPage, settings: SettingsPage,
   help: HelpPage, about: AboutPage,
   // Study now is opened from Today (and the tray); it has no rail entry of its own, so the rail shows Today.

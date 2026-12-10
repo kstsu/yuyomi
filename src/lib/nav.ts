@@ -36,7 +36,7 @@ export function railSections(modules: ModuleRef[]): RailSection[] {
     { id: 'study', label: 'Study', hint: 'Flashcards, your decks, vocabulary and writing systems',
       pages: [{ id: 'flashcards', label: 'Flashcards' }, { id: 'decks', label: 'Decks' }, { id: 'vocab', label: 'Vocabulary' }, ...modules.map((m) => ({ id: m.id, label: m.label }))],
       glyph: { ja: '学', ko: '공부' }, reading: { ja: 'manabu, learn', ko: 'gongbu, study' } },
-    { id: 'grammar', label: 'Grammar', hint: 'Grammar lessons and quizzes', pages: [{ id: 'grammar', label: 'Grammar' }],
+    { id: 'grammar', label: 'Grammar', hint: 'Grammar lessons, quizzes and conjugation', pages: [{ id: 'grammar', label: 'Grammar' }, { id: 'conjugation', label: 'Conjugation' }],
       glyph: { ja: '文', ko: '문법' }, reading: { ja: 'bun, sentence', ko: 'munbeop, grammar' } },
     { id: 'listen', label: 'Listen', hint: 'Listening practice', pages: [{ id: 'listening', label: 'Listening' }],
       glyph: { ja: '聞', ko: '듣기' }, reading: { ja: 'kiku, listen', ko: 'deutgi, listening' } },

@@ -32,6 +32,7 @@ export { Headphones } from '@phosphor-icons/react/dist/csr/Headphones';
 export { House } from '@phosphor-icons/react/dist/csr/House';
 export { ImageSquare } from '@phosphor-icons/react/dist/csr/ImageSquare';
 export { Info } from '@phosphor-icons/react/dist/csr/Info';
+export { Keyboard } from '@phosphor-icons/react/dist/csr/Keyboard';
 export { MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 export { Microphone } from '@phosphor-icons/react/dist/csr/Microphone';
 export { Minus } from '@phosphor-icons/react/dist/csr/Minus';
