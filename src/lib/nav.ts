@@ -40,7 +40,7 @@ export function railSections(modules: ModuleRef[]): RailSection[] {
       glyph: { ja: '文', ko: '문법' }, reading: { ja: 'bun, sentence', ko: 'munbeop, grammar' } },
     { id: 'listen', label: 'Listen', hint: 'Listening practice', pages: [{ id: 'listening', label: 'Listening' }],
       glyph: { ja: '聞', ko: '듣기' }, reading: { ja: 'kiku, listen', ko: 'deutgi, listening' } },
-    { id: 'speak', label: 'Speak', hint: 'Pronunciation practice', pages: [{ id: 'pronunciation', label: 'Pronunciation' }],
+    { id: 'speak', label: 'Speak', hint: 'Pronunciation and shadowing practice', pages: [{ id: 'pronunciation', label: 'Pronunciation' }, { id: 'shadowing', label: 'Shadowing' }],
       glyph: { ja: '話', ko: '발음' }, reading: { ja: 'hanasu, speak', ko: 'bareum, pronunciation' } },
     { id: 'notes', label: 'Notes', hint: 'Daily journal and mistakes notebook', pages: [{ id: 'journal', label: 'Journal' }, { id: 'mistakes', label: 'Mistakes' }],
       glyph: { ja: '記', ko: '노트' }, reading: { ja: 'ki, write down', ko: 'noteu, notes' } },

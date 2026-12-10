@@ -13,6 +13,7 @@ Tauri 2, React and TypeScript.
   - Korean: 3,011 words with example sentences (beginner and intermediate) and 24 beginner grammar lessons.
 - **Audio that doesn't depend on Windows voices**: native-speaker recordings (Lingua Libre, Tatoeba) where available, then a free offline voice engine (Supertonic 3, Japanese + Korean) downloaded on first use, then OS voices as a last resort. Listening quizzes use the same chain.
 - **Pronunciation check** with local Whisper, offline and free. It scores 0–100 and marks each sound (Japanese morae, Korean letters).
+- **Shadowing**: listen to an example sentence of your level, repeat it straight away, and get the same sound-by-sound score.
 - **Study record**: a year of hanko-style stamps (or plain squares), with Month and Day views, streaks, daily goals and totals, for one language or all of them. Hover a stamp to see what you learned that day.
 - **Notes**: a one-sentence-a-day journal that suggests recent words and highlights the ones you know, and a mistakes notebook (間違いノート / 오답 노트) that collects missed answers by day so you can practice them.
 - **Year poster**: Record → "Make my year poster" draws your year (stamps, streak, totals and the characters you learned) and saves it as a PNG, in a light or dark look.
@@ -32,7 +33,7 @@ instead of a sidebar. Each character is one section; hover it or focus it with t
 | 学 | 공부 | Study | flashcards, vocabulary, kana or Hangul trainer, kanji |
 | 文 | 문법 | Grammar | lessons and quizzes |
 | 聞 | 듣기 | Listen | listening practice |
-| 話 | 발음 | Speak | pronunciation practice |
+| 話 | 발음 | Speak | pronunciation practice and shadowing |
 | 記 | 노트 | Notes | journal and mistakes notebook |
 | 暦 | 기록 | Record | the study record by year, month and day, and the year poster |
 
@@ -118,7 +119,7 @@ npm run data    # re-download and regenerate src/data/*/ from the upstream sourc
 2. The WAV is sent to the Rust command `transcribe` (`src-tauri/src/whisper.rs`). Rust runs the prebuilt **whisper.cpp `whisper-cli.exe`** with `-l ja` or `-l ko`.
 3. **First use:** the Pronunciation page offers "Download and set up". This downloads the whisper.cpp Windows x64 release (~9 MB) and the multilingual `ggml-base.bin` model (~148 MB; `small` ~488 MB is selectable in Settings). It shows a progress bar and saves everything to `%APPDATA%\com.learnjapanese.desktop\whisper\`. Nothing large is bundled or committed. After that it works offline.
 4. Scoring (`src/lib/scoring.ts`, language rules in `src/languages/*`):
-   - **Japanese:** the target's kana reading and the transcript are converted to hiragana with WanaKana (katakana and romaji too, and ー is expanded). For kanji targets the stored reading is used, and a transcript that matches the kanji spelling is mapped to the reading. They are then split into morae and compared with Levenshtein distance.
+   - **Japanese:** the target's kana reading and the transcript are converted to hiragana with WanaKana (katakana and romaji too, and ー is expanded). For kanji targets the stored reading is used, and a transcript that matches the kanji spelling is mapped to the reading. Other kanji in the transcript are read with the target's own kanji-to-kana alignment and then the vocabulary (`src/languages/ja/readings.ts`), so a sentence Whisper writes as 私は学生です is compared as わたしはがくせいです. They are then split into morae and compared with Levenshtein distance.
    - **Korean:** both sides are converted to their **pronunciation form**. The rules are liaison 연음, nasal assimilation 비음화, ㄹ assimilation, ㅎ aspiration and dropping, palatalization, final-consonant neutralization and tensification. Then they are split into letters (jamo) and compared. Correct speech is not marked wrong just because the spelling differs from the sound (한국말 = [한궁말]).
    - Score = 100 × (1 − distance / max length). Each unit is marked ok / wrong / missing / extra. You can replay the TTS reference and your own recording.
 
@@ -218,6 +219,7 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - progress-file validation and migration, save/load safety, audio playback races, SRS details
 - link opening, kana normalization with Whisper-style input
 - stroke checking
+- example sentences for shadowing, reading kanji in Whisper transcripts as kana, the audio and speech-engine checks
 - global hotkey validation and the recorder, desktop settings validation, the mini window protocol (validation, timeouts,
   retries), the main window's answers to it (due cards, ratings, new cards), look up matching
 

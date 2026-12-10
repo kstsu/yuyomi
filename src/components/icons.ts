@@ -17,6 +17,7 @@ export { Cards } from '@phosphor-icons/react/dist/csr/Cards';
 export { CaretDown } from '@phosphor-icons/react/dist/csr/CaretDown';
 export { CaretLeft } from '@phosphor-icons/react/dist/csr/CaretLeft';
 export { CaretRight } from '@phosphor-icons/react/dist/csr/CaretRight';
+export { ChatText } from '@phosphor-icons/react/dist/csr/ChatText';
 export { Check } from '@phosphor-icons/react/dist/csr/Check';
 export { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle';
 export { Confetti } from '@phosphor-icons/react/dist/csr/Confetti';

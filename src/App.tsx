@@ -36,11 +36,13 @@ const ActivityPage = lazyPage(() => import('./features/activity/ActivityPage'), 
 const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 'SettingsPage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 const AboutPage = lazyPage(() => import('./features/about/AboutPage'), 'AboutPage');
+const ShadowingPage = lazyPage(() => import('./features/shadowing/ShadowingPage'), 'ShadowingPage');
 
 const PAGES: Record<string, ComponentType> = {
   dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage,
   listening: ListeningPage, pronunciation: PronunciationPage, journal: JournalPage, mistakes: MistakesPage, activity: ActivityPage, settings: SettingsPage,
   help: HelpPage, about: AboutPage,
+  shadowing: ShadowingPage,
 };
 
 const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard']);
