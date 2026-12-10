@@ -8,6 +8,7 @@ Tauri 2, React and TypeScript.
   - Japanese: hiragana and katakana tables (including dakuten and combinations), quizzes, KanjiVG stroke-order animation, and a drawing canvas that checks each stroke.
   - Korean: Hangul letters (basic, double and compound), quizzes, a syllable-block builder, and animated stroke diagrams with a drawing canvas.
 - **Flashcards** with FSRS spaced repetition (Again/Hard/Good/Easy, a daily new-card limit, keyboard keys `Space` and `1`–`4`).
+- **Your own decks**: make decks of your own cards (front, back, optional reading and notes), or import an Anki package (`.apkg`, desktop app) or a CSV/TSV file. They are studied, scheduled and counted like the built-in cards, and each deck can be turned off. See [Own decks](#own-decks).
 - **Content**:
   - Japanese: JLPT N5 and N4 vocabulary (1,384 words), 245 kanji with readings, example words and stroke order, and 27 N5 grammar lessons.
   - Korean: 3,011 words with example sentences (beginner and intermediate) and 24 beginner grammar lessons.
@@ -29,7 +30,7 @@ instead of a sidebar. Each character is one section; hover it or focus it with t
 | Japanese | Korean | Section | What is in it |
 |---|---|---|---|
 | 今 | 오늘 | Today | the day's plan and one "Begin" button, your study record, the learning path |
-| 学 | 공부 | Study | flashcards, vocabulary, kana or Hangul trainer, kanji |
+| 学 | 공부 | Study | flashcards, your own decks, vocabulary, kana or Hangul trainer, kanji |
 | 文 | 문법 | Grammar | lessons and quizzes |
 | 聞 | 듣기 | Listen | listening practice |
 | 話 | 발음 | Speak | pronunciation practice |
@@ -147,6 +148,23 @@ Progress is stored by `tauri-plugin-store` in `progress.json` in the app data di
 `localStorage` instead. Each language has its own SRS cards, letter stats, grammar results and daily activity
 (`state.progress[lang]`). The heatmap can show one language or all of them combined. Use Settings → Backup to export or import JSON.
 
+### Own decks
+
+The deck list (`progress[lang].decks`: id, name, on/off and card count) and the review schedules of own cards
+(`progress[lang].cards`, ids `c:<deck>:<card>`) live in the main save, so Today, quick review and nudges count them
+without reading anything else. The card text lives in its own file, `decks/<lang>.json` in the app data directory
+(`{ "version": 1, "decks": { "<deck id>": [{ "id", "front", "back", "reading"?, "notes"? }] } }`), written by Rust
+(`src-tauri/src/deck_store.rs`) and only read when a page needs it. A file that cannot be read is never overwritten; Decks
+offers to start over, which keeps the old file as `decks/<lang>.unreadable-<time>.json`.
+
+Limits per language: 50 decks, 10,000 cards and 2,000,000 characters of card text. Names are cut at 60 characters, the
+front at 200, the back at 500, the reading at 200 and the notes at 500.
+
+Anki packages are opened in Rust (`src-tauri/src/anki.rs`), never in the webview: at most 256 MB per package and 512 MB
+unpacked, 60 seconds, and only the collection file is unpacked, to a private temporary folder that is always deleted.
+The collection is read with SQLite in a locked-down, read-only mode. `anki2`, `anki21` and zstd-compressed `anki21b`
+collections are supported.
+
 ## Memory
 
 The app is meant to fit small PCs. In a release build (WebView2 included, Windows 11) it uses about **130 MB** of private
@@ -260,6 +278,8 @@ For questions and help, please use GitHub Discussions. The forms live in `.githu
 - Japanese data covers N5 and N4. Korean covers NIKL grades A and B (≈TOPIK 1–4). Higher levels can be selected but add no new words yet.
 - Only about 50 Japanese N5 words have example sentences. All Korean words have one.
 - Korean stroke diagrams are simplified geometric shapes written for this app, not calligraphic references.
+- Own decks: Anki imports take the first two fields of each note as text only (no pictures, sounds or scheduling), one
+  card per note, and cloze notes become plain text. The deck card text is not part of the Settings backup yet.
 - Whisper can mis-hear very short utterances, such as a single kana or letter. Speak a word, or the example syllable.
 
 ## License

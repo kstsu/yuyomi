@@ -77,4 +77,7 @@ the same license and credit the sources. The MIT license of the code does not co
 - [tauri-plugin-global-shortcut](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/global-shortcut) (MIT/Apache-2.0): the quick review and look up hotkeys
 - [tauri-plugin-autostart](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/autostart) (MIT/Apache-2.0): Start with Windows
 - [windows-sys](https://github.com/microsoft/windows-rs) (MIT/Apache-2.0): clipboard, keyboard input, idle time and presentation state for look up and nudges
+- [rusqlite](https://github.com/rusqlite/rusqlite) (MIT) with the bundled [SQLite](https://sqlite.org) (public domain): reading Anki packages
+- [ruzstd](https://github.com/KillingSpark/zstd-rs) (MIT): unpacking newer Anki packages
+- [tempfile](https://github.com/Stebalien/tempfile) (MIT/Apache-2.0): the private temporary folder used while importing
 - Feedback sounds are synthesized in the app with the Web Audio API; there are no audio files to credit.
