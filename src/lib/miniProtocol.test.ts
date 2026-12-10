@@ -13,6 +13,12 @@ describe('parseMiniRequest', () => {
     expect(parseMiniRequest({ id: 'a', kind: 'has', lang: 'ja', cardIds: ['k:水', 'v:v4-3'] })).toEqual({ id: 'a', kind: 'has', lang: 'ja', cardIds: ['k:水', 'v:v4-3'] });
   });
 
+  it('accepts own deck cards for rating only', () => {
+    expect(parseMiniRequest({ id: 'a', kind: 'rate', lang: 'ko', cardId: 'c:deckaaaa:card0001', due: 'd', grade: 3 })).toMatchObject({ kind: 'rate', cardId: 'c:deckaaaa:card0001' });
+    expect(parseMiniRequest({ id: 'a', kind: 'rate', lang: 'ko', cardId: 'c:deckaaaa', due: 'd', grade: 3 })).toBeNull();
+    expect(parseMiniRequest({ id: 'a', kind: 'add', lang: 'ja', cardId: 'c:deckaaaa:card0001' })).toBeNull();
+  });
+
   it('drops extra fields instead of passing them on', () => {
     expect(parseMiniRequest({ id: 'a', kind: 'hello', html: '<img>' })).toEqual({ id: 'a', kind: 'hello' });
   });

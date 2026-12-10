@@ -49,3 +49,15 @@ describe('studyStatus', () => {
     expect(studyStatus(state, [], new Date('2026-12-08T12:00:00')).reminderSentOn).toBeNull();
   });
 });
+
+describe('dueTimes with own decks', () => {
+  it('counts own cards of decks that are on, told apart by the deck in the id', () => {
+    const cards = {
+      v1: newCard(new Date('2026-12-03T10:00:00Z')),
+      'c:deckaaaa:card0001': newCard(new Date('2026-12-04T10:00:00Z')),
+      'c:deckbbbb:card0001': newCard(new Date('2026-12-05T10:00:00Z')),
+    };
+    expect(dueTimes(cards, decks, 'beginner', new Set(['deckaaaa']))).toEqual([Date.parse('2026-12-03T10:00:00Z'), Date.parse('2026-12-04T10:00:00Z')]);
+    expect(dueTimes(cards, decks, 'beginner')).toEqual([Date.parse('2026-12-03T10:00:00Z')]);
+  });
+});

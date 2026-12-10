@@ -4,6 +4,7 @@
  */
 import type { AppState } from '../lib/types';
 import type { LanguageConfig } from '../languages/types';
+import type { StudySource } from '../lib/customDecks';
 import { getProgress } from '../lib/defaults';
 import { updateLangProgress } from '../lib/store';
 import { newCard, previewIntervals, review, type Grade } from '../lib/srs';
@@ -17,8 +18,12 @@ export interface MainContext {
   /** The active language's full config. */
   lang: LanguageConfig;
   update: (fn: (s: AppState) => AppState) => void;
+  /** Built-in plus own decks with their card views; the language's built-in decks when absent. */
+  study?: StudySource;
   now?: Date;
 }
+
+const sourceOf = (ctx: MainContext): StudySource => ctx.study ?? { decks: ctx.lang.decks, cardView: ctx.lang.cardView };
 
 const toIntervals = (r: Record<number, string>): Intervals => ({ 1: r[1] ?? '', 2: r[2] ?? '', 3: r[3] ?? '', 4: r[4] ?? '' });
 const ok = (id: string, data: unknown): MiniResponse => ({ id, ok: true, data });
@@ -29,11 +34,12 @@ export function dueCards(ctx: MainContext): { cards: MiniCard[]; total: number }
   const { state, lang } = ctx;
   const now = ctx.now ?? new Date();
   const p = getProgress(state, lang.id);
-  const due = buildQueue(lang.decks, 'all', p, state.settings.level, 0, now).due;
+  const study = sourceOf(ctx);
+  const due = buildQueue(study.decks, 'all', p, state.settings.level, 0, now).due;
   const cards: MiniCard[] = [];
   for (const id of due) {
     if (cards.length >= MINI_REVIEW_LIMIT) break;
-    const v = lang.cardView(id);
+    const v = study.cardView(id);
     const stored = p.cards[id];
     if (!v || !stored) continue;
     const card: MiniCard = { id, front: v.front, word: v.word, reading: v.reading, meaning: v.meaning, speak: v.speak, due: stored.due, intervals: toIntervals(previewIntervals(stored, now)) };
@@ -57,7 +63,7 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
     case 'rate': {
       if (req.lang !== lang.id) return fail(req.id, 'kotoba switched to another language. Open quick review again.');
       const stored = getProgress(state, lang.id).cards[req.cardId];
-      const view = lang.cardView(req.cardId);
+      const view = sourceOf(ctx).cardView(req.cardId);
       if (!stored || !view) return fail(req.id, 'This card is no longer in your flashcards.');
       // A repeat of a rating that was already saved (the first answer came back too late): do nothing, say it is saved.
       if (stored.due !== req.due) return ok(req.id, { intervals: toIntervals(previewIntervals(stored, now)), alreadySaved: true });

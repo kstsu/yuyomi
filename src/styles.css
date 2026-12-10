@@ -786,3 +786,8 @@ mark.known { background: none; color: inherit; text-decoration: underline 2px va
 .hotkey-keys kbd { margin: 0; }
 .hotkey-recorder.recording { border-color: var(--color-accent); color: var(--color-accent); }
 .hotkey-prompt { font-weight: 500; }
+
+/* ---- Own decks (issue #18): own cards on the flashcard. The Decks page has its own file, features/decks/decks.css. ---- */
+.fc-front.len-xl { font-size: var(--text-xl); line-height: var(--leading-body); max-width: 36ch; margin-inline: auto; }
+.fc-plain { white-space: pre-line; overflow-wrap: anywhere; text-align: center; }
+.fc-notes { margin: 0; max-width: var(--reading-max); white-space: pre-line; overflow-wrap: anywhere; text-align: center; color: var(--color-text-muted); font-size: var(--text-sm); }

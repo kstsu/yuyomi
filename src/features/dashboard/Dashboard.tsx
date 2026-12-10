@@ -6,7 +6,7 @@ import { computeStreak } from '../../lib/activity';
 import { dayKey } from '../../lib/dates';
 import { currentStage } from '../path/currentStage';
 import { StatsRow } from './StatsRow';
-import { useStudyQueue } from '../flashcards/queue';
+import { useStudyCounts } from '../flashcards/queue';
 import { isLearned } from '../../lib/srs';
 import { MotionButton } from '../../components/motion';
 import { anchorFor } from './anchor';
@@ -23,10 +23,10 @@ export function Dashboard() {
   const today = progress.activity[dayKey()];
   const streak = computeStreak(progress.activity);
   const stage = currentStage(lang.path, progress, state);
-  const queue = useStudyQueue('all');
+  const queue = useStudyCounts();
   const minutes = Math.floor((today?.seconds ?? 0) / 60);
   const reviews = today?.reviews ?? 0;
-  const cardsToDo = queue.due.length + queue.newCards.length;
+  const cardsToDo = queue.due + queue.fresh;
   const anchor = useMemo(() => anchorFor(lang, progress), [lang, progress]);
 
   // Level-up suggestion: most of the current level's vocabulary learned.
@@ -39,15 +39,15 @@ export function Dashboard() {
   // One primary action: flashcards when any are waiting, otherwise the next step on the path.
   const begin = cardsToDo ? 'flashcards' : stage.page;
   const beginHint = cardsToDo
-    ? (queue.due.length ? `Starts with ${plural(queue.due.length, 'flashcard review')}` : `Starts with ${plural(queue.newCards.length, 'new flashcard')}`)
+    ? (queue.due ? `Starts with ${plural(queue.due, 'flashcard review')}` : `Starts with ${plural(queue.fresh, 'new flashcard')}`)
     : `Flashcards are done. Next on your path: ${stage.cta.toLowerCase()}`;
   const goalMet = reviews >= state.settings.dailyGoalReviews || minutes >= state.settings.dailyGoalMinutes;
   const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const size = [...anchor.text].length <= 2 ? '' : [...anchor.text].length <= 4 ? 'len-m' : 'len-l';
 
   const counts = [
-    queue.due.length ? `${queue.due.length} to review` : 'No reviews due',
-    `${queue.newCards.length} new`,
+    queue.due ? `${queue.due} to review` : 'No reviews due',
+    `${queue.fresh} new`,
     `${minutes} of ${state.settings.dailyGoalMinutes} minutes`,
     `${reviews} of ${state.settings.dailyGoalReviews} answers`,
     streak.current ? `${plural(streak.current, 'day')} in a row` : 'Start a streak today',

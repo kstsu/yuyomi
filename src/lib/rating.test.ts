@@ -43,3 +43,14 @@ describe('applyRating', () => {
     expect(a).toEqual(b);
   });
 });
+
+describe('applyRating with long own cards', () => {
+  it('keeps notebook entries and learned words within what a reload keeps', () => {
+    const long = { word: 'w'.repeat(200), reading: '', meaning: 'm'.repeat(500) };
+    const missed = applyRating(emptyProgress(), 'c:deckaaaa:card0001', Rating.Again, long, now);
+    expect(missed.mistakes[0].answer.length).toBeLessThanOrEqual(300);
+    expect(missed.mistakes[0].item.length).toBeLessThanOrEqual(300);
+    const known = applyRating(emptyProgress(), 'c:deckaaaa:card0001', Rating.Good, long, now);
+    expect(known.activity['2026-12-08'].learned).toBeUndefined();
+  });
+});

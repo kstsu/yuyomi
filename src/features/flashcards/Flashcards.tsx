@@ -3,11 +3,12 @@ import { useApp, useLang } from '../../lib/store';
 import { buildQueue } from './queue';
 import { newCard, previewIntervals, Rating, type Grade } from '../../lib/srs';
 import { applyRating } from '../../lib/rating';
-import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
-import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
+import { ArrowClockwise, ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix, WarningCircle } from '../../components/icons';
+import { EmptyState, JpText, LineSkeleton, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { MotionButton, Reveal } from '../../components/motion';
 import { Select } from '../../components/Select';
 import { playSound } from '../../lib/sounds';
+import { useStudySource } from '../../lib/useDecks';
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Again, label: 'Again', key: '1', cls: 'again' },
@@ -16,13 +17,16 @@ const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Easy, label: 'Easy', key: '4', cls: 'easy' },
 ];
 
-/** Long words get a smaller display size so they stay on one line. */
-const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' : n <= 7 ? 'len-m' : 'len-l'; };
+/** Long words get a smaller display size so they stay on one line; long fronts of own cards wrap as text. */
+const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' : n <= 7 ? 'len-m' : n <= 16 ? 'len-l' : 'len-xl'; };
 
 export function Flashcards() {
   const { state, nav } = useApp();
   const { lang, progress, updateProgress } = useLang();
-  const [deck, setDeck] = useState('all');
+  const study = useStudySource();
+  const [picked, setPicked] = useState('all');
+  // A deck that was deleted or turned off since it was picked falls back to all decks.
+  const deck = study.decks.some((d) => d.id === picked) ? picked : 'all';
   // Snapshot the session queue when it starts so ratings don't reshuffle it.
   const [session, setSession] = useState<string[] | null>(null);
   const [newSet, setNewSet] = useState<Set<string>>(new Set());
@@ -30,7 +34,7 @@ export function Flashcards() {
   const [shown, setShown] = useState(false);
   const [doneCount, setDoneCount] = useState(0);
 
-  const mk = useCallback(() => buildQueue(lang.decks, deck, progress, state.settings.level, state.settings.newPerDay), [lang, deck, progress, state.settings.level, state.settings.newPerDay]);
+  const mk = useCallback(() => buildQueue(study.decks, deck, progress, state.settings.level, state.settings.newPerDay), [study.decks, deck, progress, state.settings.level, state.settings.newPerDay]);
   const preview = useMemo(() => mk(), [mk]);
 
   const start = () => {
@@ -41,7 +45,7 @@ export function Flashcards() {
   };
 
   const id = session?.[idx];
-  const content = id ? lang.cardView(id) : null;
+  const content = id ? study.cardView(id) : null;
   const stored = id ? progress.cards[id] ?? newCard() : null;
 
   /** Shows the back of the card with a paper swish. */
@@ -81,16 +85,25 @@ export function Flashcards() {
       <section>
         <PageHeader title="Flashcards" sub={<>Each card comes back right before you would forget it. Rate yourself honestly: <b>Again</b> if you forgot, <b>Good</b> if you remembered.</>} />
         <div className="card raised fc-start">
-          {lang.decks.length > 1 && (
+          {study.error && (
+            <div className="banner error" role="alert">
+              <WarningCircle />
+              <span className="banner-body">Your own decks could not be loaded, so only the built-in cards are here. {study.error}</span>
+              <MotionButton className="btn small" onClick={study.retry}><ArrowClockwise />Try again</MotionButton>
+            </div>
+          )}
+          {study.decks.length > 1 && (
             <div className="field deck-field">
               <span className="field-label" id="deck-label">Deck</span>
-              <Select value={deck} onChange={setDeck} aria-labelledby="deck-label" options={[
-                { value: 'all', label: `All (${lang.decks.map((d) => d.label).join(' and ')})` },
-                ...lang.decks.map((d) => ({ value: d.id, label: `${d.label} only` })),
+              <Select value={deck} onChange={setPicked} aria-labelledby="deck-label" options={[
+                { value: 'all', label: study.decks.length > lang.decks.length ? 'All decks' : `All (${study.decks.map((d) => d.label).join(' and ')})` },
+                ...study.decks.map((d) => ({ value: d.id, label: `${d.label} only` })),
               ]} />
             </div>
           )}
-          {nothing ? (
+          {study.loading ? (
+            <LineSkeleton lines={3} label="Loading your decks" />
+          ) : nothing ? (
             <EmptyState icon={<CheckCircle />} title="You are all caught up"
               actions={<>
                 <MotionButton className="btn" onClick={() => nav('vocab')}><BookOpenText />Add words</MotionButton>
@@ -142,8 +155,12 @@ export function Flashcards() {
         <Reveal key={`${id}-${idx}`} className={`fc-front jp ${content.frontLarge ? 'xxl' : frontSize(content.front)}`} lang={lang.id}>{content.front}</Reveal>
         {shown && (
           <Reveal className="fc-back">
-            <div className="row center"><JpText w={content.word} r={content.reading} size="lg" /><SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit /></div>
-            <p className="meaning">{content.meaning}</p>
+            <div className="row center">
+              {content.plain && !content.reading ? <span className="jp lg fc-plain" lang={lang.id}>{content.word}</span> : <JpText w={content.word} r={content.reading} size="lg" />}
+              <SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit />
+            </div>
+            <p className="meaning fc-plain">{content.meaning}</p>
+            {content.notes && <p className="fc-notes">{content.notes}</p>}
             {content.example && (
               <div className="example">
                 <div className="row center"><span className="jp" lang={lang.id}>{content.example.text}</span><SpeakButton text={content.example.reading && lang.id === 'ja' ? content.example.reading : content.example.text} nativeKey={content.example.text} credit /></div>
@@ -153,7 +170,7 @@ export function Flashcards() {
               </div>
             )}
             {content.extra}
-            <PracticeButton text={content.word} reading={content.reading} meaning={content.meaning} />
+            {(!content.plain || content.reading) && <PracticeButton text={content.word} reading={content.reading} meaning={content.meaning} />}
           </Reveal>
         )}
       </div>

@@ -9,7 +9,7 @@
  * `hello` until it gets an answer or gives up (see waitForMain).
  */
 import type { LangId, Settings } from './types';
-import { isCardId } from '../languages/cardIds';
+import { isCardId, isStudyCardId } from '../languages/cardIds';
 
 export const MINI_REQUEST = 'mini:request';
 export const MINI_RESPONSE = 'mini:response';
@@ -72,7 +72,7 @@ export function parseMiniRequest(raw: unknown): MiniRequest | null {
     case 'hello':
       return { id, kind: 'hello' };
     case 'rate':
-      return isLang(raw.lang) && isCardId(raw.lang, raw.cardId) && isStr(raw.due, 40) && isGrade(raw.grade) ? { id, kind: 'rate', lang: raw.lang, cardId: raw.cardId, due: raw.due, grade: raw.grade } : null;
+      return isLang(raw.lang) && isStudyCardId(raw.lang, raw.cardId) && isStr(raw.due, 40) && isGrade(raw.grade) ? { id, kind: 'rate', lang: raw.lang, cardId: raw.cardId, due: raw.due, grade: raw.grade } : null;
     case 'add':
       return isLang(raw.lang) && isCardId(raw.lang, raw.cardId) ? { id, kind: 'add', lang: raw.lang, cardId: raw.cardId } : null;
     case 'has': {

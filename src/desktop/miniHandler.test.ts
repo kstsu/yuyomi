@@ -5,6 +5,7 @@ import { newCard, previewIntervals, Rating, review } from '../lib/srs';
 import type { AppState } from '../lib/types';
 import type { CardView, LanguageConfig } from '../languages/types';
 import { MINI_REVIEW_LIMIT, type HelloData } from '../lib/miniProtocol';
+import { studySource } from '../lib/customDecks';
 
 const now = new Date('2026-12-08T10:00:00');
 const past = new Date('2026-12-01T10:00:00');
@@ -128,5 +129,32 @@ describe('add and has', () => {
     const t = setup({ 'v:v5-1': newCard(past) });
     expect(handleMiniRequest({ id: 'h', kind: 'has', lang: 'ja', cardIds: ['v:v5-1', 'v:v5-2'] }, t.ctx())).toEqual({ id: 'h', ok: true, data: { ids: ['v:v5-1'] } });
     expect(handleMiniRequest({ id: 'h', kind: 'has', lang: 'ko', cardIds: ['v:k1-1'] }, t.ctx())).toEqual({ id: 'h', ok: true, data: { ids: [] } });
+  });
+});
+
+describe('own decks in quick review', () => {
+  const ownId = 'c:deckaaaa:card0001';
+  const content = { decks: { deckaaaa: [{ id: 'card0001', front: 'お疲れ様', back: 'good work', notes: 'said after work' }] } };
+  const study = studySource(lang.decks, lang.cardView, [{ id: 'deckaaaa', name: 'Work', enabled: true, size: 1 }], content);
+
+  it('sends due own cards as plain cards when the deck file is loaded', () => {
+    const t = setup({ [ownId]: newCard(past), 'v:v5-1': newCard(past) });
+    const { cards } = dueCards({ ...t.ctx(), study });
+    expect(cards.map((c) => c.id).sort()).toEqual([ownId, 'v:v5-1']);
+    expect(cards.find((c) => c.id === ownId)).toMatchObject({ word: 'お疲れ様', meaning: 'good work' });
+  });
+
+  it('rates an own card through the same path as built-in cards', () => {
+    const t = setup({ [ownId]: newCard(past) });
+    const res = handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: ownId, due, grade: 3 }, { ...t.ctx(), study });
+    expect(res.ok).toBe(true);
+    expect(t.state.progress.ja!.cards[ownId]).toEqual(review(newCard(past), Rating.Good, now));
+  });
+
+  it('refuses an own card when the deck file is not loaded', () => {
+    const t = setup({ [ownId]: newCard(past) });
+    const res = handleMiniRequest({ id: 'r', kind: 'rate', lang: 'ja', cardId: ownId, due, grade: 3 }, t.ctx());
+    expect(res.ok).toBe(false);
+    expect(t.updates).toHaveLength(0);
   });
 });
