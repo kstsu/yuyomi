@@ -1,6 +1,8 @@
 // Note: the Tauri identifier in tauri.conf.json (com.learnjapanese.desktop) keeps the pre-rename name on purpose.
 // It decides the app data folder, so changing it would hide saved progress and downloaded models.
+mod anki;
 mod cache;
+mod deck_store;
 mod desktop;
 mod export;
 mod install;
@@ -133,6 +135,7 @@ pub fn run() {
         .manage(TrayReady(AtomicBool::new(false)))
         .manage(Quitting::default())
         .manage(desktop::Desktop::default())
+        .manage(deck_store::DeckFiles::default())
         .manage(desktop::mini::MiniTiming::default())
         .invoke_handler(tauri::generate_handler![
             whisper::whisper_status,
@@ -145,6 +148,10 @@ pub fn run() {
             tts::audio_fetch,
             tts::audio_clear_native,
             export::save_png,
+            anki::deck_import_pick,
+            deck_store::decks_read,
+            deck_store::decks_write,
+            deck_store::decks_set_aside,
             desktop::desktop_configure,
             desktop::desktop_status,
             desktop::hotkeys_pause,

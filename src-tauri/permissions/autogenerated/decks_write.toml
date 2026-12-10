@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-decks-write"
+description = "Enables the decks_write command without any pre-configured scope."
+commands.allow = ["decks_write"]
+
+[[permission]]
+identifier = "deny-decks-write"
+description = "Denies the decks_write command without any pre-configured scope."
+commands.deny = ["decks_write"]
