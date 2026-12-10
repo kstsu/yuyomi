@@ -11,6 +11,7 @@ CC BY-SA is redistributed under the same license (the files in `src/data/` deriv
 | Kanji meanings and on/kun readings (`kanji.json`) | KANJIDIC2 © [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), via [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | JLPT level assignments | Jonathan Waller's JLPT resources, [tanos.co.uk](http://www.tanos.co.uk/jlpt/) | CC BY |
 | N5/N4 vocabulary (`vocab.json`) | [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (MIT), from Jonathan Waller's lists with JMdict glosses (EDRDG) | CC BY / CC BY-SA 4.0 |
+| Pitch accent positions (`pitch.json`) | [UniDic](https://clrd.ninjal.ac.jp/unidic/) for Contemporary Written Japanese 3.1.0, accent type (`aType`) of the lexicon. Copyright (c) 2011-2021, The UniDic Consortium. Only the entries for this app's vocabulary are kept, rebuilt by `scripts/build-pitch.mjs`. | BSD 3-clause (UniDic is tri-licensed GPL v2 / LGPL v2.1 / BSD; the BSD option is used). Full text: [`src/data/ja/LICENSE-unidic.txt`](src/data/ja/LICENSE-unidic.txt) |
 | Example sentences (`vocab-examples.json`), grammar lessons (`grammar.ts`) | Written for this app | MIT |
 
 The kanji example words are vocabulary entries from the list above that contain the kanji.
