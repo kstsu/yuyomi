@@ -2,6 +2,7 @@ import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangPro
 import { DEFAULT_ACCENT, normalizeHex } from './color';
 import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './notebook';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY, parseHotkey } from './hotkeys';
+import { keepSchedule, normalizeCustomDecks } from './customDecks';
 
 export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
 export const emptyProgress = (): LangProgress => ({ cards: {}, script: {}, grammar: {}, activity: {}, journal: {}, mistakes: [] });
@@ -137,7 +138,14 @@ function normalizeMistake(v: unknown): Mistake | null {
 function normalizeProgress(v: unknown): LangProgress {
   const p = emptyProgress();
   if (!isRecord(v)) return p;
-  for (const [id, c] of safeEntries(v.cards)) { const card = normalizeCard(c); if (card) p.cards[id] = card; }
+  // Own decks: a damaged list entry is dropped, and so are schedules of own cards whose deck is not listed.
+  const decks = normalizeCustomDecks(v.decks);
+  const deckIds = new Set(decks.map((d) => d.id));
+  for (const [id, c] of safeEntries(v.cards)) {
+    if (!keepSchedule(id, deckIds)) continue;
+    const card = normalizeCard(c);
+    if (card) p.cards[id] = card;
+  }
   for (const [ch, st] of safeEntries(v.script)) {
     if (!isRecord(st)) continue;
     const stat: ScriptStat = { seen: nonNeg(st.seen), correct: nonNeg(st.correct) };
@@ -164,6 +172,7 @@ function normalizeProgress(v: unknown): LangProgress {
       if (p.mistakes.length >= MISTAKES_CAP) break;
     }
   }
+  if (decks.length) p.decks = decks;
   return p;
 }
 

@@ -88,6 +88,22 @@ export interface LangProgress {
   journal: Record<string, JournalEntry>;
   /** Mistakes notebook: items answered wrong, newest first, capped (see lib/notebook.ts). */
   mistakes: Mistake[];
+  /**
+   * The learner's own decks (absent until the first one is made). Only the list lives here; the cards' text is
+   * in a separate file per language (lib/deckStore.ts) and their schedules are in `cards` as "c:<deck>:<card>".
+   */
+  decks?: CustomDeck[];
+}
+
+/** One of the learner's own decks. */
+export interface CustomDeck {
+  /** 8 lowercase letters or digits (see lib/customIds.ts). */
+  id: string;
+  name: string;
+  /** Off: the deck is kept but its cards are not studied or counted. */
+  enabled: boolean;
+  /** Number of cards, kept with the list so Today can count new cards without loading the deck. */
+  size: number;
 }
 
 export interface JournalEntry {
