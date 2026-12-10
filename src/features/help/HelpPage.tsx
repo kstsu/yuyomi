@@ -59,6 +59,7 @@ export function HelpPage() {
         <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>Rate a flashcard: Again, Hard, Good or Easy</dd>
         <dt><kbd>Enter</kbd></dt><dd>Check your answer, then go to the next question, in typing quizzes</dd>
         <dt><kbd>1</kbd><kbd>2</kbd></dt><dd>In mistakes practice: still learning, or I knew it</dd>
+        <dt><kbd>Ctrl</kbd><kbd>F</kbd></dt><dd>Search words, kanji and grammar. Arrow keys choose a result, Enter opens it, Esc closes the search</dd>
         <dt><kbd>Ctrl</kbd><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Open Today, Study, Grammar, Listen, Speak, Notes or Record</dd>
         <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Move between the characters in the rail</dd>
         <dt><Keys hotkey={state.settings.quickReviewHotkey} /></dt><dd>In any app: open quick review{state.settings.quickReviewEnabled ? '' : ' (turned off in Settings)'}</dd>
