@@ -27,6 +27,7 @@ const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>
 const LearningPath = lazyPage(() => import('./features/path/LearningPath'), 'LearningPath');
 const Flashcards = lazyPage(() => import('./features/flashcards/Flashcards'), 'Flashcards');
 const VocabPage = lazyPage(() => import('./features/vocab/VocabPage'), 'VocabPage');
+const ReadingPage = lazyPage(() => import('./features/reading/ReadingPage'), 'ReadingPage');
 const GrammarPage = lazyPage(() => import('./features/grammar/GrammarPage'), 'GrammarPage');
 const ListeningPage = lazyPage(() => import('./features/listening/ListeningPage'), 'ListeningPage');
 const PronunciationPage = lazyPage(() => import('./features/pronunciation/PronunciationPage'), 'PronunciationPage');
@@ -41,6 +42,7 @@ const PAGES: Record<string, ComponentType> = {
   dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage,
   listening: ListeningPage, pronunciation: PronunciationPage, journal: JournalPage, mistakes: MistakesPage, activity: ActivityPage, settings: SettingsPage,
   help: HelpPage, about: AboutPage,
+  reading: ReadingPage,
 };
 
 const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard']);

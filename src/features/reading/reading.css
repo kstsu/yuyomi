@@ -1,0 +1,85 @@
+/*
+ * Graded reading (Reading page). Loaded with the page's chunk, not at startup.
+ *
+ * Layers: everything here is in normal flow except the word popover, which is portalled into <body> as a fixed
+ * box on --z-popup and kept inside the content area (see WordPopover.tsx), so it never covers the title bar or the rail.
+ */
+
+/* ---------- story list ---------- */
+.story-hint { max-width: var(--reading-max); margin: 0 0 var(--space-4); }
+.story-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--color-rule); }
+.story-item {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-5);
+  min-height: 64px; padding: var(--space-3) var(--space-2); background: transparent; border: 0; border-bottom: 1px solid var(--color-rule);
+  border-radius: 0; color: var(--color-text); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--dur-hover) ease;
+}
+.story-item:hover { background: var(--color-surface-2); }
+.story-item:focus-visible { outline-offset: -2px; }
+.story-item-title { display: grid; gap: 2px; min-width: 0; }
+.story-item-title .jp { font-size: var(--cjk-md); }
+.story-item-en { color: var(--color-text-muted); font-size: var(--text-sm); }
+.story-item-meta {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2) var(--space-3);
+  color: var(--color-text-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px) {
+  .story-item { grid-template-columns: minmax(0, 1fr); }
+  .story-item-meta { justify-content: flex-start; }
+}
+
+/* ---------- reader ---------- */
+.story-head { margin-bottom: var(--space-5); }
+.story-title { outline: none; line-height: 1.6; }
+.story-title rt { font-size: 0.45em; }
+.story-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); font-variant-numeric: tabular-nums; }
+
+.story-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-5); }
+.story-toggles { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+/* A pressed toggle shows a check mark and a darker frame, not color alone. */
+.btn.toggle { color: var(--color-text-muted); border-color: var(--color-rule); }
+.btn.toggle[aria-pressed='true'] { color: var(--color-text); border-color: var(--color-border); }
+
+.story-text { list-style: none; padding: 0; margin: 0; max-width: 46rem; display: grid; gap: var(--space-2); }
+.story-sentence {
+  padding: var(--space-3) var(--space-3) var(--space-2); margin-inline: calc(var(--space-3) * -1);
+  border-radius: var(--radius-sm); transition: background-color var(--dur-hover) ease;
+}
+.story-sentence.is-playing { background: var(--color-accent-subtle); }
+.story-line { margin: 0; font-size: var(--cjk-md); line-height: 2.2; }
+.story-line rt { font-size: 0.5em; }
+.story-chunk { white-space: nowrap; }
+.story-romaji { margin: 0; }
+.story-actions { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); margin-left: calc(var(--space-2) * -1); }
+.story-en { margin: var(--space-1) 0 var(--space-1); color: var(--color-text-muted); max-width: var(--reading-max); }
+
+/* A word you can open: quiet dotted underline, ink on hover, the accent's soft tint while its popover is open. */
+.story-word {
+  display: inline-block; margin: 0; padding: 0 1px; background: transparent; border: 0; border-bottom: 1px dotted var(--color-border);
+  border-radius: 0; color: inherit; font: inherit; line-height: inherit; vertical-align: baseline; cursor: pointer;
+  transition: background-color var(--dur-hover) ease, border-color var(--dur-hover) ease;
+}
+.story-word:hover { background: var(--color-surface-2); border-bottom-color: var(--color-text); }
+.story-word:focus-visible { outline-offset: 1px; }
+.story-word.is-open { background: var(--color-accent-subtle); border-bottom-color: var(--color-accent); }
+
+.story-end { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--color-rule); display: grid; justify-items: start; gap: var(--space-2); }
+.story-end .quiet-line { margin: 0; }
+
+/* ---------- word popover ---------- */
+.word-pop {
+  position: fixed; z-index: var(--z-popup); width: min(320px, calc(100vw - 2 * var(--space-2))); box-sizing: border-box;
+  padding: var(--space-3) var(--space-4) var(--space-4); background: var(--color-surface); color: var(--color-text);
+  border: 1px solid var(--color-rule); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+}
+.word-pop:focus { outline: none; }
+.word-pop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); margin-right: calc(var(--space-2) * -1); }
+.word-pop-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; padding-top: 2px; }
+.word-pop-word { font-size: var(--cjk-lg); line-height: 1.2; }
+.word-pop-body > p { margin: 0 0 var(--space-2); }
+.word-pop-body > .romaji { margin: var(--space-1) 0 0; }
+.word-pop-body > .word-pop-meaning { margin: var(--space-2) 0; }
+.word-pop-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.word-pop-body .row { margin: var(--space-3) 0 0; }
+.word-pop-have { display: inline-flex; align-items: center; gap: var(--space-1); }
+.word-pop-have svg { color: var(--color-ok); }

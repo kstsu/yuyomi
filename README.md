@@ -8,6 +8,7 @@ Tauri 2, React and TypeScript.
   - Japanese: hiragana and katakana tables (including dakuten and combinations), quizzes, KanjiVG stroke-order animation, and a drawing canvas that checks each stroke.
   - Korean: Hangul letters (basic, double and compound), quizzes, a syllable-block builder, and animated stroke diagrams with a drawing canvas.
 - **Flashcards** with FSRS spaced repetition (Again/Hard/Good/Easy, a daily new-card limit, keyboard keys `Space` and `1`–`4`).
+- **Graded reading**: 10 short stories per language, written with the app's own word lists. Each shows how many of its words you know, the most readable come first, and any word opens its reading, meaning and level with "Add to my cards". Furigana and romanization toggles, per-sentence translations, and audio for one sentence or the whole story.
 - **Content**:
   - Japanese: JLPT N5 and N4 vocabulary (1,384 words), 245 kanji with readings, example words and stroke order, and 27 N5 grammar lessons.
   - Korean: 3,011 words with example sentences (beginner and intermediate) and 24 beginner grammar lessons.
@@ -29,7 +30,7 @@ instead of a sidebar. Each character is one section; hover it or focus it with t
 | Japanese | Korean | Section | What is in it |
 |---|---|---|---|
 | 今 | 오늘 | Today | the day's plan and one "Begin" button, your study record, the learning path |
-| 学 | 공부 | Study | flashcards, vocabulary, kana or Hangul trainer, kanji |
+| 学 | 공부 | Study | flashcards, vocabulary, graded reading, kana or Hangul trainer, kanji |
 | 文 | 문법 | Grammar | lessons and quizzes |
 | 聞 | 듣기 | Listen | listening practice |
 | 話 | 발음 | Speak | pronunciation practice |
