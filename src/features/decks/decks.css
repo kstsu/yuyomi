@@ -1,0 +1,71 @@
+/* Study > Decks (issue #18). Loaded with the Decks page chunk only. Tokens from tokens.css; no colours of its own. */
+
+/* ---- deck lists (own and built in) ---- */
+.deck-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; max-width: 640px; }
+.deck-row {
+  display: flex; align-items: center; gap: var(--space-4);
+  border-bottom: 1px solid var(--color-rule);
+}
+.deck-row:first-child { border-top: 1px solid var(--color-rule); }
+.deck-open {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4);
+  min-height: 52px; padding: var(--space-3) var(--space-2); margin: 0;
+  background: transparent; border: 0; border-radius: var(--radius-sm); color: var(--color-text);
+  font: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--dur-hover) ease;
+}
+.deck-open:hover { background: var(--color-surface-2); }
+.deck-open:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.deck-open.static { cursor: default; }
+.deck-open.static:hover { background: transparent; }
+.deck-name { font-weight: 500; overflow-wrap: anywhere; }
+.deck-open .muted { flex: none; font-variant-numeric: tabular-nums; }
+.deck-toggle { flex: none; margin-right: var(--space-2); }
+.deck-row.builtin .chip { flex: none; margin-right: var(--space-2); }
+.deck-skel-name { height: 14px; }
+.deck-skel-count { width: 4rem; }
+
+/* ---- messages and panels ---- */
+.deck-message { margin: 0 0 var(--space-4); }
+.deck-panel { padding: var(--space-5) 0; margin-bottom: var(--space-5); border-top: 1px solid var(--color-rule); border-bottom: 1px solid var(--color-rule); max-width: 720px; }
+.deck-panel h2 { font-size: var(--text-lg); margin-bottom: var(--space-3); }
+.deck-panel h2:focus { outline: none; }
+.deck-panel h2:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.deck-panel-actions { margin-top: var(--space-4); }
+.deck-facts { margin: 0 0 var(--space-4); padding-left: var(--space-5); color: var(--color-text-muted); font-size: var(--text-sm); max-width: var(--reading-max); }
+.deck-facts li + li { margin-top: var(--space-1); }
+.deck-confirm { margin: var(--space-3) 0; }
+
+/* ---- preview table ---- */
+.deck-table-wrap { overflow-x: auto; margin-bottom: var(--space-5); }
+.deck-table caption { text-align: left; padding-bottom: var(--space-2); }
+.deck-cell { max-width: 22rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---- card form ---- */
+.deck-form h2 { font-size: var(--text-lg); margin-bottom: var(--space-4); }
+.deck-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--space-4); margin-bottom: var(--space-4); }
+.deck-form-wide { grid-column: 1 / -1; }
+.deck-form .input, .deck-rename .input, .deck-panel .input { width: 100%; }
+.deck-form textarea { width: 100%; }
+.deck-counter { font-variant-numeric: tabular-nums; }
+.deck-rename { max-width: 420px; }
+.deck-rename .field { margin-bottom: var(--space-4); }
+
+/* ---- one deck ---- */
+.deck-settings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-5); }
+.deck-search { max-width: 360px; margin-bottom: var(--space-2); }
+.deck-search-box { position: relative; }
+.deck-search-box > svg { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
+.deck-search-box .input { padding-left: calc(var(--space-3) * 2 + 1em); }
+.deck-cards { list-style: none; margin: 0 0 var(--space-4); padding: 0; max-width: 720px; }
+.deck-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); align-items: start;
+  padding: var(--space-3) 0; border-bottom: 1px solid var(--color-rule);
+}
+.deck-card:first-child { border-top: 1px solid var(--color-rule); }
+.deck-card > .deck-form, .deck-card > .deck-confirm { grid-column: 1 / -1; }
+.deck-card > .deck-form { padding: var(--space-3) 0; }
+.deck-card-text { display: grid; gap: var(--space-1); min-width: 0; }
+.deck-card-front { font-size: var(--cjk-md); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.deck-card-back, .deck-card-notes { white-space: pre-line; overflow-wrap: anywhere; }
+.deck-card-actions { display: inline-flex; gap: var(--space-1); }

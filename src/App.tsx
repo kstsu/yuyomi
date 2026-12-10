@@ -26,6 +26,7 @@ const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>
   lazy(() => load().then((m) => ({ default: m[name] })));
 const LearningPath = lazyPage(() => import('./features/path/LearningPath'), 'LearningPath');
 const Flashcards = lazyPage(() => import('./features/flashcards/Flashcards'), 'Flashcards');
+const DecksPage = lazyPage(() => import('./features/decks/DecksPage'), 'DecksPage');
 const VocabPage = lazyPage(() => import('./features/vocab/VocabPage'), 'VocabPage');
 const GrammarPage = lazyPage(() => import('./features/grammar/GrammarPage'), 'GrammarPage');
 const ListeningPage = lazyPage(() => import('./features/listening/ListeningPage'), 'ListeningPage');
@@ -41,9 +42,10 @@ const PAGES: Record<string, ComponentType> = {
   dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage,
   listening: ListeningPage, pronunciation: PronunciationPage, journal: JournalPage, mistakes: MistakesPage, activity: ActivityPage, settings: SettingsPage,
   help: HelpPage, about: AboutPage,
+  decks: DecksPage,
 };
 
-const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard']);
+const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'dashboard', 'decks']);
 
 /** Icons inherit the text size and are hidden from screen readers (the visible label names the control). */
 const ICONS = { weight: 'regular', size: '1em', 'aria-hidden': true } as const;

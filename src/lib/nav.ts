@@ -33,8 +33,8 @@ export function railSections(modules: ModuleRef[]): RailSection[] {
   return [
     { id: 'today', label: 'Today', hint: 'Today and your learning path', pages: [{ id: 'dashboard', label: 'Today' }, { id: 'path', label: 'Learning path' }],
       glyph: { ja: '今', ko: '오늘' }, reading: { ja: 'ima, now', ko: 'oneul, today' } },
-    { id: 'study', label: 'Study', hint: 'Flashcards, vocabulary and writing systems',
-      pages: [{ id: 'flashcards', label: 'Flashcards' }, { id: 'vocab', label: 'Vocabulary' }, ...modules.map((m) => ({ id: m.id, label: m.label }))],
+    { id: 'study', label: 'Study', hint: 'Flashcards, your decks, vocabulary and writing systems',
+      pages: [{ id: 'flashcards', label: 'Flashcards' }, { id: 'decks', label: 'Decks' }, { id: 'vocab', label: 'Vocabulary' }, ...modules.map((m) => ({ id: m.id, label: m.label }))],
       glyph: { ja: '学', ko: '공부' }, reading: { ja: 'manabu, learn', ko: 'gongbu, study' } },
     { id: 'grammar', label: 'Grammar', hint: 'Grammar lessons and quizzes', pages: [{ id: 'grammar', label: 'Grammar' }],
       glyph: { ja: '文', ko: '문법' }, reading: { ja: 'bun, sentence', ko: 'munbeop, grammar' } },
