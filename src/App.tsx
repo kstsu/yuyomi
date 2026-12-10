@@ -21,6 +21,7 @@ import { useDesktopBridge } from './desktop/useDesktopBridge';
 import { SubNav } from './components/SubNav';
 import { mirrorForBoot } from './lib/themeBoot';
 import { useMilestoneRecorder } from './features/activity/useMilestones';
+import { useFindShortcut } from './features/search/useFindShortcut';
 
 // Everything except the home page is split into its own chunk and fetched when first opened.
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -37,6 +38,8 @@ const ActivityPage = lazyPage(() => import('./features/activity/ActivityPage'), 
 const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 'SettingsPage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 const AboutPage = lazyPage(() => import('./features/about/AboutPage'), 'AboutPage');
+// Search (Ctrl+F) loads the first time it is opened.
+const SearchOverlay = lazy(() => import('./features/search/SearchOverlay').then((m) => ({ default: m.SearchOverlay })));
 
 const PAGES: Record<string, ComponentType> = {
   dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage,
@@ -59,17 +62,23 @@ const ShellSkeleton = () => (
 
 /** The window: a title bar the app draws itself, then whatever state the app is in. */
 function Shell() {
-  const { ready } = useApp();
+  const { ready, activeLang, loadProblem } = useApp();
   useTheme();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const canSearch = ready && !!activeLang && !loadProblem;
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const openSearch = useCallback(() => { if (canSearch) setSearchOpen(true); }, [canSearch]);
+  useFindShortcut(openSearch);
   return (
     <div className="window">
       <TitleBar title="kotoba" />
-      {ready ? <Body /> : <ShellSkeleton />}
+      {ready ? <Body onSearch={openSearch} /> : <ShellSkeleton />}
+      {searchOpen && canSearch && <Suspense fallback={null}><SearchOverlay onClose={closeSearch} /></Suspense>}
     </div>
   );
 }
 
-function Body() {
+function Body({ onSearch }: { onSearch: () => void }) {
   const { activeLang, langError, loadProblem, page, nav } = useApp();
   useStudyTimer(page);
   useNavigateEvent(nav);
@@ -77,11 +86,11 @@ function Body() {
   if (loadProblem) return <Recovery />;
   if (langError && !activeLang) return <div className="content"><div className="banner error" role="alert"><WarningCircle />The language data could not be loaded: {langError}</div></div>;
   if (!activeLang) return <ShellSkeleton />;
-  return <Loaded />;
+  return <Loaded onSearch={onSearch} />;
 }
 
 /** The app proper: only rendered once settings and the active language's data are available. */
-function Loaded() {
+function Loaded({ onSearch }: { onSearch: () => void }) {
   const { state, page, nav, update } = useApp();
   const { lang } = useLang();
   useEffect(() => setAudioContext(lang.id, lang.ttsLocale, { settings: state.settings, native: () => loadNativeAudio(lang.id) }), [lang, state.settings]);
@@ -127,7 +136,7 @@ function Loaded() {
           <PageTransition id={page}><Suspense fallback={<PageSkeleton />}><Comp /></Suspense></PageTransition>
         </div>
       </main>
-      <Rail sections={sections} active={section.id} langId={lang.id} languages={LANGUAGES} onPick={pick} onLanguage={setLanguage} />
+      <Rail sections={sections} active={section.id} langId={lang.id} languages={LANGUAGES} onPick={pick} onLanguage={setLanguage} onSearch={onSearch} />
       {!state.settings.onboarded && <Onboarding />}
     </div>
   );

@@ -14,7 +14,9 @@ export interface SearchItem {
   id: string;
   /** The item as written in the language (a word, a character, a lesson title). */
   title: string;
-  /** One quiet line under it: reading and meaning, or the pattern. */
+  /** Reading, when it differs from the title (kana, or a kanji's readings). */
+  reading?: string;
+  /** One quiet line under it: the meaning, or a grammar pattern (which is written in the language). */
   detail: string;
   /** Exam level chip (N5, TOPIK 1...) is looked up by the UI from this rank. */
   level?: number;
@@ -76,14 +78,14 @@ export function buildIndex(src: SearchSource): SearchIndex {
   const entries: Entry[] = [];
   for (const v of src.vocab) {
     entries.push({
-      item: { kind: 'vocab', id: v.id, title: v.w, detail: `${v.r !== v.w ? `${v.r}  ` : ''}${v.m}`.trim(), level: v.level },
+      item: { kind: 'vocab', id: v.id, title: v.w, reading: v.r !== v.w ? v.r : undefined, detail: v.m, level: v.level },
       native: [clean(v.w), clean(v.r)], roman: [rom(v.r)], gloss: splitGlosses(v.m), bias: v.level / 10,
     });
   }
   for (const k of src.kanji) {
     const readings = [...k.on, ...k.kun.map((r) => r.replace(/[.-]/g, ''))].filter(Boolean);
     entries.push({
-      item: { kind: 'kanji', id: k.k, title: k.k, detail: `${k.meanings.slice(0, 3).join(', ')}  ${readings.slice(0, 3).join(' ')}`.trim(), level: k.level },
+      item: { kind: 'kanji', id: k.k, title: k.k, reading: readings.slice(0, 4).join('  '), detail: k.meanings.slice(0, 3).join(', '), level: k.level },
       native: [k.k, ...readings.map(clean)], roman: readings.map(rom), gloss: k.meanings.flatMap(splitGlosses), bias: k.level / 10,
     });
   }

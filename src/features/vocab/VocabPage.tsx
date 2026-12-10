@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useApp, useLang } from '../../lib/store';
+import { useEffect, useMemo, useState } from 'react';
+import { useApp, useLang, type NavParams } from '../../lib/store';
 import { CaretDown, CaretLeft, CaretRight, Check, MagnifyingGlass, Plus } from '../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { newCard } from '../../lib/srs';
@@ -9,11 +9,31 @@ import { Select } from '../../components/Select';
 const PAGE = 50;
 
 export function VocabPage() {
-  const { state } = useApp();
+  const { state, params } = useApp();
   const { lang, progress, updateProgress } = useLang();
   const [scope, setScope] = useState<'level' | 'all'>('level');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
+  // Coming from search: show the page that holds the word and mark it. (Adjusting state while rendering, so there is no flash of the wrong page.)
+  const [hit, setHit] = useState<string | null>(null);
+  const [arrival, setArrival] = useState<NavParams | null>(null);
+  if (params.vocabId && arrival !== params) {
+    setArrival(params);
+    const inLevel = lang.vocabFor(state.settings.level).findIndex((v) => v.id === params.vocabId);
+    const inAll = lang.vocab.findIndex((v) => v.id === params.vocabId);
+    if (inAll >= 0) {
+      setQ('');
+      setHit(params.vocabId);
+      setScope(inLevel >= 0 ? 'level' : 'all');
+      setPage(Math.floor((inLevel >= 0 ? inLevel : inAll) / PAGE));
+    }
+  }
+  useEffect(() => {
+    if (!arrival?.vocabId) return;
+    const row = document.getElementById(`vocab-${arrival.vocabId}`);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'center' });
+  }, [arrival]);
   const greetings = lang.pronunciationPool().filter((p) => p.text.length > 1).slice(0, 20);
 
   const list = useMemo(() => {
@@ -43,12 +63,12 @@ export function VocabPage() {
       <div className="toolbar">
         <div className="field">
           <span className="field-label" id="vocab-scope-label">Show</span>
-          <Select value={scope} onChange={(v) => { setScope(v); setPage(0); }} aria-labelledby="vocab-scope-label"
+          <Select value={scope} onChange={(v) => { setScope(v); setPage(0); setHit(null); }} aria-labelledby="vocab-scope-label"
             options={[{ value: 'level', label: 'My level' }, { value: 'all', label: 'All levels' }]} />
         </div>
         <label className="field grow">
           <span className="field-label">Search</span>
-          <input className="input" type="search" placeholder="Word, reading or English meaning" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+          <input className="input" type="search" placeholder="Word, reading or English meaning" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); setHit(null); }} />
         </label>
         <span className="muted small count">{list.length} words</span>
       </div>
@@ -65,7 +85,7 @@ export function VocabPage() {
           {shown.map((v) => {
             const id = lang.vocabCardId(v);
             return (
-              <tr key={v.id}>
+              <tr key={v.id} id={`vocab-${v.id}`} tabIndex={-1} className={v.id === hit ? 'found' : undefined} aria-current={v.id === hit ? 'true' : undefined}>
                 <td lang={lang.id}><JpText w={v.w} r={v.r} /></td>
                 <td>{v.m}{v.ex && <div className="muted small"><span lang={lang.id}>{v.ex.s}</span> {v.ex.en}</div>}</td>
                 <td><span className="chip">{examLabel(v.level)}</span></td>

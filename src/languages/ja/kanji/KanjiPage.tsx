@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useApp, useLang } from '../../../lib/store';
+import { useEffect, useMemo, useState } from 'react';
+import { useApp, useLang, type NavParams } from '../../../lib/store';
 import { KANJI, formatKun, kanjiCardId, kanjiFor, kanjiSpeakReading } from '../content';
 import { MagnifyingGlass, Plus, Check, PencilSimpleLine, Play } from '../../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../../components/common';
@@ -12,7 +12,7 @@ import { MotionButton } from '../../../components/motion';
 import { Select } from '../../../components/Select';
 
 export function KanjiPage() {
-  const { state } = useApp();
+  const { state, params } = useApp();
   const { progress } = useLang();
   const [filter, setFilter] = useState<'level' | '5' | '4'>('level');
   const [q, setQ] = useState('');
@@ -22,6 +22,23 @@ export function KanjiPage() {
     return s ? base.filter((k) => k.k === s || k.meanings.some((m) => m.toLowerCase().includes(s)) || k.on.includes(s) || k.kun.some((r) => r.replace(/[.-]/g, '') === s)) : base;
   }, [filter, q, state.settings.level]);
   const [sel, setSel] = useState<Kanji>(list[0] ?? KANJI[0]);
+  // Coming from search: show the kanji's group, select it and scroll to it. (Adjusting state while rendering, so there is no flash.)
+  const [arrival, setArrival] = useState<NavParams | null>(null);
+  if (params.kanji && arrival !== params) {
+    setArrival(params);
+    const k = KANJI.find((x) => x.k === params.kanji);
+    if (k) {
+      setQ('');
+      setFilter(kanjiFor(state.settings.level).includes(k) ? 'level' : k.level === 4 ? '4' : '5');
+      setSel(k);
+    }
+  }
+  useEffect(() => {
+    if (!arrival?.kanji) return;
+    const cell = [...document.querySelectorAll<HTMLElement>('.kanji-cell')].find((c) => c.dataset.kanji === arrival.kanji);
+    cell?.focus({ preventScroll: true });
+    cell?.scrollIntoView({ block: 'center' });
+  }, [arrival]);
 
   return (
     <section>
@@ -45,7 +62,7 @@ export function KanjiPage() {
         <div className="kanji-grid">
           {list.map((k) => (
             <MotionButton key={k.k} className={`kanji-cell jp ${sel.k === k.k ? 'sel' : ''} ${isLearned(progress.cards[kanjiCardId(k)]) ? 'learned' : ''}`}
-              onClick={() => setSel(k)} aria-label={`${k.k}: ${k.meanings[0]}`} aria-pressed={sel.k === k.k} lang="ja">{k.k}</MotionButton>
+              data-kanji={k.k} onClick={() => setSel(k)} aria-label={`${k.k}: ${k.meanings[0]}`} aria-pressed={sel.k === k.k} lang="ja">{k.k}</MotionButton>
           ))}
         </div>
         )}
