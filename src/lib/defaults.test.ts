@@ -251,3 +251,21 @@ describe('clampNum', () => {
     expect(clampNum('7', 1, 10, 5)).toBe(7);
   });
 });
+
+describe('milestones', () => {
+  const progress = (milestones: unknown) => normalizeState({ version: 2, progress: { ja: { milestones } } }).progress.ja!;
+  it('stays absent for old saves, so they can be told from new ones', () => {
+    expect(progress(undefined).milestones).toBeUndefined();
+    expect(progress('nope').milestones).toBeUndefined();
+    expect(progress([]).milestones).toBeUndefined();
+  });
+  it('keeps valid ids with a day or an empty day and drops the rest', () => {
+    expect(progress({ 'words:100': '2026-03-04', 'script:hiragana': '', 'bad id': '2026-03-04', 'words:500': '04/03/2026', 'streak:7': 5, '__proto__': '2026-01-01', 'a:b': '2026-13-99x' }).milestones)
+      .toEqual({ 'words:100': '2026-03-04', 'script:hiragana': '' });
+  });
+  it('keeps an empty map, and caps a huge one', () => {
+    expect(progress({}).milestones).toEqual({});
+    const many = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`words:${i}`, '2026-01-01']));
+    expect(Object.keys(progress(many).milestones!)).toHaveLength(60);
+  });
+});

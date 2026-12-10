@@ -786,3 +786,20 @@ mark.known { background: none; color: inherit; text-decoration: underline 2px va
 .hotkey-keys kbd { margin: 0; }
 .hotkey-recorder.recording { border-color: var(--color-accent); color: var(--color-accent); }
 .hotkey-prompt { font-weight: 500; }
+
+/* ---- Review forecast and milestones (Record page) ---- */
+.grid2 + .grid2 { margin-top: var(--space-4); }
+.forecast-line { margin: 0 0 var(--space-3); font-size: var(--text-md); }
+.forecast-svg { display: block; width: 100%; max-width: 420px; height: auto; }
+.forecast-axis { stroke: var(--color-rule); stroke-width: 1; }
+.forecast-bar { fill: var(--color-accent-solid); }
+.forecast-value { fill: var(--color-text); font-size: 11px; font-weight: 500; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.forecast-today { fill: var(--color-text); font-weight: 500; }
+.milestone-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); }
+.milestone-list:last-child { margin-bottom: 0; }
+.milestone-list.next { padding-top: var(--space-3); border-top: 1px solid var(--color-rule); gap: var(--space-3); }
+.milestone.earned { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-2); align-items: baseline; }
+.milestone-mark { color: var(--color-accent); align-self: center; }
+.milestone:not(.earned) { display: grid; grid-template-columns: 1fr auto; column-gap: var(--space-3); }
+.milestone:not(.earned) .pbar { grid-column: 1 / -1; margin: var(--space-1) 0 0; }
+.milestone-title { color: var(--color-text-muted); }

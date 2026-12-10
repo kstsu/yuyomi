@@ -1,6 +1,7 @@
 import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangProgress, Level, Mistake, ScriptStat, Settings, StoredCard, Theme } from './types';
 import { DEFAULT_ACCENT, normalizeHex } from './color';
 import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './notebook';
+import { MILESTONES_CAP, MILESTONE_ID_RE } from './milestones';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY, parseHotkey } from './hotkeys';
 
 export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
@@ -162,6 +163,13 @@ function normalizeProgress(v: unknown): LangProgress {
       seen.add(m.id);
       p.mistakes.push(m);
       if (p.mistakes.length >= MISTAKES_CAP) break;
+    }
+  }
+  if (isRecord(v.milestones)) {
+    p.milestones = {};
+    for (const [id, day] of safeEntries(v.milestones)) {
+      if (Object.keys(p.milestones).length >= MILESTONES_CAP) break;
+      if (MILESTONE_ID_RE.test(id) && typeof day === 'string' && (day === '' || DAY_RE.test(day))) p.milestones[id] = day;
     }
   }
   return p;

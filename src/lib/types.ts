@@ -88,6 +88,11 @@ export interface LangProgress {
   journal: Record<string, JournalEntry>;
   /** Mistakes notebook: items answered wrong, newest first, capped (see lib/notebook.ts). */
   mistakes: Mistake[];
+  /**
+   * Milestones earned, id to the day first seen "YYYY-MM-DD" ("" when earned before this was recorded).
+   * Missing until the first check, so it tells old saves from new ones (see lib/milestones.ts).
+   */
+  milestones?: Record<string, string>;
 }
 
 export interface JournalEntry {

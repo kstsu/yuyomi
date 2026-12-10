@@ -20,6 +20,7 @@ import { Rail } from './components/Rail';
 import { useDesktopBridge } from './desktop/useDesktopBridge';
 import { SubNav } from './components/SubNav';
 import { mirrorForBoot } from './lib/themeBoot';
+import { useMilestoneRecorder } from './features/activity/useMilestones';
 
 // Everything except the home page is split into its own chunk and fetched when first opened.
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -88,6 +89,7 @@ function Loaded() {
   useGoalSound();
   useReleaseWhenHidden();
   useDesktopBridge();
+  useMilestoneRecorder();
   const [audioErr, setAudioErr] = useState<string | null>(null);
   useEffect(() => {
     const on = (e: Event) => setAudioErr((e as CustomEvent<string>).detail);

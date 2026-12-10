@@ -105,6 +105,17 @@ export const korean: LanguageConfig = {
     const t = koTotals(p);
     return [['Hangul letters', `${t.allJamo}/${JAMO.length}`], ['Words', String(t.words)], ['Grammar', `${t.grammar}/${t.grammarTotal}`]];
   },
+  progressFacts: (p) => {
+    const t = koTotals(p);
+    return {
+      scripts: [
+        { id: 'hangul-basic', title: `All ${t.basicJamoTotal} basic Hangul letters learned`, learned: t.basicJamo, total: t.basicJamoTotal },
+        { id: 'hangul', title: 'All Hangul letters learned', learned: t.allJamo, total: JAMO.length },
+      ],
+      words: t.words,
+      grammarDone: t.grammar,
+    };
+  },
   voiceHelp:
     'No Korean voice found. On Windows 11: Settings → Time & language → Language & region → Add a language → 한국어 (Korean). ' +
     'Make sure "Text-to-speech" is checked in the optional features, then restart the app.',

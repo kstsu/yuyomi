@@ -5,6 +5,8 @@ import { LANGUAGES } from '../../languages';
 import type { DayActivity } from '../../lib/types';
 import { StudyRecord } from './StudyRecord';
 import { PosterDialog } from './PosterDialog';
+import { ForecastChart } from './ForecastChart';
+import { Milestones } from './Milestones';
 import { STAMP, dayLine } from './Heatmap';
 import { activityCount, computeStreak, levelFor, mergeActivity, monthGrid } from '../../lib/activity';
 import { dayKey, formatLong, parseDayKey } from '../../lib/dates';
@@ -58,6 +60,10 @@ export function ActivityPage() {
           <span className="muted small">Longest: {streak.longest} day{streak.longest === 1 ? '' : 's'}</span>
         </div>
         <div className="card"><h2>What you know</h2><StatsRow /></div>
+      </div>
+      <div className="grid2">
+        <Milestones />
+        <ForecastChart />
       </div>
       <div className="card poster-cta">
         <div>

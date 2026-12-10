@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { AppState, LangId, LangProgress, Level, Vocab } from '../lib/types';
+import type { ProgressFacts } from '../lib/milestones';
+import type { AppState, LangId, LangProgress, Kanji, Level, Vocab } from '../lib/types';
 
 /** Exam level, e.g. JLPT N5 (rank 5) or TOPIK 1. */
 export interface ExamLevel { rank: number; label: string }
@@ -90,6 +91,10 @@ export interface LanguageConfig {
   faq: Faq[];
   modules: LangModule[];
   stats: (p: LangProgress) => [string, string][];
+  /** What the learner has learned, for milestones (see lib/milestones.ts). */
+  progressFacts: (p: LangProgress) => ProgressFacts;
+  /** Kanji data, for languages that have it (search). */
+  kanji?: Kanji[];
   /** Shown when the OS has no TTS voice for this language. */
   voiceHelp: string;
   credits: ReactNode;

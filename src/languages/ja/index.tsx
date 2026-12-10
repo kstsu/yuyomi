@@ -3,10 +3,10 @@ import { ExternalLink } from '../../components/common';
 import { toHiragana, toRomaji } from 'wanakana';
 import type { LanguageConfig } from '../types';
 import { GRAMMAR } from '../../data/ja/grammar';
-import { GREETINGS, VOCAB, kanjiById, kanjiCardId, kanjiFor, kanjiSpeakReading, vocabById, vocabCardId, vocabFor } from './content';
+import { GREETINGS, KANJI, VOCAB, kanjiById, kanjiCardId, kanjiFor, kanjiSpeakReading, vocabById, vocabCardId, vocabFor } from './content';
 import { normalizeKana, toMorae } from './normalize';
 import { JA_PATH } from './path';
-import { jaStats } from './progress';
+import { jaStats, jaTotals } from './progress';
 import { allKana } from './kana';
 
 // The trainers pull in the stroke-order data (about 200 kB of paths), so they load when first opened.
@@ -74,6 +74,18 @@ export const japanese: LanguageConfig = {
     { id: 'ja-kanji', label: 'Kanji', component: KanjiPage },
   ],
   stats: jaStats,
+  progressFacts: (p) => {
+    const t = jaTotals(p);
+    return {
+      scripts: [
+        { id: 'hiragana', title: 'All 46 hiragana learned', learned: t.hiraganaBasic, total: 46 },
+        { id: 'katakana', title: 'All 46 katakana learned', learned: t.katakanaBasic, total: 46 },
+      ],
+      words: t.words,
+      grammarDone: t.grammar,
+    };
+  },
+  kanji: KANJI,
   voiceHelp:
     'No Japanese voice found. On Windows 11: Settings → Time & language → Language & region → Add a language → 日本語 (Japanese). ' +
     'In the optional features make sure "Text-to-speech" is checked, then restart the app.',
