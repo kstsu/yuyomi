@@ -19,7 +19,9 @@ Tauri 2, React and TypeScript.
 - **Audio that doesn't depend on Windows voices**: native-speaker recordings (Lingua Libre, Tatoeba) where available, then a free offline voice engine (Supertonic 3, Japanese + Korean) downloaded on first use, then OS voices as a last resort. Listening quizzes use the same chain.
 - **Pronunciation check** with local Whisper, offline and free. It scores 0–100 and marks each sound (Japanese morae, Korean letters).
 - **Shadowing**: listen to an example sentence of your level, repeat it straight away, and get the same sound-by-sound score.
-- **Study record**: a year of hanko-style stamps (or plain squares), with Month and Day views, streaks, daily goals and totals, for one language or all of them. Hover a stamp to see what you learned that day.
+- **Pitch accent** (Japanese): a thin line over the high sounds of each word, with a mark where the pitch drops, in the vocabulary list and on flashcards. Data from UniDic; turn it off in Settings.
+- **Search everything**: `Ctrl+F` (or the search icon on the rail) finds vocabulary, kanji and grammar by meaning, romaji or romanization, kana, Hangul or kanji, and jumps to the item.
+- **Study record**: a year of hanko-style stamps (or plain squares), with Month and Day views, streaks, daily goals and totals, for one language or all of them. Hover a stamp to see what you learned that day. It also shows a 7-day review forecast ("You'll have 32 reviews tomorrow") and quiet milestones, such as all hiragana learned or 100 words.
 - **Notes**: a one-sentence-a-day journal that suggests recent words and highlights the ones you know, and a mistakes notebook (間違いノート / 오답 노트) that collects missed answers by day so you can practice them.
 - **Year poster**: Record → "Make my year poster" draws your year (stamps, streak, totals and the characters you learned) and saves it as a PNG, in a light or dark look.
 - **Soft sounds** for right and wrong answers, card flips and the daily goal. They are synthesized in the app (no audio files) and can be turned off or made quieter in Settings → Sounds.
@@ -253,6 +255,29 @@ daily maximum, gap, idle and presentation states, the clock being set back), cli
 look up copy (terminal windows, the key sequence, the copy timeout and grace period, the snapshot cap, restore retries),
 script detection, Japanese and Korean dictionary forms, and mini window placement and requests.
 
+## Privacy
+
+Everything runs on your PC. kotoba has no account, no analytics and no tracking, and your progress never leaves the
+computer: it is saved in the app's data folder (see [Data storage](#data-storage)).
+
+Pronunciation checking (Whisper) and the offline voice (Supertonic) run locally. The internet is only used for:
+- downloading those two engines and their models, once, when you choose to set them up in Settings;
+- native-speaker recordings from Wikimedia Commons and Tatoeba, fetched when a word is played and then cached.
+
+Look up reads your selection through the clipboard, puts your clipboard back afterwards and never saves or sends what
+you looked up.
+
+## Contributing
+
+Contributions are welcome, especially corrections to the lessons, stories and translations from native speakers.
+
+1. Open an issue first for anything bigger than a small fix (see below), so the idea can be discussed.
+2. Fork the repository, create a branch, and follow [Prerequisites](#prerequisites-windows-11) and [Run](#run).
+3. Before opening a pull request, run `npm test`, `npm run lint` and `npm run build`. If you changed Rust code, also
+   run `cargo clippy --all-targets` and `cargo test` in `src-tauri`.
+4. Keep the app light on memory: load new pages and data only when they are opened, and avoid heavy dependencies.
+5. Any new data needs a source and a license that allows redistribution; add it to [CREDITS.md](CREDITS.md).
+
 ## Reporting issues
 
 Found a bug, a mistake in the lessons, or have an idea? Open a new issue and pick the matching form:
@@ -300,6 +325,7 @@ The bundled data keeps its own licenses (details in [CREDITS.md](CREDITS.md)):
 - **KanjiVG** stroke data: CC BY-SA 3.0
 - **KANJIDIC2 / JMdict** (EDRDG): CC BY-SA
 - **NIKL Korean learner vocabulary list**: Korea Open Government License (KOGL) Type 1
+- **UniDic** pitch accent positions: BSD 3-clause (full text in `src/data/ja/LICENSE-unidic.txt`)
 - **Audio recordings** (Lingua Libre, Tatoeba): per file, shown next to the player
 
 Share-alike scope: `src/data/ja/strokes.json`, `src/data/ja/kanji.json` and `src/data/ja/vocab.json` are derived from CC BY-SA sources
