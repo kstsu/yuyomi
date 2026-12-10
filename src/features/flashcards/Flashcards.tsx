@@ -4,6 +4,7 @@ import { buildQueue } from './queue';
 import { newCard, previewIntervals, Rating, type Grade } from '../../lib/srs';
 import { applyRating } from '../../lib/rating';
 import { ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix } from '../../components/icons';
+import { PitchAccent } from '../pitch/PitchAccent';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { MotionButton, Reveal } from '../../components/motion';
 import { Select } from '../../components/Select';
@@ -143,6 +144,7 @@ export function Flashcards() {
         {shown && (
           <Reveal className="fc-back">
             <div className="row center"><JpText w={content.word} r={content.reading} size="lg" /><SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit /></div>
+            {content.pitchId && <PitchAccent id={content.pitchId} reading={content.reading} />}
             <p className="meaning">{content.meaning}</p>
             {content.example && (
               <div className="example">

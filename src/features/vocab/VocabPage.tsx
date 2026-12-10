@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { CaretDown, CaretLeft, CaretRight, Check, MagnifyingGlass, Plus } from '../../components/icons';
+import { CaretDown, CaretLeft, CaretRight, Check, MagnifyingGlass, Plus, Question } from '../../components/icons';
 import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../components/common';
 import { newCard } from '../../lib/srs';
 import { Disclosure, MotionButton } from '../../components/motion';
+import { PitchAccent } from '../pitch/PitchAccent';
 import { Select } from '../../components/Select';
 
 const PAGE = 50;
 
 export function VocabPage() {
-  const { state } = useApp();
+  const { state, nav } = useApp();
   const { lang, progress, updateProgress } = useLang();
   const [scope, setScope] = useState<'level' | 'all'>('level');
   const [q, setQ] = useState('');
@@ -51,6 +52,9 @@ export function VocabPage() {
           <input className="input" type="search" placeholder="Word, reading or English meaning" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         </label>
         <span className="muted small count">{list.length} words</span>
+        {lang.id === 'ja' && state.settings.showPitch && (
+          <button type="button" className="pitch-help" onClick={() => nav('help')}><Question />What is the line over words?</button>
+        )}
       </div>
       {list.length === 0 ? (
         <EmptyState icon={<MagnifyingGlass />} title="No words match your search"
@@ -66,7 +70,7 @@ export function VocabPage() {
             const id = lang.vocabCardId(v);
             return (
               <tr key={v.id}>
-                <td lang={lang.id}><JpText w={v.w} r={v.r} /></td>
+                <td lang={lang.id}><JpText w={v.w} r={v.r} /><PitchAccent id={v.id} reading={v.r} /></td>
                 <td>{v.m}{v.ex && <div className="muted small"><span lang={lang.id}>{v.ex.s}</span> {v.ex.en}</div>}</td>
                 <td><span className="chip">{examLabel(v.level)}</span></td>
                 <td className="actions">

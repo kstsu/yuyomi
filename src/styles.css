@@ -786,3 +786,14 @@ mark.known { background: none; color: inherit; text-decoration: underline 2px va
 .hotkey-keys kbd { margin: 0; }
 .hotkey-recorder.recording { border-color: var(--color-accent); color: var(--color-accent); }
 .hotkey-prompt { font-weight: 500; }
+
+/* Pitch accent (Japanese): a line over the high morae, a small drop after the accent kernel */
+.pitch { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
+.pitch-line { display: inline-flex; padding-top: 3px; }
+.pitch-mora { padding-inline: 1px; border-top: 1.5px solid transparent; }
+.pitch-mora.high { border-top-color: var(--color-accent); }
+.pitch-mora.drop { border-right: 1.5px solid var(--color-accent); }
+.pitch-particle { width: 0.7em; }
+.pitch-also { font-size: var(--text-xs); }
+.fc-back .pitch { justify-content: center; font-size: var(--text-base); }
+.pitch-help { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 0 var(--space-1); margin-bottom: var(--space-2); border: 0; background: none; color: var(--color-accent); font: inherit; font-size: var(--text-sm); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
