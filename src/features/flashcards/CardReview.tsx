@@ -5,6 +5,7 @@ import { applyRating } from '../../lib/rating';
 import { JpText, PracticeButton, SpeakButton } from '../../components/common';
 import { MotionButton, Reveal } from '../../components/motion';
 import { playSound } from '../../lib/sounds';
+import { PitchAccent } from '../pitch/PitchAccent';
 import { cardsLeft, currentCard, type ReviewAction, type ReviewRun } from './review';
 
 const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
@@ -71,6 +72,7 @@ export function CardReview({ run, dispatch }: { run: ReviewRun; dispatch: (a: Re
         {shown && (
           <Reveal className="fc-back">
             <div className="row center"><JpText w={content.word} r={content.reading} size="lg" /><SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit /></div>
+            {content.pitchId && <PitchAccent id={content.pitchId} reading={content.reading} />}
             <p className="meaning">{content.meaning}</p>
             {content.example && (
               <div className="example">

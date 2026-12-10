@@ -103,6 +103,7 @@ export function SettingsPage() {
         </div>
         <label className="check"><input type="checkbox" checked={s.showRomaji} onChange={(e) => set({ showRomaji: e.target.checked })} /> {lang.romanizationLabel}</label>
         <label className="check"><input type="checkbox" checked={s.showFurigana} onChange={(e) => set({ showFurigana: e.target.checked })} /> {lang.readingAidLabel}</label>
+        {lang.id === 'ja' && <label className="check"><input type="checkbox" checked={s.showPitch} onChange={(e) => set({ showPitch: e.target.checked })} /> Show pitch accent</label>}
       </div>
       <div className="section form">
         <h2>Daily goals</h2>
