@@ -8,11 +8,16 @@ import { normalizeKana, toMorae } from './normalize';
 import { JA_PATH } from './path';
 import { jaStats, jaTotals } from './progress';
 import { allKana } from './kana';
+import { alignReading, readTranscript, wordReadingPairs, type ReadingPair } from './readings';
 
 // The trainers pull in the stroke-order data (about 200 kB of paths), so they load when first opened.
 const KanaTrainer = lazy(() => import('./kana/KanaTrainer').then((m) => ({ default: m.KanaTrainer })));
 const KanjiPage = lazy(() => import('./kanji/KanjiPage').then((m) => ({ default: m.KanjiPage })));
 const KanjiCardExtra = lazy(() => import('./kanji/KanjiPage').then((m) => ({ default: m.KanjiCardExtra })));
+
+/** Kanji forms of the vocabulary and their readings, built the first time a transcript needs them. */
+let vocabPairs: ReadingPair[] | null = null;
+const getVocabPairs = () => (vocabPairs ??= VOCAB.flatMap((v) => wordReadingPairs(v.w, v.r)));
 
 export const japanese: LanguageConfig = {
   id: 'ja',
@@ -35,6 +40,7 @@ export const japanese: LanguageConfig = {
   toUnits: toMorae,
   romanize: (r) => toRomaji(r),
   toNativeInput: (s) => toHiragana(s, { passRomaji: false }),
+  readTranscript: (transcript, target) => readTranscript(transcript, alignReading(target.text, target.reading), getVocabPairs()),
   vocab: VOCAB,
   vocabFor,
   vocabCardId,

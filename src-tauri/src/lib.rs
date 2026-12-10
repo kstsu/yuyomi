@@ -87,7 +87,7 @@ fn build_tray(app: &App) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "study" => show_main(app, Some("flashcards")),
+            "study" => show_main(app, Some("study-now")),
             "quick" => desktop::quick_review(app),
             "lookup" => desktop::lookup(app, false),
             "open" => show_main(app, None),

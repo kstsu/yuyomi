@@ -77,6 +77,11 @@ export interface LanguageConfig {
   pronunciationHint?: (word: string) => string | null;
   /** Convert typed input (e.g. romaji) to the native phonetic script. */
   toNativeInput: (input: string) => string;
+  /**
+   * Optional: rewrite a speech-recognition transcript into the phonetic script before scoring (ja: kanji to kana,
+   * using the target's own reading and the vocabulary). Languages written as they sound leave it out.
+   */
+  readTranscript?: (transcript: string, target: PronItem) => string;
   vocab: Vocab[];
   vocabFor: (level: Level) => Vocab[];
   decks: Deck[];
