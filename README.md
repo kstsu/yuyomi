@@ -11,6 +11,7 @@ Tauri 2, React and TypeScript.
 - **Content**:
   - Japanese: JLPT N5 and N4 vocabulary (1,384 words), 245 kanji with readings, example words and stroke order, and 27 N5 grammar lessons.
   - Korean: 3,011 words with example sentences (beginner and intermediate) and 24 beginner grammar lessons.
+- **Conjugation drills** (Grammar > Conjugation), made from the word list: Japanese verb and adjective forms (ます, ない, た, て and more) and Korean polite present, past, formal, 안 negative and 고 싶어요, with the rule shown after each answer. Multiple choice for beginners, typing for everyone else.
 - **Typing without a Japanese or Korean keyboard**: romaji turns into kana and Revised Romanization into Hangul as you type, in every answer field. You can switch to your own IME at any time.
 - **Audio that doesn't depend on Windows voices**: native-speaker recordings (Lingua Libre, Tatoeba) where available, then a free offline voice engine (Supertonic 3, Japanese + Korean) downloaded on first use, then OS voices as a last resort. Listening quizzes use the same chain.
 - **Pronunciation check** with local Whisper, offline and free. It scores 0–100 and marks each sound (Japanese morae, Korean letters).
@@ -220,6 +221,7 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - link opening, kana normalization with Whisper-style input
 - stroke checking
 - the romaji and romanization typing converters and answer matching
+- Japanese and Korean conjugation (table tests over real words for every class and irregular) and the drill logic
 - global hotkey validation and the recorder, desktop settings validation, the mini window protocol (validation, timeouts,
   retries), the main window's answers to it (due cards, ratings, new cards), look up matching
 
