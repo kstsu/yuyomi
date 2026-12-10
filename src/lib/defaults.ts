@@ -103,6 +103,8 @@ function normalizeDay(v: unknown): DayActivity | null {
     reviews: nonNeg(v.reviews), lessons: nonNeg(v.lessons), pron: nonNeg(v.pron), seconds: nonNeg(v.seconds), newCards: nonNeg(v.newCards),
     writing: nonNeg(v.writing),
   };
+  const reading = nonNeg(v.reading);
+  if (reading > 0) d.reading = reading;
   if (Array.isArray(v.learned)) {
     const learned = [...new Set(v.learned.filter((x): x is string => shortText(x, 40)))].slice(-LEARNED_PER_DAY);
     if (learned.length) d.learned = learned;
@@ -134,6 +136,24 @@ function normalizeMistake(v: unknown): Mistake | null {
   return m;
 }
 
+/** Story ids are short slugs such as "ja-morning". */
+const STORY_ID_RE = /^[a-z]{2}-[a-z0-9-]{1,40}$/;
+/** At most this many read stories are kept (far more than ship; a damaged file cannot grow without bound). */
+export const READ_CAP = 1000;
+
+/** The read-stories record: valid story ids mapped to valid days; anything else is dropped. Undefined when empty. */
+function normalizeRead(v: unknown): Record<string, string> | undefined {
+  const out: Record<string, string> = {};
+  let n = 0;
+  for (const [id, day] of safeEntries(v)) {
+    if (n >= READ_CAP) break;
+    if (!STORY_ID_RE.test(id) || typeof day !== 'string' || !DAY_RE.test(day)) continue;
+    out[id] = day;
+    n++;
+  }
+  return n ? out : undefined;
+}
+
 function normalizeProgress(v: unknown): LangProgress {
   const p = emptyProgress();
   if (!isRecord(v)) return p;
@@ -154,6 +174,8 @@ function normalizeProgress(v: unknown): LangProgress {
     const entry = normalizeJournalEntry(e);
     if (entry && DAY_RE.test(day)) p.journal[day] = entry;
   }
+  const read = normalizeRead(v.read);
+  if (read) p.read = read;
   if (Array.isArray(v.mistakes)) {
     const seen = new Set<string>();
     for (const raw of v.mistakes) {

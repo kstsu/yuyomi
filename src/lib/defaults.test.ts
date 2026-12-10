@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampNum, defaultState, normalizeState } from './defaults';
+import { clampNum, defaultState, normalizeState, READ_CAP } from './defaults';
 
 const goodCard = { due: '2026-01-02T03:04:05.000Z', stability: 2, difficulty: 5, scheduled_days: 1, learning_steps: 0, reps: 1, lapses: 0, state: 2 };
 
@@ -237,6 +237,50 @@ describe('notes: journal, mistakes and learned items', () => {
     expect(p.activity['2026-01-02'].learned!.at(-1)).toBe('k59');
     expect(p.activity['2026-01-03'].learned).toBeUndefined();
     expect(p.activity['2026-01-03'].writing).toBe(0);
+  });
+});
+
+describe('graded reading progress', () => {
+  const progress = (ja: Record<string, unknown>) => normalizeState({ version: 2, progress: { ja } }).progress.ja!;
+
+  it('keeps valid read stories (id to day) and drops bad ids and days', () => {
+    const p = progress({ read: {
+      'ja-morning': '2026-12-01', 'ja-cat': '2026-12-02',
+      'ja-bad-day': 'yesterday', 'ja-number': 5, 'NOT A SLUG': '2026-12-01', '__proto__': '2026-12-01', 'x': '2026-12-01',
+    } });
+    expect(p.read).toEqual({ 'ja-morning': '2026-12-01', 'ja-cat': '2026-12-02' });
+  });
+
+  it('leaves the read record out when there is nothing valid in it', () => {
+    expect(progress({}).read).toBeUndefined();
+    expect(progress({ read: 'nope' }).read).toBeUndefined();
+    expect(progress({ read: ['ja-morning'] }).read).toBeUndefined();
+    expect(progress({ read: { 'ja-morning': null } }).read).toBeUndefined();
+  });
+
+  it('caps the read record', () => {
+    const many = Object.fromEntries(Array.from({ length: READ_CAP + 50 }, (_, i) => [`ja-s${i}`, '2026-12-01']));
+    expect(Object.keys(progress({ read: many }).read!)).toHaveLength(READ_CAP);
+  });
+
+  it('keeps a positive stories-read count per day and drops a bad one', () => {
+    const p = progress({ activity: {
+      '2026-12-01': { reviews: 1, reading: 2 },
+      '2026-12-02': { reviews: 1, reading: -4 },
+      '2026-12-03': { reviews: 1, reading: 'many' },
+      '2026-12-04': { reviews: 1 },
+    } });
+    expect(p.activity['2026-12-01']!.reading).toBe(2);
+    expect(p.activity['2026-12-02']).not.toHaveProperty('reading');
+    expect(p.activity['2026-12-03']).not.toHaveProperty('reading');
+    expect(p.activity['2026-12-04']).not.toHaveProperty('reading');
+  });
+
+  it('loads an old save without either field unchanged', () => {
+    const old = { version: 2, progress: { ja: { cards: {}, activity: { '2026-01-02': { reviews: 3, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 } } } } };
+    const p = normalizeState(old).progress.ja!;
+    expect(p.read).toBeUndefined();
+    expect(p.activity['2026-01-02']).toEqual({ reviews: 3, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
   });
 });
 

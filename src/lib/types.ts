@@ -57,6 +57,8 @@ export interface DayActivity {
   writing: number;
   /** Characters and words first learned that day (newest last, capped), shown on the study record. */
   learned?: string[];
+  /** Graded reading stories finished that day (absent on days without one). */
+  reading?: number;
 }
 
 /** FSRS card serialized for storage (dates as ISO strings). */
@@ -88,6 +90,8 @@ export interface LangProgress {
   journal: Record<string, JournalEntry>;
   /** Mistakes notebook: items answered wrong, newest first, capped (see lib/notebook.ts). */
   mistakes: Mistake[];
+  /** Graded reading: story id → day it was last finished, "YYYY-MM-DD" (absent until a story is read). */
+  read?: Record<string, string>;
 }
 
 export interface JournalEntry {
