@@ -75,3 +75,24 @@ describe('MiniApp loading', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('MiniApp keys', () => {
+  const press = (init: KeyboardEventInit) => {
+    const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    document.body.dispatchEvent(e);
+    return e;
+  };
+
+  it.each<[string, MiniMode]>([
+    ['review screen', { mode: 'review' }],
+    ['lookup screen', { mode: 'lookupProblem', problem: 'no-selection', notice: null }],
+  ])('keeps the browser find bar away on the %s', async (text, mode) => {
+    native.miniInit.mockResolvedValueOnce({ mode, appearance } satisfies Init);
+    render(<MiniApp />);
+    await screen.findByText(text);
+    expect(press({ key: 'f', code: 'KeyF', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(press({ key: 'Process', code: 'KeyF', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(press({ key: 'f', code: 'KeyF' }).defaultPrevented).toBe(false);
+    expect(press({ key: 'c', code: 'KeyC', ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+});

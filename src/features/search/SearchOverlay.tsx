@@ -4,6 +4,7 @@ import { MagnifyingGlass, X } from '../../components/icons';
 import { LineSkeleton } from '../../components/common';
 import { ModalBackdrop, ModalPanel, MotionButton } from '../../components/motion';
 import type { LanguageConfig } from '../../languages/types';
+import { isFindKey } from '../../lib/findKey';
 import { useApp, useLang } from '../../lib/store';
 import { buildIndex, queryState, search, type SearchIndex, type SearchItem, type SearchKind } from './searchIndex';
 
@@ -80,7 +81,7 @@ export function SearchOverlay({ onClose }: { onClose: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
       // Ctrl+F again: stay here and select what is typed. Always keep the browser's own find bar away.
-      if (e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'f') { e.preventDefault(); input.current?.select(); return; }
+      if (isFindKey(e)) { e.preventDefault(); input.current?.select(); return; }
       if (e.key !== 'Tab' || !dialog.current) return;
       const items = [...dialog.current.querySelectorAll<HTMLElement>('input, button:not(:disabled)')];
       const first = items[0], last = items[items.length - 1];

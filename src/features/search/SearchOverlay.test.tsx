@@ -6,7 +6,7 @@ import { toHiragana, toRomaji } from 'wanakana';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LanguageConfig } from '../../languages/types';
 import { SearchOverlay } from './SearchOverlay';
-import { isFindKey, useFindShortcut } from './useFindShortcut';
+import { useFindShortcut } from './useFindShortcut';
 
 const nav = vi.fn();
 const LANG = {
@@ -125,18 +125,6 @@ describe('SearchOverlay', () => {
     const e = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true });
     window.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
-  });
-});
-
-describe('isFindKey', () => {
-  const k = (over: Partial<KeyboardEvent>) => ({ key: 'f', ctrlKey: true, altKey: false, metaKey: false, shiftKey: false, ...over });
-  it('accepts Ctrl+F in either case and nothing with extra modifiers', () => {
-    expect(isFindKey(k({}))).toBe(true);
-    expect(isFindKey(k({ key: 'F' }))).toBe(true);
-    expect(isFindKey(k({ ctrlKey: false }))).toBe(false);
-    expect(isFindKey(k({ altKey: true }))).toBe(false);
-    expect(isFindKey(k({ shiftKey: true }))).toBe(false);
-    expect(isFindKey(k({ key: 'k' }))).toBe(false);
   });
 });
 
