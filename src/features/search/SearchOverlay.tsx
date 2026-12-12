@@ -5,6 +5,7 @@ import { LineSkeleton } from '../../components/common';
 import { ModalBackdrop, ModalPanel, MotionButton } from '../../components/motion';
 import type { LanguageConfig } from '../../languages/types';
 import { isFindKey } from '../../lib/findKey';
+import { isImeKey } from '../../lib/imeKey';
 import { useApp, useLang } from '../../lib/store';
 import { buildIndex, queryState, search, type SearchIndex, type SearchItem, type SearchKind } from './searchIndex';
 
@@ -79,9 +80,11 @@ export function SearchOverlay({ onClose }: { onClose: () => void }) {
     shell.forEach((el) => el.setAttribute('inert', ''));
     input.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
+      const composing = isImeKey(e);
       // Ctrl+F again: stay here and select what is typed. Always keep the browser's own find bar away.
-      if (isFindKey(e)) { e.preventDefault(); input.current?.select(); return; }
+      if (isFindKey(e)) { e.preventDefault(); if (!composing) input.current?.select(); return; }
+      if (composing) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
       if (e.key !== 'Tab' || !dialog.current) return;
       const items = [...dialog.current.querySelectorAll<HTMLElement>('input, button:not(:disabled)')];
       const first = items[0], last = items[items.length - 1];
@@ -99,6 +102,7 @@ export function SearchOverlay({ onClose }: { onClose: () => void }) {
   useEffect(() => { document.getElementById(`${id}-opt-${active}`)?.scrollIntoView({ block: 'nearest' }); }, [id, active]);
 
   const onInputKey = (e: ReactKeyboardEvent) => {
+    if (isImeKey(e.nativeEvent)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (flat.length) setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length);

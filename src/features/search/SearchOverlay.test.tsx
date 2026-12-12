@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { toHiragana, toRomaji } from 'wanakana';
@@ -117,6 +117,29 @@ describe('SearchOverlay', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     view.unmount();
     expect(document.getElementById('app')!.hasAttribute('inert')).toBe(false);
+  });
+
+  it.each([
+    ['flagged as composing', { isComposing: true }],
+    ['sent with keyCode 229', { keyCode: 229 }],
+  ])('leaves Enter, Escape and the arrows to the system keyboard while characters are typed (%s)', async (_, ime) => {
+    const user = userEvent.setup();
+    const { onClose } = open();
+    await user.type(box(), 'water');
+    const options = await screen.findAllByRole('option');
+    const press = (key: string, init: KeyboardEventInit = {}) => {
+      const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+      act(() => { box().dispatchEvent(e); });
+      return e;
+    };
+    for (const key of ['ArrowDown', 'Enter', 'Escape']) expect(press(key, ime).defaultPrevented).toBe(false);
+    expect(options[0].getAttribute('aria-selected')).toBe('true');
+    expect(nav).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    // Once the characters are confirmed, the same key works as usual.
+    press('Enter');
+    expect(nav).toHaveBeenCalledWith('vocab', { vocabId: 'v5-1' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the browser find bar away when Ctrl+F is pressed inside the search', async () => {
