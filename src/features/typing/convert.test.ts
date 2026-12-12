@@ -69,9 +69,40 @@ describe('Japanese: romaji to kana while typing', () => {
   });
 
   it('finishes a trailing n when leaving the field', () => {
-    expect(finishTyping('かn', 'hiragana')).toBe('かん');
-    expect(finishTyping('てれびn', 'katakana')).toBe('てれびン');
-    expect(finishTyping('たべる', 'hiragana')).toBe('たべる');
+    expect(finishTyping('かn', typeKeys('kan', 'hiragana').session, 'hiragana')).toBe('かん');
+    const typed = typeKeys('terebin', 'katakana');
+    expect(typed.value).toBe('テレビn');
+    expect(finishTyping(typed.value, typed.session, 'katakana')).toBe('テレビン');
+  });
+
+  it('turns kon into こん on leaving, and konn is already こん', () => {
+    const f = typeKeys('kon', 'hiragana');
+    expect(f.value).toBe('こn');
+    expect(finishTyping(f.value, f.session, 'hiragana')).toBe('こん');
+    const g = typeKeys('konn', 'hiragana');
+    expect(finishTyping(g.value, g.session, 'hiragana')).toBe('こん');
+  });
+
+  it('returns the value unchanged when nothing is pending', () => {
+    for (const text of ['I met John at N5 today', '今日はNHKを見た', 'https://a.b/c', 'たべる']) {
+      expect(finishTyping(text, null, 'hiragana')).toBe(text);
+    }
+    const done = typeKeys('taberu', 'hiragana');
+    expect(finishTyping(done.value, done.session, 'hiragana')).toBe('たべる');
+  });
+
+  it('finishes only the run at the caret when Latin text is elsewhere', () => {
+    const f = typeKeys('kan', 'hiragana', { value: 'NHK  JR', caret: 4, session: null });
+    expect(f.value).toBe('NHK かn JR');
+    expect(finishTyping(f.value, f.session, 'hiragana')).toBe('NHK かん JR');
+  });
+
+  it('ignores a pending run that no longer matches the value', () => {
+    expect(finishTyping('abc', { start: 0, raw: 'n', shown: 'n' }, 'hiragana')).toBe('abc');
+  });
+
+  it('does nothing for Korean', () => {
+    expect(finishTyping('han', { start: 0, raw: 'han', shown: '한' }, 'hangul')).toBe('han');
   });
 });
 

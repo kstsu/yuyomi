@@ -46,9 +46,10 @@ export function useTypingConverter<T extends Field>({ value, onValueChange, scri
    * normalizes leftover romaji too (lib/answers.ts), so this only keeps the field showing what is checked.
    */
   const finish = () => {
+    const pending = session.current;
     session.current = null;
     if (!enabled) return;
-    const done = finishTyping(value, script);
+    const done = finishTyping(value, pending, script);
     if (done !== value) onValueChange(done);
   };
 

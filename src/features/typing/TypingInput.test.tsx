@@ -19,8 +19,8 @@ vi.mock('../../lib/store', () => ({
 
 const { TypingInput } = await import('./TypingInput');
 
-function Harness({ lang, expected }: { lang: LangId; expected?: string }) {
-  const [value, setValue] = useState('');
+function Harness({ lang, expected, initial = '' }: { lang: LangId; expected?: string; initial?: string }) {
+  const [value, setValue] = useState(initial);
   return (
     <MotionConfig reducedMotion="never"><LazyMotion features={domAnimation}>
       <label htmlFor="answer">Answer</label>
@@ -62,6 +62,21 @@ describe('TypingInput', () => {
     expect(field().value).toBe('ほn');
     await userEvent.tab();
     expect(field().value).toBe('ほん');
+  });
+
+  it.each(['I met John at N5 today', '今日はNHKを見た', 'https://a.b/c'])('leaves %s unchanged when the field loses focus without typing', async (text) => {
+    render(<Harness lang="ja" initial={text} />);
+    await userEvent.click(field());
+    await userEvent.tab();
+    expect(field().value).toBe(text);
+  });
+
+  it('finishes only the romaji being typed, not Latin text elsewhere', async () => {
+    render(<Harness lang="ja" initial="NHK  JR" />);
+    await userEvent.type(field(), 'kon', { initialSelectionStart: 4, initialSelectionEnd: 4 });
+    expect(field().value).toBe('NHK こn JR');
+    await userEvent.tab();
+    expect(field().value).toBe('NHK こん JR');
   });
 
   it('turns romanization into Hangul and backspaces one letter', async () => {

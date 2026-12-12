@@ -46,15 +46,21 @@ export function applyEdit(prev: FieldState, next: string, caret: number, script:
   return script === 'hangul' ? hangulEdit(prev, next, caret, edit) : kanaEdit(next, caret, script);
 }
 
-/** Convert the romaji run that ends at the caret (WanaKana IME mode: unfinished romaji stays). */
+/** Romaji still waiting for more letters at the end of a converted run (a lone n, a doubled consonant). */
+const PENDING_ROMAJI = /[A-Za-z'-]+$/;
+
+/** Convert the romaji run that ends at the caret (WanaKana IME mode: unfinished romaji stays, and is remembered). */
 function kanaEdit(next: string, caret: number, script: 'hiragana' | 'katakana'): FieldState {
   const head = next.slice(0, caret);
   let start = head.length;
-  while (start > 0 && !isJapanese(head[start - 1])) start--;
+  // The run stops at whitespace too, so Latin words typed or pasted earlier are never rewritten.
+  while (start > 0 && !isJapanese(head[start - 1]) && !/\s/.test(head[start - 1])) start--;
   const run = head.slice(start);
   const kana = toKana(run, { IMEMode: script === 'katakana' ? 'toKatakana' : true });
-  if (kana === run) return plain(next, caret);
-  return plain(head.slice(0, start) + kana + next.slice(caret), start + kana.length);
+  const converted = head.slice(0, start) + kana;
+  const pending = PENDING_ROMAJI.exec(converted)?.[0];
+  const session = pending ? { start: converted.length - pending.length, raw: pending, shown: pending } : null;
+  return { value: converted + next.slice(caret), caret: converted.length, session };
 }
 
 const ROMAN_KEYS = /^[A-Za-z'’-]+$/;
@@ -89,10 +95,15 @@ export function applyBackspace(prev: FieldState, selStart: number, selEnd: numbe
 }
 
 /**
- * Finish what is pending when the learner leaves the field or submits: a trailing n becomes ん, the Korean
- * word is closed. Returns the same value when nothing changes, so callers can skip an update.
+ * Finish what is pending when the learner leaves the field or submits: the romaji being typed (a trailing n
+ * becomes ん). Only that run changes; Latin text typed earlier or elsewhere (names, N5, links) is left alone, and
+ * so is the value when nothing is pending. Korean has no pending state to close. Returns the same string when
+ * nothing changes, so callers can skip an update.
  */
-export function finishTyping(value: string, script: TypingScript): string {
-  if (script === 'hangul') return value;
-  return value.replace(/[A-Za-z'-]+/g, (run) => (script === 'katakana' ? toKatakana(run) : toKana(run)));
+export function finishTyping(value: string, session: RomanSession | null, script: TypingScript): string {
+  if (script === 'hangul' || !session) return value;
+  const end = session.start + session.shown.length;
+  if (!sessionHolds(session, value, end)) return value;
+  const kana = script === 'katakana' ? toKatakana(session.shown) : toKana(session.shown);
+  return value.slice(0, session.start) + kana + value.slice(end);
 }
