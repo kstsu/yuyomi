@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { accentVars } from '../lib/color';
+import { isFindKey } from '../lib/findKey';
 import type { Requester } from '../lib/miniProtocol';
 import { X } from '../components/icons';
 import { IconButton } from '../components/motion';
@@ -58,12 +59,14 @@ export function MiniApp() {
   }, [mode, failed]);
 
   // Esc closes; any input keeps the idle timer from closing the window.
+  // Ctrl+F does nothing here, but is claimed so WebView2's own find bar never opens.
   useEffect(() => {
     let timer = window.setTimeout(miniClose, IDLE_CLOSE_MS);
     const bump = () => { window.clearTimeout(timer); timer = window.setTimeout(miniClose, IDLE_CLOSE_MS); };
     const onKey = (e: KeyboardEvent) => {
       bump();
       if (e.key === 'Escape') { e.preventDefault(); miniClose(); }
+      else if (isFindKey(e)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', bump);

@@ -1,9 +1,5 @@
 import { useEffect } from 'react';
-
-/** True for Ctrl+F on its own (not Alt, Shift or Meta with it). */
-export function isFindKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>): boolean {
-  return e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'f';
-}
+import { isFindKey } from '../../lib/findKey';
 
 /**
  * Ctrl+F opens search. The key is always claimed (preventDefault), even while search cannot open yet, so

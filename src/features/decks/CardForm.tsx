@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { DECK_LIMITS, type CardInput } from '../../lib/customDecks';
+import { isImeKey } from '../../lib/imeKey';
 import { FloppyDisk, WarningCircle } from '../../components/icons';
 import { MotionButton } from '../../components/motion';
 
@@ -52,7 +53,7 @@ export function CardForm({ initial, title, saveLabel, busy, onSave, onCancel }: 
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+    if (e.key === 'Escape' && !isImeKey(e.nativeEvent)) { e.preventDefault(); onCancel(); }
   };
 
   const describe = (k: FieldKey, help?: boolean) => [errors[k] && `${id}-${k}-err`, help && `${id}-${k}-help`, `${id}-${k}-count`].filter(Boolean).join(' ');

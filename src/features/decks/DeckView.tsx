@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CustomDeck } from '../../lib/types';
 import { DECK_LIMITS, type CardInput, type CustomCard } from '../../lib/customDecks';
+import { isImeKey } from '../../lib/imeKey';
 import { ArrowLeft, Cards, MagnifyingGlass, PencilSimpleLine, Plus, Trash, UploadSimple, WarningCircle } from '../../components/icons';
 import { EmptyState, PageHeader } from '../../components/common';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
@@ -166,7 +167,7 @@ function RenameForm({ name, busy, onRename, onDone }: { name: string; busy: bool
   };
   return (
     <Reveal className="deck-panel">
-      <form className="deck-rename" onSubmit={(e) => { e.preventDefault(); void save(); }} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onDone(); } }}>
+      <form className="deck-rename" onSubmit={(e) => { e.preventDefault(); void save(); }} onKeyDown={(e) => { if (e.key === 'Escape' && !isImeKey(e.nativeEvent)) { e.preventDefault(); onDone(); } }}>
         <div className="field">
           <label className="field-label" htmlFor={`${id}-name`}>Deck name</label>
           <input ref={input} id={`${id}-name`} type="text" className="input" value={value} maxLength={DECK_LIMITS.name} autoComplete="off"
