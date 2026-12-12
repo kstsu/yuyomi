@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { CustomDeck } from '../../lib/types';
 import { DECK_LIMITS, cleanName, nameProblem, totals, type DeckContent } from '../../lib/customDecks';
 import { deckNameFromFile, type ImportPreview } from '../../lib/deckImport';
+import { isImeKey } from '../../lib/imeKey';
 import { Info, UploadSimple, WarningCircle } from '../../components/icons';
 import { MotionButton, Reveal } from '../../components/motion';
 import { Select } from '../../components/Select';
@@ -100,7 +101,7 @@ export function ImportPanel({ preview, decks, content, busy, onImport, onCancel 
             <input id={`${id}-name`} type="text" className="input" value={name} maxLength={DECK_LIMITS.name} autoComplete="off"
               aria-invalid={!!nameError} aria-describedby={nameError ? `${id}-name-err` : undefined}
               onChange={(e) => { setName(e.target.value); setNameError(null); }}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
+              onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e.nativeEvent)) { e.preventDefault(); submit(); } }} />
             {nameError && <p id={`${id}-name-err`} className="field-error" role="alert"><WarningCircle />{nameError}</p>}
           </div>
         )}
