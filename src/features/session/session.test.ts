@@ -57,6 +57,15 @@ describe('a Study now session', () => {
     expect(s.skipped).toEqual({});
   });
 
+  it('ignores a skip meant for a step that is already over (an effect firing twice)', () => {
+    let s = createSession(inputs({ due: [], newCards: [] }));
+    expect(s.step).toBe('listen');
+    s = sessionReducer(s, { type: 'skip', reason: 'noAudio', step: 'listen' });
+    s = sessionReducer(s, { type: 'skip', reason: 'noAudio', step: 'listen' });
+    expect(s.step).toBe('speak');
+    expect(s.skipped).toEqual({ cards: 'noCards', listen: 'noAudio' });
+  });
+
   it('starts at listening with a note when nothing is due and no new cards are left', () => {
     const s = createSession(inputs({ due: [], newCards: [] }));
     expect(s.step).toBe('listen');

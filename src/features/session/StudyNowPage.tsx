@@ -97,7 +97,7 @@ function CardsStep({ session, dispatch, cardView }: StepProps & { cardView: Stud
       <CardReview run={session.run} dispatch={cardDispatch} cardView={cardView} />
       <div className="session-foot">
         <p className="shortcut-hint"><kbd>Space</kbd> shows the answer, then <kbd>1</kbd> to <kbd>4</kbd> rate the card.</p>
-        <SkipButton label="Stop the cards here" onSkip={() => dispatch({ type: 'skip', reason: 'byUser' })} />
+        <SkipButton label="Stop the cards here" onSkip={() => dispatch({ type: 'skip', reason: 'byUser', step: 'cards' })} />
       </div>
     </>
   );
@@ -108,7 +108,7 @@ function ListenStep({ session, dispatch, audioOk }: StepProps & { audioOk: boole
   const { logActivity, logMistake } = useLang();
   const q = session.listen;
   const answered = session.listenAnswer;
-  useEffect(() => { if (audioOk === false) dispatch({ type: 'skip', reason: 'noAudio' }); }, [audioOk, dispatch]);
+  useEffect(() => { if (audioOk === false) dispatch({ type: 'skip', reason: 'noAudio', step: 'listen' }); }, [audioOk, dispatch]);
   // The learner just acted (rated a card or pressed Study now), so playing the question right away is expected.
   const played = useRef(false);
   useEffect(() => {
@@ -140,7 +140,7 @@ function ListenStep({ session, dispatch, audioOk }: StepProps & { audioOk: boole
           </ListenFeedback>
         ) : null}
       </AnimatePresence>
-      {!answered && <SkipButton label="Skip listening" onSkip={() => dispatch({ type: 'skip', reason: 'byUser' })} />}
+      {!answered && <SkipButton label="Skip listening" onSkip={() => dispatch({ type: 'skip', reason: 'byUser', step: 'listen' })} />}
     </div>
   );
 }
@@ -155,7 +155,7 @@ function SpeakStep({ session, dispatch }: StepProps) {
   const onScored = useCallback((r: { score: number }) => dispatch({ type: 'spoken', score: r.score }), [dispatch]);
   const check = usePronunciationCheck({ onScored });
   const skipFor = ENGINE_SKIP[check.engine];
-  useEffect(() => { if (skipFor) dispatch({ type: 'skip', reason: skipFor }); }, [skipFor, dispatch]);
+  useEffect(() => { if (skipFor) dispatch({ type: 'skip', reason: skipFor, step: 'speak' }); }, [skipFor, dispatch]);
   const played = useRef(false);
   useEffect(() => {
     if (check.engine === 'ready' && target && !played.current) { played.current = true; playTarget(target); }
@@ -176,7 +176,7 @@ function SpeakStep({ session, dispatch }: StepProps) {
       <div className="session-foot">
         {tried
           ? <MotionButton className="btn primary" onClick={() => dispatch({ type: 'next' })} disabled={check.recording || check.busy}>See how it went<ArrowRight /></MotionButton>
-          : <SkipButton label="Skip speaking" onSkip={() => dispatch({ type: 'skip', reason: 'byUser' })} />}
+          : <SkipButton label="Skip speaking" onSkip={() => dispatch({ type: 'skip', reason: 'byUser', step: 'speak' })} />}
       </div>
     </>
   );

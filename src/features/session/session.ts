@@ -65,7 +65,7 @@ export type SessionAction =
   | { type: 'spoken'; score: number }
   /** Leave the current step (after its answer or score, or to stop the cards early). */
   | { type: 'next' }
-  | { type: 'skip'; reason: SkipReason }
+  | { type: 'skip'; reason: SkipReason; /** Only skip if this is still the current step (an effect can fire twice). */ step?: StepId }
   /** Coming back to an unfinished session: the cards are taken again from the live queue. */
   | { type: 'refreshCards'; plan: CardPlan };
 
@@ -140,6 +140,7 @@ export function sessionReducer(s: SessionState, a: SessionAction): SessionState 
     case 'next':
       return settle(advance(s));
     case 'skip':
+      if (a.step && a.step !== s.step) return s;
       return settle(advance(s, a.reason));
     case 'refreshCards': {
       if (s.step !== 'cards') return s;
