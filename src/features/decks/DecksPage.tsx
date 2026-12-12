@@ -186,7 +186,7 @@ export function DecksPage() {
         {file.status === 'error' ? (
           <div className="banner error" role="alert">
             <WarningCircle />
-            <span className="banner-body">{file.error} Your cards were not changed.</span>
+            <span className="banner-body">{file.error} Your cards and progress were not changed.</span>
             <MotionButton className="btn small" onClick={file.retry}><ArrowClockwise />Try again</MotionButton>
             <MotionButton className="btn small ghost" onClick={() => setConfirmStartOver(true)}>Start over</MotionButton>
           </div>
@@ -223,11 +223,11 @@ export function DecksPage() {
               onConfirm={() => {
                 setBusy(true);
                 startOverDecks(lang.id)
-                  .then(() => { setConfirmStartOver(false); setMsg({ kind: 'ok', text: 'The unreadable file was kept under another name. Your decks start empty.' }); })
+                  .then(() => { setConfirmStartOver(false); setMsg({ kind: 'ok', text: 'The unreadable file was kept under another name. Your study progress is kept.' }); })
                   .catch((e) => setMsg({ kind: 'error', text: `Could not start over: ${e instanceof Error ? e.message : String(e)}` }))
                   .finally(() => setBusy(false));
               }}>
-              Start with empty decks? The file that cannot be read is kept in the app's folder under another name, but its cards will not show here.
+              Start over? The file that cannot be read is kept in the app's folder under another name. Your study progress for your own cards is kept too, but the cards will not show here until a readable file is back.
             </ConfirmDelete>
           )}
         </AnimatePresence>

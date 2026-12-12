@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DECK_LIMITS, addCard, applyDeckChange, cleanText, createDeck, customCardView, customStudyDecks, customTodo, deleteCards, deleteDeck,
-  emptyContent, forgetSchedules, importCards, keepSchedule, normalizeCustomDecks, normalizeDeckContent, reconcile, renameDeck,
+  deckFileMissing, emptyContent, forgetSchedules, importCards, keepSchedule, normalizeCustomDecks, normalizeDeckContent, reconcile, renameDeck,
   serializeContent, studySource, updateCard, type DeckContent,
 } from './customDecks';
 import { emptyProgress } from './defaults';
@@ -216,8 +216,21 @@ describe('reconcile (after the deck file loads)', () => {
     expect(fix?.decks[0].size).toBe(2);
     expect(Object.keys(fix?.cards ?? {})).toEqual(['v:v5-1', 'c:deckaaaa:card0001']);
   });
-  it('treats a listed deck missing from the file as empty', () => {
-    expect(reconcile([deckA], emptyContent(), {})?.decks[0].size).toBe(0);
+  it('prunes nothing when the file is missing or empty but the list has cards', () => {
+    const cards = { 'v:v5-1': newCard(past), 'c:deckaaaa:card0001': newCard(past) };
+    expect(reconcile([deckA], emptyContent(), cards)).toBeNull();
+    expect(deckFileMissing([deckA], emptyContent())).toBe(true);
+  });
+  it('still prunes true orphans after a non-empty file loads', () => {
+    const cards = { 'c:deckaaaa:card0001': newCard(past), 'c:deckbbbb:card0009': newCard(past) };
+    const fix = reconcile([deckA], content, cards);
+    expect(Object.keys(fix?.cards ?? {})).toEqual(['c:deckaaaa:card0001']);
+  });
+  it('is not a missing file for a new user or decks with no cards', () => {
+    expect(deckFileMissing(undefined, emptyContent())).toBe(false);
+    expect(deckFileMissing([{ ...deckA, size: 0 }], emptyContent())).toBe(false);
+    expect(deckFileMissing([deckA], content)).toBe(false);
+    expect(reconcile([{ ...deckA, size: 0 }], emptyContent(), {})).toBeNull();
   });
 });
 

@@ -6,18 +6,22 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { AppState, LangId } from './types';
 import { useApp, useLang, updateLangProgress } from './store';
 import { decksSnapshot, ensureDecks, retryDecks, subscribeDecks, type DecksSnapshot } from './deckStore';
-import { reconcile, studySource, type DeckContent, type StudySource } from './customDecks';
+import { DECK_FILE_MISSING_MESSAGE, deckFileMissing, reconcile, studySource, type DeckContent, type StudySource } from './customDecks';
 import { getProgress } from './defaults';
 
 /** The deck file of the active language; loaded when `needed` (nothing is read otherwise). */
 export function useDeckFile(needed: boolean): DecksSnapshot & { retry: () => void } {
   const { update } = useApp();
-  const { lang } = useLang();
+  const { lang, progress } = useLang();
   const snap = useSyncExternalStore(subscribeDecks, decksSnapshot);
   useEffect(() => { if (needed) void ensureDecks(lang.id); }, [needed, lang.id]);
-  const mine = snap.lang === lang.id ? snap : { lang: lang.id, status: needed ? 'loading' as const : 'idle' as const, content: null, error: null };
+  const loaded: DecksSnapshot = snap.lang === lang.id ? snap : { lang: lang.id, status: needed ? 'loading' : 'idle', content: null, error: null };
 
-  // Once the file is loaded, fix card counts in the deck list and drop schedules of cards that are gone.
+  // A missing or empty file next to a deck list with cards is an error state: nothing is pruned or changed.
+  const missing = loaded.status === 'ready' && !!loaded.content && deckFileMissing(progress.decks, loaded.content);
+  const mine: DecksSnapshot = missing ? { ...loaded, status: 'error', content: null, error: DECK_FILE_MISSING_MESSAGE } : loaded;
+
+  // Once a non-empty file is loaded, fix card counts in the deck list and drop schedules of cards that are gone.
   const content = mine.status === 'ready' ? mine.content : null;
   useEffect(() => {
     if (content) update((s) => reconcileState(s, lang.id, content));

@@ -315,11 +315,24 @@ export function applyDeckChange(p: LangProgress, change: Pick<DeckChange, 'decks
 }
 
 /**
+ * True when the deck list says there are cards but the loaded file holds no decks at all: the file is missing or
+ * empty (deleted, a crash, a restored backup on another PC). Nothing may be pruned then, or every schedule of the
+ * learner's own cards would be lost. A list with only empty decks (or none) is fine.
+ */
+export function deckFileMissing(decks: readonly CustomDeck[] | undefined, content: DeckContent): boolean {
+  return Object.keys(content.decks).length === 0 && (decks ?? []).some((d) => d.size > 0);
+}
+
+/** The message shown when the deck file is missing (see deckFileMissing). */
+export const DECK_FILE_MISSING_MESSAGE = 'Your deck file is missing or empty. Your study progress is kept. Put the file back, then try again.';
+
+/**
  * After the deck file loads: card counts in the list that disagree with the file are fixed, and schedules of
  * cards that are no longer in the file are dropped (left behind if the app stopped between two writes).
  * Null when everything already matches.
  */
 export function reconcile(decks: readonly CustomDeck[] | undefined, content: DeckContent, cards: Record<string, StoredCard>): { decks: CustomDeck[]; cards: Record<string, StoredCard> } | null {
+  if (deckFileMissing(decks, content)) return null;
   const list = decks ?? [];
   const ids = new Set(list.map((d) => d.id));
   let changed = false;

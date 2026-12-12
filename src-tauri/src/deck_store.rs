@@ -63,12 +63,23 @@ pub async fn decks_write(app: AppHandle, files: tauri::State<'_, DeckFiles>, req
     let dir = path.parent().ok_or("bad decks path")?;
     tokio::fs::create_dir_all(dir).await.map_err(|e| format!("could not create the decks folder: {e}"))?;
     let tmp = path.with_extension("json.tmp");
-    tokio::fs::write(&tmp, bytes).await.map_err(|e| format!("could not save your decks: {e}"))?;
+    if let Err(e) = write_flushed(&tmp, bytes).await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return Err(format!("could not save your decks: {e}"));
+    }
     if let Err(e) = tokio::fs::rename(&tmp, &path).await {
         let _ = tokio::fs::remove_file(&tmp).await;
         return Err(format!("could not save your decks: {e}"));
     }
     Ok(())
+}
+
+/// Writes `bytes` and flushes them to disk, so the rename that follows never exposes an empty file after a crash.
+async fn write_flushed(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use tokio::io::AsyncWriteExt;
+    let mut file = tokio::fs::File::create(path).await?;
+    file.write_all(bytes).await?;
+    file.sync_all().await
 }
 
 /// Moves an unreadable decks file aside (kept, renamed with the time) so the learner can start over.
