@@ -11,7 +11,10 @@ CC BY-SA is redistributed under the same license (the files in `src/data/` deriv
 | Kanji meanings and on/kun readings (`kanji.json`) | KANJIDIC2 © [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), via [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | JLPT level assignments | Jonathan Waller's JLPT resources, [tanos.co.uk](http://www.tanos.co.uk/jlpt/) | CC BY |
 | N5/N4 vocabulary (`vocab.json`) | [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (MIT), from Jonathan Waller's lists with JMdict glosses (EDRDG) | CC BY / CC BY-SA 4.0 |
+| Pitch accent positions (`pitch.json`) | [UniDic](https://clrd.ninjal.ac.jp/unidic/) for Contemporary Written Japanese 3.1.0, accent type (`aType`) of the lexicon. Copyright (c) 2011-2021, The UniDic Consortium. Only the entries for this app's vocabulary are kept, rebuilt by `scripts/build-pitch.mjs`. | BSD 3-clause (UniDic is tri-licensed GPL v2 / LGPL v2.1 / BSD; the BSD option is used). Full text: [`src/data/ja/LICENSE-unidic.txt`](src/data/ja/LICENSE-unidic.txt) |
 | Example sentences (`vocab-examples.json`), grammar lessons (`grammar.ts`) | Written for this app | MIT |
+| Conjugation rules and checked verb and adjective lists (`src/languages/ja/conjugation/`) | Written for this app | MIT |
+| Graded reading stories and their translations (`stories.json`) | Written for this app, using only words of the N5/N4 list above (stories store word ids, not glosses) | MIT |
 
 The kanji example words are vocabulary entries from the list above that contain the kanji.
 
@@ -22,6 +25,9 @@ The kanji example words are vocabulary entries from the list above that contain 
 | Vocabulary, English glosses, example sentences (`vocab.json`) | [PZDA](https://github.com/munhkuu/pzda) by Undarmaa Munkhtulkhuur | MIT |
 | Headwords and difficulty grades | 국립국어원 「한국어 학습용 어휘 목록」 (2003), National Institute of Korean Language | Korea Open Government License (공공누리) Type 1 |
 | Grammar lessons (`grammar.ts`), hangul stroke diagrams (`src/languages/ko/strokes.ts`), sound-change rules and romanization (`hangul.ts`) | Written for this app | MIT |
+| Romanization-to-Hangul typing converter (`src/languages/ko/romanInput.ts`) | Written for this app | MIT |
+| Conjugation rules and checked verb and adjective lists (`src/languages/ko/conjugation/`) | Written for this app | MIT |
+| Graded reading stories and their translations (`stories.json`) | Written for this app, using only words of the list above (stories store word ids, not glosses) | MIT |
 
 공공누리 notice: 이 저작물은 공공누리 제1유형에 따라 국립국어원의 공공저작물 「한국어 학습용 어휘 목록」(2003)을
 이용하였으며, 해당 저작물은 국립국어원 누리집(https://www.korean.go.kr)에서 무료로 내려받을 수 있습니다.
@@ -77,4 +83,7 @@ the same license and credit the sources. The MIT license of the code does not co
 - [tauri-plugin-global-shortcut](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/global-shortcut) (MIT/Apache-2.0): the quick review and look up hotkeys
 - [tauri-plugin-autostart](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/autostart) (MIT/Apache-2.0): Start with Windows
 - [windows-sys](https://github.com/microsoft/windows-rs) (MIT/Apache-2.0): clipboard, keyboard input, idle time and presentation state for look up and nudges
+- [rusqlite](https://github.com/rusqlite/rusqlite) (MIT) with the bundled [SQLite](https://sqlite.org) (public domain): reading Anki packages
+- [ruzstd](https://github.com/KillingSpark/zstd-rs) (MIT): unpacking newer Anki packages
+- [tempfile](https://github.com/Stebalien/tempfile) (MIT/Apache-2.0): the private temporary folder used while importing
 - Feedback sounds are synthesized in the app with the Web Audio API; there are no audio files to credit.

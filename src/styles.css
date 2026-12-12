@@ -786,3 +786,67 @@ mark.known { background: none; color: inherit; text-decoration: underline 2px va
 .hotkey-keys kbd { margin: 0; }
 .hotkey-recorder.recording { border-color: var(--color-accent); color: var(--color-accent); }
 .hotkey-prompt { font-weight: 500; }
+
+/* ---- Review forecast and milestones (Record page) ---- */
+.grid2 + .grid2 { margin-top: var(--space-4); }
+.forecast-line { margin: 0 0 var(--space-3); font-size: var(--text-md); }
+.forecast-svg { display: block; width: 100%; max-width: 420px; height: auto; }
+.forecast-axis { stroke: var(--color-rule); stroke-width: 1; }
+.forecast-bar { fill: var(--color-accent-solid); }
+.forecast-value { fill: var(--color-text); font-size: 11px; font-weight: 500; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.forecast-today { fill: var(--color-text); font-weight: 500; }
+.milestone-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); }
+.milestone-list:last-child { margin-bottom: 0; }
+.milestone-list.next { padding-top: var(--space-3); border-top: 1px solid var(--color-rule); gap: var(--space-3); }
+.milestone.earned { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-2); align-items: baseline; }
+.milestone-mark { color: var(--color-accent); align-self: center; }
+.milestone:not(.earned) { display: grid; grid-template-columns: 1fr auto; column-gap: var(--space-3); }
+.milestone:not(.earned) .pbar { grid-column: 1 / -1; margin: var(--space-1) 0 0; }
+.milestone-title { color: var(--color-text-muted); }
+
+/* ---- Search everything (Ctrl+F) ---- */
+/* The backdrop and dialog layers come from .modal-backdrop (z-overlay) and .modal (z-modal); below-titlebar keeps the window controls usable. */
+.modal-backdrop.search-backdrop { align-items: start; padding-top: min(14vh, 120px); }
+.modal.search-modal { width: min(640px, 100%); padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(70vh, 560px); overflow: hidden; }
+.search-field { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-rule); }
+.search-icon { flex: none; color: var(--color-text-muted); font-size: 1.125rem; }
+.search-input { flex: 1; min-width: 0; height: var(--control-h-lg); background: none; border: 0; color: var(--color-text); font: 400 var(--text-md) / 1 var(--font-sans); }
+.search-input:focus-visible { outline: none; border: 0; }
+.search-field:focus-within { box-shadow: inset 0 -2px 0 var(--color-accent-solid); }
+.search-input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.search-body { overflow-y: auto; padding: var(--space-2) 0; min-height: 5rem; }
+.search-hint, .search-none { margin: 0; padding: var(--space-4) var(--space-4); }
+.search-none p { margin: 0 0 var(--space-1); }
+.search-results.stale { opacity: 0.6; }
+.search-group { padding: var(--space-3) var(--space-4) var(--space-1); color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 500; }
+.search-option { display: grid; grid-template-columns: minmax(2.5rem, auto) minmax(0, 1fr) auto; grid-template-areas: "title reading chip" "title detail chip"; column-gap: var(--space-3); align-items: center; padding: var(--space-2) var(--space-4); cursor: pointer; border-left: 2px solid transparent; }
+.search-option.active { background: var(--color-accent-subtle); border-left-color: var(--color-accent-solid); }
+.search-title { grid-area: title; font-size: var(--cjk-md); line-height: 1.3; }
+.search-reading { grid-area: reading; font-size: var(--text-sm); color: var(--color-text-muted); }
+.search-detail { grid-area: detail; font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-option:not(:has(.search-reading)) .search-detail { grid-row: 1 / 3; }
+.search-option .chip { grid-area: chip; }
+.search-foot { margin: 0; padding: var(--space-2) var(--space-4); border-top: 1px solid var(--color-rule); display: flex; gap: var(--space-1); align-items: center; }
+.search-foot kbd { margin-left: var(--space-1); }
+.search-foot kbd:first-child { margin-left: 0; }
+
+/* A word or kanji that search just opened */
+.vocab-table tr.found td { background: var(--color-accent-subtle); }
+.vocab-table tr.found td:first-child { box-shadow: inset 2px 0 0 var(--color-accent-solid); }
+.vocab-table tr:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+
+/* Pitch accent (Japanese): a line over the high morae, a small drop after the accent kernel */
+.pitch { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
+.pitch-line { display: inline-flex; padding-top: 3px; }
+.pitch-mora { padding-inline: 1px; border-top: 1.5px solid transparent; }
+.pitch-mora.high { border-top-color: var(--color-accent); }
+.pitch-mora.drop { border-right: 1.5px solid var(--color-accent); }
+.pitch-particle { width: 0.7em; }
+.pitch-also { font-size: var(--text-xs); }
+.fc-back .pitch { justify-content: center; font-size: var(--text-base); }
+.pitch-help { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 0 var(--space-1); margin-bottom: var(--space-2); border: 0; background: none; color: var(--color-accent); font: inherit; font-size: var(--text-sm); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* ---- Own decks (issue #18): own cards on the flashcard. The Decks page has its own file, features/decks/decks.css. ---- */
+.fc-front.len-xl { font-size: var(--text-xl); line-height: var(--leading-body); max-width: 36ch; margin-inline: auto; }
+.fc-plain { white-space: pre-line; overflow-wrap: anywhere; text-align: center; }
+.fc-notes { margin: 0; max-width: var(--reading-max); white-space: pre-line; overflow-wrap: anywhere; text-align: center; color: var(--color-text-muted); font-size: var(--text-sm); }

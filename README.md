@@ -7,13 +7,21 @@ Tauri 2, React and TypeScript.
 - **Script trainers**:
   - Japanese: hiragana and katakana tables (including dakuten and combinations), quizzes, KanjiVG stroke-order animation, and a drawing canvas that checks each stroke.
   - Korean: Hangul letters (basic, double and compound), quizzes, a syllable-block builder, and animated stroke diagrams with a drawing canvas.
+- **Study now**: one button on Today runs a calm daily session of about 15 minutes (due reviews, new cards up to the daily limit, one listening question, one sentence to say) and ends with a short summary. Each part counts in the study record exactly like doing it on its own page; leaving halfway keeps everything done so far.
 - **Flashcards** with FSRS spaced repetition (Again/Hard/Good/Easy, a daily new-card limit, keyboard keys `Space` and `1`–`4`).
+- **Your own decks**: make decks of your own cards (front, back, optional reading and notes), or import an Anki package (`.apkg`, desktop app) or a CSV/TSV file. They are studied, scheduled and counted like the built-in cards, and each deck can be turned off. See [Own decks](#own-decks).
+- **Graded reading**: 10 short stories per language, written with the app's own word lists. Each shows how many of its words you know, the most readable come first, and any word opens its reading, meaning and level with "Add to my cards". Furigana and romanization toggles, per-sentence translations, and audio for one sentence or the whole story.
 - **Content**:
   - Japanese: JLPT N5 and N4 vocabulary (1,384 words), 245 kanji with readings, example words and stroke order, and 27 N5 grammar lessons.
   - Korean: 3,011 words with example sentences (beginner and intermediate) and 24 beginner grammar lessons.
+- **Conjugation drills** (Grammar > Conjugation), made from the word list: Japanese verb and adjective forms (ます, ない, た, て and more) and Korean polite present, past, formal, 안 negative and 고 싶어요, with the rule shown after each answer. Multiple choice for beginners, typing for everyone else.
+- **Typing without a Japanese or Korean keyboard**: romaji turns into kana and Revised Romanization into Hangul as you type, in every answer field. You can switch to your own IME at any time.
 - **Audio that doesn't depend on Windows voices**: native-speaker recordings (Lingua Libre, Tatoeba) where available, then a free offline voice engine (Supertonic 3, Japanese + Korean) downloaded on first use, then OS voices as a last resort. Listening quizzes use the same chain.
 - **Pronunciation check** with local Whisper, offline and free. It scores 0–100 and marks each sound (Japanese morae, Korean letters).
-- **Study record**: a year of hanko-style stamps (or plain squares), with Month and Day views, streaks, daily goals and totals, for one language or all of them. Hover a stamp to see what you learned that day.
+- **Shadowing**: listen to an example sentence of your level, repeat it straight away, and get the same sound-by-sound score.
+- **Pitch accent** (Japanese): a thin line over the high sounds of each word, with a mark where the pitch drops, in the vocabulary list and on flashcards. Data from UniDic; turn it off in Settings.
+- **Search everything**: `Ctrl+F` (or the search icon on the rail) finds vocabulary, kanji and grammar by meaning, romaji or romanization, kana, Hangul or kanji, and jumps to the item.
+- **Study record**: a year of hanko-style stamps (or plain squares), with Month and Day views, streaks, daily goals and totals, for one language or all of them. Hover a stamp to see what you learned that day. It also shows a 7-day review forecast ("You'll have 32 reviews tomorrow") and quiet milestones, such as all hiragana learned or 100 words.
 - **Notes**: a one-sentence-a-day journal that suggests recent words and highlights the ones you know, and a mistakes notebook (間違いノート / 오답 노트) that collects missed answers by day so you can practice them.
 - **Year poster**: Record → "Make my year poster" draws your year (stamps, streak, totals and the characters you learned) and saves it as a PNG, in a light or dark look.
 - **Soft sounds** for right and wrong answers, card flips and the daily goal. They are synthesized in the app (no audio files) and can be turned off or made quieter in Settings → Sounds.
@@ -28,11 +36,11 @@ instead of a sidebar. Each character is one section; hover it or focus it with t
 
 | Japanese | Korean | Section | What is in it |
 |---|---|---|---|
-| 今 | 오늘 | Today | the day's plan and one "Begin" button, your study record, the learning path |
-| 学 | 공부 | Study | flashcards, vocabulary, kana or Hangul trainer, kanji |
+| 今 | 오늘 | Today | the "Study now" button for the daily session, the day's counts, your study record, the learning path |
+| 学 | 공부 | Study | flashcards, your own decks, vocabulary, graded reading, kana or Hangul trainer, kanji |
 | 文 | 문법 | Grammar | lessons and quizzes |
 | 聞 | 듣기 | Listen | listening practice |
-| 話 | 발음 | Speak | pronunciation practice |
+| 話 | 발음 | Speak | pronunciation practice and shadowing |
 | 記 | 노트 | Notes | journal and mistakes notebook |
 | 暦 | 기록 | Record | the study record by year, month and day, and the year poster |
 
@@ -118,7 +126,7 @@ npm run data    # re-download and regenerate src/data/*/ from the upstream sourc
 2. The WAV is sent to the Rust command `transcribe` (`src-tauri/src/whisper.rs`). Rust runs the prebuilt **whisper.cpp `whisper-cli.exe`** with `-l ja` or `-l ko`.
 3. **First use:** the Pronunciation page offers "Download and set up". This downloads the whisper.cpp Windows x64 release (~9 MB) and the multilingual `ggml-base.bin` model (~148 MB; `small` ~488 MB is selectable in Settings). It shows a progress bar and saves everything to `%APPDATA%\com.learnjapanese.desktop\whisper\`. Nothing large is bundled or committed. After that it works offline.
 4. Scoring (`src/lib/scoring.ts`, language rules in `src/languages/*`):
-   - **Japanese:** the target's kana reading and the transcript are converted to hiragana with WanaKana (katakana and romaji too, and ー is expanded). For kanji targets the stored reading is used, and a transcript that matches the kanji spelling is mapped to the reading. They are then split into morae and compared with Levenshtein distance.
+   - **Japanese:** the target's kana reading and the transcript are converted to hiragana with WanaKana (katakana and romaji too, and ー is expanded). For kanji targets the stored reading is used, and a transcript that matches the kanji spelling is mapped to the reading. Other kanji in the transcript are read with the target's own kanji-to-kana alignment and then the vocabulary (`src/languages/ja/readings.ts`), so a sentence Whisper writes as 私は学生です is compared as わたしはがくせいです. They are then split into morae and compared with Levenshtein distance.
    - **Korean:** both sides are converted to their **pronunciation form**. The rules are liaison 연음, nasal assimilation 비음화, ㄹ assimilation, ㅎ aspiration and dropping, palatalization, final-consonant neutralization and tensification. Then they are split into letters (jamo) and compared. Correct speech is not marked wrong just because the spelling differs from the sound (한국말 = [한궁말]).
    - Score = 100 × (1 − distance / max length). Each unit is marked ok / wrong / missing / extra. You can replay the TTS reference and your own recording.
 
@@ -146,6 +154,23 @@ The app was renamed from "Learn Japanese" to kotoba, but the Tauri identifier (`
 Progress is stored by `tauri-plugin-store` in `progress.json` in the app data directory. In a plain browser it uses
 `localStorage` instead. Each language has its own SRS cards, letter stats, grammar results and daily activity
 (`state.progress[lang]`). The heatmap can show one language or all of them combined. Use Settings → Backup to export or import JSON.
+
+### Own decks
+
+The deck list (`progress[lang].decks`: id, name, on/off and card count) and the review schedules of own cards
+(`progress[lang].cards`, ids `c:<deck>:<card>`) live in the main save, so Today, quick review and nudges count them
+without reading anything else. The card text lives in its own file, `decks/<lang>.json` in the app data directory
+(`{ "version": 1, "decks": { "<deck id>": [{ "id", "front", "back", "reading"?, "notes"? }] } }`), written by Rust
+(`src-tauri/src/deck_store.rs`) and only read when a page needs it. A file that cannot be read is never overwritten; Decks
+offers to start over, which keeps the old file as `decks/<lang>.unreadable-<time>.json`.
+
+Limits per language: 50 decks, 10,000 cards and 2,000,000 characters of card text. Names are cut at 60 characters, the
+front at 200, the back at 500, the reading at 200 and the notes at 500.
+
+Anki packages are opened in Rust (`src-tauri/src/anki.rs`), never in the webview: at most 256 MB per package and 512 MB
+unpacked, 60 seconds, and only the collection file is unpacked, to a private temporary folder that is always deleted.
+The collection is read with SQLite in a locked-down, read-only mode. `anki2`, `anki21` and zstd-compressed `anki21b`
+collections are supported.
 
 ## Memory
 
@@ -218,6 +243,10 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 - progress-file validation and migration, save/load safety, audio playback races, SRS details
 - link opening, kana normalization with Whisper-style input
 - stroke checking
+- the Study now session (step order, skips and their notes, the card cap, the summary, the Today button text), example
+  sentences for shadowing, reading kanji in Whisper transcripts as kana, the audio and speech-engine checks
+- the romaji and romanization typing converters and answer matching
+- Japanese and Korean conjugation (table tests over real words for every class and irregular) and the drill logic
 - global hotkey validation and the recorder, desktop settings validation, the mini window protocol (validation, timeouts,
   retries), the main window's answers to it (due cards, ratings, new cards), look up matching
 
@@ -225,6 +254,29 @@ The dashboard, flashcards, grammar engine, listening, pronunciation UI, heatmap 
 daily maximum, gap, idle and presentation states, the clock being set back), clipboard text sanitizing and capping, the
 look up copy (terminal windows, the key sequence, the copy timeout and grace period, the snapshot cap, restore retries),
 script detection, Japanese and Korean dictionary forms, and mini window placement and requests.
+
+## Privacy
+
+Everything runs on your PC. kotoba has no account, no analytics and no tracking, and your progress never leaves the
+computer: it is saved in the app's data folder (see [Data storage](#data-storage)).
+
+Pronunciation checking (Whisper) and the offline voice (Supertonic) run locally. The internet is only used for:
+- downloading those two engines and their models, once, when you choose to set them up in Settings;
+- native-speaker recordings from Wikimedia Commons and Tatoeba, fetched when a word is played and then cached.
+
+Look up reads your selection through the clipboard, puts your clipboard back afterwards and never saves or sends what
+you looked up.
+
+## Contributing
+
+Contributions are welcome, especially corrections to the lessons, stories and translations from native speakers.
+
+1. Open an issue first for anything bigger than a small fix (see below), so the idea can be discussed.
+2. Fork the repository, create a branch, and follow [Prerequisites](#prerequisites-windows-11) and [Run](#run).
+3. Before opening a pull request, run `npm test`, `npm run lint` and `npm run build`. If you changed Rust code, also
+   run `cargo clippy --all-targets` and `cargo test` in `src-tauri`.
+4. Keep the app light on memory: load new pages and data only when they are opened, and avoid heavy dependencies.
+5. Any new data needs a source and a license that allows redistribution; add it to [CREDITS.md](CREDITS.md).
 
 ## Reporting issues
 
@@ -260,6 +312,8 @@ For questions and help, please use GitHub Discussions. The forms live in `.githu
 - Japanese data covers N5 and N4. Korean covers NIKL grades A and B (≈TOPIK 1–4). Higher levels can be selected but add no new words yet.
 - Only about 50 Japanese N5 words have example sentences. All Korean words have one.
 - Korean stroke diagrams are simplified geometric shapes written for this app, not calligraphic references.
+- Own decks: Anki imports take the first two fields of each note as text only (no pictures, sounds or scheduling), one
+  card per note, and cloze notes become plain text. The deck card text is not part of the Settings backup yet.
 - Whisper can mis-hear very short utterances, such as a single kana or letter. Speak a word, or the example syllable.
 
 ## License
@@ -271,6 +325,7 @@ The bundled data keeps its own licenses (details in [CREDITS.md](CREDITS.md)):
 - **KanjiVG** stroke data: CC BY-SA 3.0
 - **KANJIDIC2 / JMdict** (EDRDG): CC BY-SA
 - **NIKL Korean learner vocabulary list**: Korea Open Government License (KOGL) Type 1
+- **UniDic** pitch accent positions: BSD 3-clause (full text in `src/data/ja/LICENSE-unidic.txt`)
 - **Audio recordings** (Lingua Libre, Tatoeba): per file, shown next to the player
 
 Share-alike scope: `src/data/ja/strokes.json`, `src/data/ja/kanji.json` and `src/data/ja/vocab.json` are derived from CC BY-SA sources

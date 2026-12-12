@@ -1,21 +1,25 @@
 import { useMemo } from 'react';
-import { ArrowRight, TrendUp } from '../../components/icons';
+import { TrendUp } from '../../components/icons';
 import { useApp, useLang } from '../../lib/store';
 import { StudyRecord } from '../activity/StudyRecord';
 import { computeStreak } from '../../lib/activity';
 import { dayKey } from '../../lib/dates';
 import { currentStage } from '../path/currentStage';
 import { StatsRow } from './StatsRow';
-import { useStudyQueue } from '../flashcards/queue';
+import { useStudyCounts } from '../flashcards/queue';
 import { isLearned } from '../../lib/srs';
 import { MotionButton } from '../../components/motion';
 import { anchorFor } from './anchor';
+import { StudyNowPanel } from '../session/StudyNowPanel';
+import { panelCopy } from '../session/panelCopy';
+import { sessionKey, useRememberedSession } from '../session/sessionMemory';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Today: one large character from today's study as the anchor, one line with today's counts, one action, then
- * the study record. Everything else (level-up, the path, totals) sits quietly below the fold.
+ * Today: the Study now button first (the one action), then one large character from today's study as the anchor,
+ * one line with today's counts, and the study record. Everything else (level-up, the path, totals) sits quietly
+ * below the fold.
  */
 export function Dashboard() {
   const { state, nav, update } = useApp();
@@ -23,10 +27,9 @@ export function Dashboard() {
   const today = progress.activity[dayKey()];
   const streak = computeStreak(progress.activity);
   const stage = currentStage(lang.path, progress, state);
-  const queue = useStudyQueue('all');
+  const queue = useStudyCounts();
   const minutes = Math.floor((today?.seconds ?? 0) / 60);
   const reviews = today?.reviews ?? 0;
-  const cardsToDo = queue.due.length + queue.newCards.length;
   const anchor = useMemo(() => anchorFor(lang, progress), [lang, progress]);
 
   // Level-up suggestion: most of the current level's vocabulary learned.
@@ -36,18 +39,16 @@ export function Dashboard() {
   const learned = levelVocab.filter((v) => isLearned(progress.cards[lang.vocabCardId(v)])).length;
   const suggest = nextLevel && levelVocab.length > 0 && learned >= levelVocab.length * 0.6;
 
-  // One primary action: flashcards when any are waiting, otherwise the next step on the path.
-  const begin = cardsToDo ? 'flashcards' : stage.page;
-  const beginHint = cardsToDo
-    ? (queue.due.length ? `Starts with ${plural(queue.due.length, 'flashcard review')}` : `Starts with ${plural(queue.newCards.length, 'new flashcard')}`)
-    : `Flashcards are done. Next on your path: ${stage.cta.toLowerCase()}`;
+  // One primary action: today's session (cards, a listening question, a sentence to say), see features/session.
+  const remembered = useRememberedSession(sessionKey(lang.id, dayKey()));
+  const studyNow = panelCopy(queue.due, queue.fresh, remembered);
   const goalMet = reviews >= state.settings.dailyGoalReviews || minutes >= state.settings.dailyGoalMinutes;
   const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const size = [...anchor.text].length <= 2 ? '' : [...anchor.text].length <= 4 ? 'len-m' : 'len-l';
 
   const counts = [
-    queue.due.length ? `${queue.due.length} to review` : 'No reviews due',
-    `${queue.newCards.length} new`,
+    queue.due ? `${queue.due} to review` : 'No reviews due',
+    `${queue.fresh} new`,
     `${minutes} of ${state.settings.dailyGoalMinutes} minutes`,
     `${reviews} of ${state.settings.dailyGoalReviews} answers`,
     streak.current ? `${plural(streak.current, 'day')} in a row` : 'Start a streak today',
@@ -56,6 +57,7 @@ export function Dashboard() {
   return (
     <section className="today">
       <h1 className="today-date">{date}</h1>
+      <StudyNowPanel copy={studyNow} onOpen={(to) => nav(to === 'session' ? 'study-now' : 'shadowing')} />
       <figure className="anchor">
         <span className={`anchor-glyph ${size}`} lang={lang.id}>{anchor.text}</span>
         <figcaption className="anchor-meta">
@@ -68,10 +70,6 @@ export function Dashboard() {
         {counts.map((c, i) => <span key={i}>{c}</span>)}
         {goalMet && <span className="ok">Daily goal met</span>}
       </p>
-      <div className="today-action">
-        <MotionButton className="btn primary large" onClick={() => nav(begin)} aria-describedby="begin-hint">Begin<ArrowRight /></MotionButton>
-        <span id="begin-hint" className="muted small">{beginHint}</span>
-      </div>
 
       <div className="today-record">
         <StudyRecord activity={progress.activity} onSelect={() => nav('activity')} />
@@ -90,7 +88,7 @@ export function Dashboard() {
           <p><b>{stage.title}</b></p>
           <ul className="quiet-list">{stage.today.map((t) => <li key={t}>{t}</li>)}</ul>
           <div className="row">
-            {stage.page !== begin && <MotionButton className="btn" onClick={() => nav(stage.page)}>{stage.cta}</MotionButton>}
+            <MotionButton className="btn" onClick={() => nav(stage.page)}>{stage.cta}</MotionButton>
             <MotionButton className="btn ghost" onClick={() => nav('path')}>See the whole path</MotionButton>
           </div>
         </div>

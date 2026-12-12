@@ -8,6 +8,7 @@ import { AudioSettings } from './AudioSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import { SoundSettings } from './SoundSettings';
 import { DesktopSettings } from './DesktopSettings';
+import { TypingSettings } from './TypingSettings';
 import { ArrowCounterClockwise, Bell, CheckCircle, DownloadSimple, UploadSimple, WarningCircle } from '../../components/icons';
 import { PageHeader } from '../../components/common';
 import { MotionButton, RevealText } from '../../components/motion';
@@ -103,7 +104,9 @@ export function SettingsPage() {
         </div>
         <label className="check"><input type="checkbox" checked={s.showRomaji} onChange={(e) => set({ showRomaji: e.target.checked })} /> {lang.romanizationLabel}</label>
         <label className="check"><input type="checkbox" checked={s.showFurigana} onChange={(e) => set({ showFurigana: e.target.checked })} /> {lang.readingAidLabel}</label>
+        {lang.id === 'ja' && <label className="check"><input type="checkbox" checked={s.showPitch} onChange={(e) => set({ showPitch: e.target.checked })} /> Show pitch accent</label>}
       </div>
+      <TypingSettings />
       <div className="section form">
         <h2>Daily goals</h2>
         <p className="section-desc">Small goals you keep beat big goals you drop.</p>

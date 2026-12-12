@@ -1,6 +1,8 @@
 // Note: the Tauri identifier in tauri.conf.json (com.learnjapanese.desktop) keeps the pre-rename name on purpose.
 // It decides the app data folder, so changing it would hide saved progress and downloaded models.
+mod anki;
 mod cache;
+mod deck_store;
 mod desktop;
 mod export;
 mod install;
@@ -87,7 +89,7 @@ fn build_tray(app: &App) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "study" => show_main(app, Some("flashcards")),
+            "study" => show_main(app, Some("study-now")),
             "quick" => desktop::quick_review(app),
             "lookup" => desktop::lookup(app, false),
             "open" => show_main(app, None),
@@ -133,6 +135,7 @@ pub fn run() {
         .manage(TrayReady(AtomicBool::new(false)))
         .manage(Quitting::default())
         .manage(desktop::Desktop::default())
+        .manage(deck_store::DeckFiles::default())
         .manage(desktop::mini::MiniTiming::default())
         .invoke_handler(tauri::generate_handler![
             whisper::whisper_status,
@@ -145,6 +148,10 @@ pub fn run() {
             tts::audio_fetch,
             tts::audio_clear_native,
             export::save_png,
+            anki::deck_import_pick,
+            deck_store::decks_read,
+            deck_store::decks_write,
+            deck_store::decks_set_aside,
             desktop::desktop_configure,
             desktop::desktop_status,
             desktop::hotkeys_pause,

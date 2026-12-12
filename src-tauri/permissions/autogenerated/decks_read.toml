@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-decks-read"
+description = "Enables the decks_read command without any pre-configured scope."
+commands.allow = ["decks_read"]
+
+[[permission]]
+identifier = "deny-decks-read"
+description = "Denies the decks_read command without any pre-configured scope."
+commands.deny = ["decks_read"]

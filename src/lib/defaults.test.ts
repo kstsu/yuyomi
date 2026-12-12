@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { clampNum, defaultState, normalizeState } from './defaults';
+import { clampNum, defaultState, normalizeState, READ_CAP } from './defaults';
 
 const goodCard = { due: '2026-01-02T03:04:05.000Z', stability: 2, difficulty: 5, scheduled_days: 1, learning_steps: 0, reps: 1, lapses: 0, state: 2 };
 
 describe('normalizeState', () => {
+  it('showPitch defaults on, keeps a boolean and ignores junk', () => {
+    expect(defaultState().settings.showPitch).toBe(true);
+    const load = (v: unknown) => normalizeState({ version: 2, settings: { showPitch: v }, progress: {} }).settings.showPitch;
+    expect(load(false)).toBe(false);
+    expect(load(true)).toBe(true);
+    expect(load('no')).toBe(true);
+    expect(load(undefined)).toBe(true);
+  });
+
   it('returns defaults for null/undefined (first launch)', () => {
     expect(normalizeState(null)).toEqual(defaultState());
     expect(normalizeState(undefined)).toEqual(defaultState());
@@ -240,6 +249,50 @@ describe('notes: journal, mistakes and learned items', () => {
   });
 });
 
+describe('graded reading progress', () => {
+  const progress = (ja: Record<string, unknown>) => normalizeState({ version: 2, progress: { ja } }).progress.ja!;
+
+  it('keeps valid read stories (id to day) and drops bad ids and days', () => {
+    const p = progress({ read: {
+      'ja-morning': '2026-12-01', 'ja-cat': '2026-12-02',
+      'ja-bad-day': 'yesterday', 'ja-number': 5, 'NOT A SLUG': '2026-12-01', '__proto__': '2026-12-01', 'x': '2026-12-01',
+    } });
+    expect(p.read).toEqual({ 'ja-morning': '2026-12-01', 'ja-cat': '2026-12-02' });
+  });
+
+  it('leaves the read record out when there is nothing valid in it', () => {
+    expect(progress({}).read).toBeUndefined();
+    expect(progress({ read: 'nope' }).read).toBeUndefined();
+    expect(progress({ read: ['ja-morning'] }).read).toBeUndefined();
+    expect(progress({ read: { 'ja-morning': null } }).read).toBeUndefined();
+  });
+
+  it('caps the read record', () => {
+    const many = Object.fromEntries(Array.from({ length: READ_CAP + 50 }, (_, i) => [`ja-s${i}`, '2026-12-01']));
+    expect(Object.keys(progress({ read: many }).read!)).toHaveLength(READ_CAP);
+  });
+
+  it('keeps a positive stories-read count per day and drops a bad one', () => {
+    const p = progress({ activity: {
+      '2026-12-01': { reviews: 1, reading: 2 },
+      '2026-12-02': { reviews: 1, reading: -4 },
+      '2026-12-03': { reviews: 1, reading: 'many' },
+      '2026-12-04': { reviews: 1 },
+    } });
+    expect(p.activity['2026-12-01']!.reading).toBe(2);
+    expect(p.activity['2026-12-02']).not.toHaveProperty('reading');
+    expect(p.activity['2026-12-03']).not.toHaveProperty('reading');
+    expect(p.activity['2026-12-04']).not.toHaveProperty('reading');
+  });
+
+  it('loads an old save without either field unchanged', () => {
+    const old = { version: 2, progress: { ja: { cards: {}, activity: { '2026-01-02': { reviews: 3, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 } } } } };
+    const p = normalizeState(old).progress.ja!;
+    expect(p.read).toBeUndefined();
+    expect(p.activity['2026-01-02']).toEqual({ reviews: 3, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
+  });
+});
+
 describe('clampNum', () => {
   it('clamps and falls back on non-finite values', () => {
     expect(clampNum(NaN, 1, 10, 5)).toBe(5);
@@ -249,5 +302,69 @@ describe('clampNum', () => {
     expect(clampNum(100, 1, 10, 5)).toBe(10);
     expect(clampNum(-3, 1, 10, 5)).toBe(1);
     expect(clampNum('7', 1, 10, 5)).toBe(7);
+  });
+});
+
+describe('milestones', () => {
+  const progress = (milestones: unknown) => normalizeState({ version: 2, progress: { ja: { milestones } } }).progress.ja!;
+  it('stays absent for old saves, so they can be told from new ones', () => {
+    expect(progress(undefined).milestones).toBeUndefined();
+    expect(progress('nope').milestones).toBeUndefined();
+    expect(progress([]).milestones).toBeUndefined();
+  });
+  it('keeps valid ids with a day or an empty day and drops the rest', () => {
+    expect(progress({ 'words:100': '2026-03-04', 'script:hiragana': '', 'bad id': '2026-03-04', 'words:500': '04/03/2026', 'streak:7': 5, '__proto__': '2026-01-01', 'a:b': '2026-13-99x' }).milestones)
+      .toEqual({ 'words:100': '2026-03-04', 'script:hiragana': '' });
+  });
+  it('keeps an empty map, and caps a huge one', () => {
+    expect(progress({}).milestones).toEqual({});
+    const many = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`words:${i}`, '2026-01-01']));
+    expect(Object.keys(progress(many).milestones!)).toHaveLength(60);
+  });
+});
+
+describe('normalizeState: own decks (issue #18)', () => {
+  const deck = { id: 'deckaaaa', name: 'Class words', enabled: true, size: 2 };
+
+  it('loads a save from before own decks unchanged', () => {
+    const old = { version: 2, settings: defaultState().settings, progress: { ja: { cards: { 'v:v5-1': goodCard, 'k:日': goodCard }, script: {}, grammar: {}, activity: {}, journal: {}, mistakes: [] } } };
+    const s = normalizeState(JSON.parse(JSON.stringify(old)));
+    expect(s.progress.ja).toEqual(old.progress.ja);
+    expect('decks' in s.progress.ja!).toBe(false);
+  });
+
+  it('keeps own decks and the schedules of their cards', () => {
+    const s = normalizeState({ version: 2, progress: { ko: { decks: [deck], cards: { 'c:deckaaaa:card0001': goodCard, 'v:k1-1': goodCard } } } });
+    expect(s.progress.ko!.decks).toEqual([deck]);
+    expect(Object.keys(s.progress.ko!.cards)).toEqual(['c:deckaaaa:card0001', 'v:k1-1']);
+  });
+
+  it('drops damaged deck data safely and loses nothing else', () => {
+    const s = normalizeState({
+      version: 2,
+      progress: { ja: {
+        decks: [deck, { id: 'bad', name: 'x' }, { id: 'deckbbbb', name: '' }, 'junk'],
+        cards: {
+          'v:v5-1': goodCard,
+          'c:deckaaaa:card0001': goodCard,
+          'c:deckzzzz:card0001': goodCard, // its deck is not listed
+          'c:deckaaaa': goodCard, // malformed own id
+          'c:deckaaaa:card0002': { ...goodCard, due: 'never' },
+        },
+        journal: { '2026-12-01': { text: '今日は寒い。' } },
+        mistakes: [{ source: 'flashcards', item: '水', answer: 'water', date: '2026-12-01', count: 2 }],
+      } },
+    });
+    const ja = s.progress.ja!;
+    expect(ja.decks).toEqual([deck]);
+    expect(Object.keys(ja.cards)).toEqual(['v:v5-1', 'c:deckaaaa:card0001']);
+    expect(ja.journal['2026-12-01'].text).toBe('今日は寒い。');
+    expect(ja.mistakes).toHaveLength(1);
+  });
+
+  it('drops every own schedule when the deck list itself is damaged', () => {
+    const s = normalizeState({ version: 2, progress: { ja: { decks: 'not a list', cards: { 'c:deckaaaa:card0001': goodCard, 'v:v5-1': goodCard } } } });
+    expect(Object.keys(s.progress.ja!.cards)).toEqual(['v:v5-1']);
+    expect(s.progress.ja!.decks).toBeUndefined();
   });
 });

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { m } from 'motion/react';
-import { Check, GearSix, Info, Question, type Icon } from './icons';
+import { Check, GearSix, Info, MagnifyingGlass, Question, type Icon } from './icons';
 import { AnimatePresence, Pop, RailSeal, SideTip } from './motion';
 import { MAIN_SECTIONS, type RailSection, type SectionId } from '../lib/nav';
 import type { LanguageMeta } from '../languages';
 import type { LangId } from '../lib/types';
 
 const FOOT_ICONS: Partial<Record<SectionId, Icon>> = { settings: GearSix, help: Question, about: Info };
+
+/** The search button is not a page, but its label is drawn like the sections'. */
+const SEARCH_TIP: RailSection = { id: 'help', label: 'Search', hint: 'Find words, kanji and grammar', pages: [], glyph: {} };
 
 interface Tip { label: string; hint: string; keys?: string; reading?: string; top: number }
 
@@ -15,13 +18,14 @@ interface Tip { label: string; hint: string; keys?: string; reading?: string; to
  * bottom; hovering or focusing one shows its name beside it. The active section wears a seal-red frame.
  * Keyboard: Tab or the arrow keys move between sections, Enter opens one, Ctrl+1 to Ctrl+7 jump directly.
  */
-export function Rail({ sections, active, langId, languages, onPick, onLanguage }: {
+export function Rail({ sections, active, langId, languages, onPick, onLanguage, onSearch }: {
   sections: RailSection[];
   active: SectionId;
   langId: LangId;
   languages: LanguageMeta[];
   onPick: (s: RailSection) => void;
   onLanguage: (id: LangId) => void;
+  onSearch: () => void;
 }) {
   const navRef = useRef<HTMLElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
@@ -70,6 +74,13 @@ export function Rail({ sections, active, langId, languages, onPick, onLanguage }
         })}
       </ul>
       <ul className="rail-foot">
+        <li>
+          <m.button type="button" data-rail className="rail-foot-item" aria-label="Search" aria-keyshortcuts="Control+F" whileTap={{ scale: 0.92 }}
+            onClick={() => { onSearch(); hide(); }}
+            onMouseEnter={(e) => show(e.currentTarget, SEARCH_TIP, 'Ctrl+F')} onFocus={(e) => showOnFocus(e.currentTarget, SEARCH_TIP, 'Ctrl+F')} onBlur={hide}>
+            <MagnifyingGlass />
+          </m.button>
+        </li>
         {foot.map((s) => {
           const FootIcon = FOOT_ICONS[s.id] ?? Info;
           const isActive = s.id === active;

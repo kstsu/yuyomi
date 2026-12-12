@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { AppState, LangId, LangProgress, Level, Vocab } from '../lib/types';
+import type { ProgressFacts } from '../lib/milestones';
+import type { AppState, LangId, LangProgress, Kanji, Level, Vocab } from '../lib/types';
 
 /** Exam level, e.g. JLPT N5 (rank 5) or TOPIK 1. */
 export interface ExamLevel { rank: number; label: string }
@@ -30,8 +31,14 @@ export interface CardView {
   /** Language-specific extras on the back (e.g. kanji readings + stroke order). */
   extra?: ReactNode;
   speak: string;
+  /** Vocabulary id for the pitch accent lookup (Japanese words only). */
+  pitchId?: string;
   /** Written form for native-recording lookup. */
   speakKey?: string;
+  /** The learner's own card: shown as written, with no reading aid or romanization unless it has a reading. */
+  plain?: boolean;
+  /** The learner's own notes on the card, shown under the answer. */
+  notes?: string;
 }
 
 export interface Deck { id: string; label: string; cardIds: (level: Level) => string[] }
@@ -76,6 +83,11 @@ export interface LanguageConfig {
   pronunciationHint?: (word: string) => string | null;
   /** Convert typed input (e.g. romaji) to the native phonetic script. */
   toNativeInput: (input: string) => string;
+  /**
+   * Optional: rewrite a speech-recognition transcript into the phonetic script before scoring (ja: kanji to kana,
+   * using the target's own reading and the vocabulary). Languages written as they sound leave it out.
+   */
+  readTranscript?: (transcript: string, target: PronItem) => string;
   vocab: Vocab[];
   vocabFor: (level: Level) => Vocab[];
   decks: Deck[];
@@ -90,6 +102,10 @@ export interface LanguageConfig {
   faq: Faq[];
   modules: LangModule[];
   stats: (p: LangProgress) => [string, string][];
+  /** What the learner has learned, for milestones (see lib/milestones.ts). */
+  progressFacts: (p: LangProgress) => ProgressFacts;
+  /** Kanji data, for languages that have it (search). */
+  kanji?: Kanji[];
   /** Shown when the OS has no TTS voice for this language. */
   voiceHelp: string;
   credits: ReactNode;

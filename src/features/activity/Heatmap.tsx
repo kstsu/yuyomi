@@ -13,7 +13,7 @@ export const STAMP: Record<1 | 2 | 3 | 4, { r: number; opacity: number }> = {
   4: { r: 5.5, opacity: 1 },
 };
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** One line describing a day, used by the tooltip and by each mark's <title>. */
 export function dayLine(a: DayActivity | undefined): string {
@@ -21,6 +21,7 @@ export function dayLine(a: DayActivity | undefined): string {
   const parts = [plural(a.reviews, 'answer'), plural(Math.floor(a.seconds / 60), 'minute')];
   if (a.lessons) parts.push(plural(a.lessons, 'lesson'));
   if (a.writing) parts.push('journal sentence');
+  if (a.reading) parts.push(plural(a.reading, 'story', 'stories'));
   return parts.join(', ');
 }
 

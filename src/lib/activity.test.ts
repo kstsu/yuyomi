@@ -12,6 +12,9 @@ describe('activity count', () => {
   it('counts a journal sentence as activity', () => {
     expect(activityCount(day({ writing: 1 }))).toBe(1);
   });
+  it('counts a finished reading story as activity', () => {
+    expect(activityCount(day({ reading: 2, reviews: 1 }))).toBe(3);
+  });
 });
 
 describe('heatmap', () => {
@@ -84,5 +87,10 @@ describe('mergeActivity', () => {
     const m = mergeActivity([{ '2026-12-01': day({ writing: 1, learned: ['日'] }) }, { '2026-12-01': day({ learned: ['가'] }) }]);
     expect(m['2026-12-01'].writing).toBe(1);
     expect(m['2026-12-01'].learned).toEqual(['日', '가']);
+  });
+  it('sums stories read, and leaves the count out of days without one', () => {
+    const m = mergeActivity([{ '2026-12-01': day({ reading: 1 }), '2026-12-02': day({ reviews: 1 }) }, { '2026-12-01': day({ reading: 2 }) }]);
+    expect(m['2026-12-01'].reading).toBe(3);
+    expect(m['2026-12-02']).not.toHaveProperty('reading');
   });
 });

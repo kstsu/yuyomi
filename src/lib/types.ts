@@ -11,6 +11,8 @@ export interface Settings {
   reminderTime: string; // "HH:MM"
   showRomaji: boolean; // "romanization" generically
   showFurigana: boolean; // "reading aids" generically
+  /** Japanese only: draw the pitch accent line over vocabulary readings. */
+  showPitch: boolean;
   whisperModel: 'base' | 'small';
   /** auto = native recording → offline voice engine → OS voice; engine = skip native recordings; system = OS voices only. */
   audioSource: 'auto' | 'engine' | 'system';
@@ -42,6 +44,8 @@ export interface Settings {
   /** Quiet hours "HH:MM" (may wrap past midnight; equal times = no quiet hours). */
   quietStart: string;
   quietEnd: string;
+  /** Typing Japanese/Korean answers: the built-in converter (romaji to kana, romanization to Hangul) or the system keyboard. */
+  typingConverter: boolean;
 }
 
 export type Theme = 'system' | 'dark' | 'light';
@@ -57,6 +61,8 @@ export interface DayActivity {
   writing: number;
   /** Characters and words first learned that day (newest last, capped), shown on the study record. */
   learned?: string[];
+  /** Graded reading stories finished that day (absent on days without one). */
+  reading?: number;
 }
 
 /** FSRS card serialized for storage (dates as ISO strings). */
@@ -88,13 +94,38 @@ export interface LangProgress {
   journal: Record<string, JournalEntry>;
   /** Mistakes notebook: items answered wrong, newest first, capped (see lib/notebook.ts). */
   mistakes: Mistake[];
+  /**
+   * Milestones earned, id to the day first seen "YYYY-MM-DD" ("" when earned before this was recorded).
+   * Missing until the first check, so it tells old saves from new ones (see lib/milestones.ts).
+   */
+  milestones?: Record<string, string>;
+  /**
+   * The learner's own decks (absent until the first one is made). Only the list lives here; the cards' text is
+   * in a separate file per language (lib/deckStore.ts) and their schedules are in `cards` as "c:<deck>:<card>".
+   */
+  decks?: CustomDeck[];
+  /** Conjugation drill score per form id ("te", "past"), so weak forms come up more often. */
+  conjugation?: Record<string, ScriptStat>;
+  /** Graded reading: story id → day it was last finished, "YYYY-MM-DD" (absent until a story is read). */
+  read?: Record<string, string>;
+}
+
+/** One of the learner's own decks. */
+export interface CustomDeck {
+  /** 8 lowercase letters or digits (see lib/customIds.ts). */
+  id: string;
+  name: string;
+  /** Off: the deck is kept but its cards are not studied or counted. */
+  enabled: boolean;
+  /** Number of cards, kept with the list so Today can count new cards without loading the deck. */
+  size: number;
 }
 
 export interface JournalEntry {
   text: string;
 }
 
-export type MistakeSource = 'flashcards' | 'quiz' | 'listening' | 'grammar' | 'pronunciation';
+export type MistakeSource = 'flashcards' | 'quiz' | 'listening' | 'grammar' | 'pronunciation' | 'conjugation';
 
 export interface Mistake {
   /** Stable id: source + item, so the same miss is counted instead of listed twice. */

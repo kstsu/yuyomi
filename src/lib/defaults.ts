@@ -1,7 +1,9 @@
 import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangProgress, Level, Mistake, ScriptStat, Settings, StoredCard, Theme } from './types';
 import { DEFAULT_ACCENT, normalizeHex } from './color';
 import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './notebook';
+import { MILESTONES_CAP, MILESTONE_ID_RE } from './milestones';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY, parseHotkey } from './hotkeys';
+import { keepSchedule, normalizeCustomDecks } from './customDecks';
 
 export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
 export const emptyProgress = (): LangProgress => ({ cards: {}, script: {}, grammar: {}, activity: {}, journal: {}, mistakes: [] });
@@ -19,6 +21,7 @@ export function defaultState(): AppState {
       reminderTime: '19:00',
       showRomaji: true,
       showFurigana: true,
+      showPitch: true,
       whisperModel: 'base',
       audioSource: 'auto',
       voices: { ja: 0, ko: 0 },
@@ -38,6 +41,8 @@ export function defaultState(): AppState {
       nudgesGapMinutes: 90,
       quietStart: '22:00',
       quietEnd: '08:00',
+      // On: most learners have no Japanese or Korean keyboard installed.
+      typingConverter: true,
     },
     progress: { ja: emptyProgress() },
   };
@@ -103,6 +108,8 @@ function normalizeDay(v: unknown): DayActivity | null {
     reviews: nonNeg(v.reviews), lessons: nonNeg(v.lessons), pron: nonNeg(v.pron), seconds: nonNeg(v.seconds), newCards: nonNeg(v.newCards),
     writing: nonNeg(v.writing),
   };
+  const reading = nonNeg(v.reading);
+  if (reading > 0) d.reading = reading;
   if (Array.isArray(v.learned)) {
     const learned = [...new Set(v.learned.filter((x): x is string => shortText(x, 40)))].slice(-LEARNED_PER_DAY);
     if (learned.length) d.learned = learned;
@@ -134,10 +141,49 @@ function normalizeMistake(v: unknown): Mistake | null {
   return m;
 }
 
+/** Conjugation form ids are short lowercase words ("te", "adj-nai"). */
+const FORM_ID_RE = /^[a-z0-9-]{1,40}$/;
+
+/** Conjugation drill scores per form; undefined when there are none (older saves have no such field). */
+function normalizeFormStats(v: unknown): Record<string, ScriptStat> | undefined {
+  const out: Record<string, ScriptStat> = {};
+  for (const [id, st] of safeEntries(v)) {
+    if (!FORM_ID_RE.test(id) || !isRecord(st)) continue;
+    const seen = Math.round(nonNeg(st.seen));
+    out[id] = { seen, correct: Math.min(seen, Math.round(nonNeg(st.correct))) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Story ids are short slugs such as "ja-morning". */
+const STORY_ID_RE = /^[a-z]{2}-[a-z0-9-]{1,40}$/;
+/** At most this many read stories are kept (far more than ship; a damaged file cannot grow without bound). */
+export const READ_CAP = 1000;
+
+/** The read-stories record: valid story ids mapped to valid days; anything else is dropped. Undefined when empty. */
+function normalizeRead(v: unknown): Record<string, string> | undefined {
+  const out: Record<string, string> = {};
+  let n = 0;
+  for (const [id, day] of safeEntries(v)) {
+    if (n >= READ_CAP) break;
+    if (!STORY_ID_RE.test(id) || typeof day !== 'string' || !DAY_RE.test(day)) continue;
+    out[id] = day;
+    n++;
+  }
+  return n ? out : undefined;
+}
+
 function normalizeProgress(v: unknown): LangProgress {
   const p = emptyProgress();
   if (!isRecord(v)) return p;
-  for (const [id, c] of safeEntries(v.cards)) { const card = normalizeCard(c); if (card) p.cards[id] = card; }
+  // Own decks: a damaged list entry is dropped, and so are schedules of own cards whose deck is not listed.
+  const decks = normalizeCustomDecks(v.decks);
+  const deckIds = new Set(decks.map((d) => d.id));
+  for (const [id, c] of safeEntries(v.cards)) {
+    if (!keepSchedule(id, deckIds)) continue;
+    const card = normalizeCard(c);
+    if (card) p.cards[id] = card;
+  }
   for (const [ch, st] of safeEntries(v.script)) {
     if (!isRecord(st)) continue;
     const stat: ScriptStat = { seen: nonNeg(st.seen), correct: nonNeg(st.correct) };
@@ -154,6 +200,10 @@ function normalizeProgress(v: unknown): LangProgress {
     const entry = normalizeJournalEntry(e);
     if (entry && DAY_RE.test(day)) p.journal[day] = entry;
   }
+  const conjugation = normalizeFormStats(v.conjugation);
+  if (conjugation) p.conjugation = conjugation;
+  const read = normalizeRead(v.read);
+  if (read) p.read = read;
   if (Array.isArray(v.mistakes)) {
     const seen = new Set<string>();
     for (const raw of v.mistakes) {
@@ -164,6 +214,14 @@ function normalizeProgress(v: unknown): LangProgress {
       if (p.mistakes.length >= MISTAKES_CAP) break;
     }
   }
+  if (isRecord(v.milestones)) {
+    p.milestones = {};
+    for (const [id, day] of safeEntries(v.milestones)) {
+      if (Object.keys(p.milestones).length >= MILESTONES_CAP) break;
+      if (MILESTONE_ID_RE.test(id) && typeof day === 'string' && (day === '' || DAY_RE.test(day))) p.milestones[id] = day;
+    }
+  }
+  if (decks.length) p.decks = decks;
   return p;
 }
 
@@ -197,6 +255,7 @@ function normalizeSettings(v: unknown): Settings {
     reminderTime: time(v.reminderTime, d.reminderTime),
     showRomaji: typeof v.showRomaji === 'boolean' ? v.showRomaji : d.showRomaji,
     showFurigana: typeof v.showFurigana === 'boolean' ? v.showFurigana : d.showFurigana,
+    showPitch: typeof v.showPitch === 'boolean' ? v.showPitch : d.showPitch,
     whisperModel: oneOf(v.whisperModel, WHISPER_MODELS, d.whisperModel),
     audioSource: oneOf(v.audioSource, AUDIO_SOURCES, d.audioSource),
     voices: { ...d.voices, ...voices },
@@ -214,6 +273,7 @@ function normalizeSettings(v: unknown): Settings {
     nudgesGapMinutes: Math.round(clampNum(v.nudgesGapMinutes, 15, 720, d.nudgesGapMinutes)),
     quietStart: time(v.quietStart, d.quietStart),
     quietEnd: time(v.quietEnd, d.quietEnd),
+    typingConverter: bool(v.typingConverter, d.typingConverter),
   };
 }
 

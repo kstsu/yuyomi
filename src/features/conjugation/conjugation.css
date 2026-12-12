@@ -1,0 +1,23 @@
+/* ---------- Conjugation drill (src/features/conjugation) ---------- */
+
+.conj-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
+.conj-controls .tabs { margin-bottom: 0; }
+
+.conj-form { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); margin: 0 0 var(--space-2); }
+.conj-form-name { font-size: var(--text-lg); font-weight: 600; }
+.conj-word { margin: var(--space-2) 0 var(--space-1); line-height: var(--leading-tight); }
+.conj-meaning { margin: 0 0 var(--space-4); max-width: 60ch; }
+
+.conj-result { margin-top: var(--space-2); }
+.conj-answer { margin: 0 0 var(--space-2); }
+.conj-rule { max-width: 60ch; line-height: var(--leading-body); margin: 0 0 var(--space-4); }
+.conj-group { font-weight: 600; margin-right: var(--space-1); }
+
+.conj-scores { margin-top: var(--space-6); max-width: 560px; }
+.conj-scores h2 { font-size: var(--text-md); font-weight: 600; margin: 0 0 var(--space-1); }
+.conj-scores ul { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.conj-scores li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: baseline;
+  padding: var(--space-2) 0; border-bottom: 1px solid var(--color-rule); font-variant-numeric: tabular-nums;
+}
+.conj-weak { color: var(--color-warn); font-size: var(--text-sm); font-weight: 500; }

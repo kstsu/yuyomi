@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useApp, useLang } from '../../lib/store';
+import { useApp, useLang, type NavParams } from '../../lib/store';
 import { ArrowRight, CaretLeft, CheckCircle, XCircle } from '../../components/icons';
 import { PageHeader, SpeakButton } from '../../components/common';
 import { dayKey } from '../../lib/dates';
@@ -11,8 +11,14 @@ export function GrammarPage() {
   const { params } = useApp();
   const { lang, progress } = useLang();
   const [openId, setOpenId] = useState<string | null>(params.lessonId ?? null);
+  // A lesson chosen from search while this page is already open.
+  const [arrival, setArrival] = useState<NavParams | null>(null);
+  if (params.lessonId && arrival !== params) {
+    setArrival(params);
+    if (openId !== params.lessonId) setOpenId(params.lessonId);
+  }
   const lesson = lang.grammar.find((l) => l.id === openId);
-  if (lesson) return <Lesson lesson={lesson} onBack={() => setOpenId(null)} onNext={() => {
+  if (lesson) return <Lesson key={lesson.id} lesson={lesson} onBack={() => setOpenId(null)} onNext={() => {
     const i = lang.grammar.indexOf(lesson);
     setOpenId(lang.grammar[i + 1]?.id ?? null);
   }} />;

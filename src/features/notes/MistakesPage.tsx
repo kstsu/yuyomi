@@ -14,7 +14,9 @@ const ROUND = 20;
 
 const longDate = (d: string) => parseDayKey(d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 /** Text the speech engine can say for an item (not grammar blanks). */
-const speakable = (m: Mistake) => (m.source === 'grammar' ? null : m.reading ?? m.item);
+const speakable = (m: Mistake) => (m.source === 'grammar' ? null : m.source === 'conjugation' ? m.answer : m.reading ?? m.item);
+/** Answers written in the language being learned (not an English meaning), so screen readers and fonts use it. */
+const answerInLang = (m: Mistake) => m.source === 'grammar' || m.source === 'pronunciation' || m.source === 'conjugation';
 
 /**
  * Notes > Mistakes: every miss (flashcard Again, wrong quiz, listening and grammar answers, low pronunciation
@@ -54,7 +56,7 @@ export function MistakesPage() {
 
       {list.length === 0 ? (
         <EmptyState icon={<SealCheck />} title="No mistakes to go over">
-          When you answer something wrong in flashcards, quizzes, listening or grammar, or a pronunciation score is low, it is written here so you can come back to it.
+          When you answer something wrong in flashcards, quizzes, listening, grammar or conjugation, or a pronunciation score is low, it is written here so you can come back to it.
         </EmptyState>
       ) : (
         <div className="mistake-days">
@@ -70,8 +72,8 @@ export function MistakesPage() {
                         {m.reading && m.reading !== m.item && <span className="muted small" lang={lang.id}>{m.reading}</span>}
                       </div>
                       <dl className="mistake-facts">
-                        <div><dt>Answer</dt><dd lang={m.source === 'grammar' || m.source === 'pronunciation' ? lang.id : undefined}>{m.answer}</dd></div>
-                        {m.given && <div><dt>You answered</dt><dd>{m.given}</dd></div>}
+                        <div><dt>Answer</dt><dd lang={answerInLang(m) ? lang.id : undefined}>{m.answer}</dd></div>
+                        {m.given && <div><dt>You answered</dt><dd lang={m.source === 'conjugation' ? lang.id : undefined}>{m.given}</dd></div>}
                         {m.note && <div><dt>Note</dt><dd>{m.note}</dd></div>}
                       </dl>
                       <span className="mistake-source muted small">{SOURCE_LABEL[m.source]}{m.count > 1 ? `, missed ${m.count} times` : ''}</span>
@@ -151,7 +153,7 @@ function Practice({ items, onDone }: { items: Mistake[]; onDone: () => void }) {
           {m.note && m.source === 'grammar' && <p className="muted">{m.note}</p>}
           {shown && (
             <Reveal className="fc-back">
-              <p className="meaning" lang={m.source === 'grammar' || m.source === 'pronunciation' ? lang.id : undefined}>{m.answer}</p>
+              <p className="meaning" lang={answerInLang(m) ? lang.id : undefined}>{m.answer}</p>
               {m.reading && m.reading !== m.item && <p className="muted" lang={lang.id}>{m.reading}</p>}
               {m.given && <p className="muted small">Last time you answered: {m.given}</p>}
               <ListenButton m={m} />

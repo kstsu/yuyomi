@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { dueIds } from '../../lib/srs';
 import { dayKey } from '../../lib/dates';
+import { customTodo } from '../../lib/customDecks';
 import type { LangProgress, Level } from '../../lib/types';
 import type { Deck } from '../../languages/types';
 
@@ -26,9 +27,21 @@ export function buildQueue(decks: Deck[], deckId: string, p: LangProgress, level
   return { due, newCards: out };
 }
 
-export function useStudyQueue(deckId: string) {
+/**
+ * How many cards Flashcards has today in deck 'all': the built-in decks' queue plus the learner's own decks that
+ * are on. Own decks are counted from their card count and schedules, so Today never loads the deck file.
+ */
+export function studyCounts(decks: Deck[], p: LangProgress, level: Level, newPerDay: number, now = new Date()): { due: number; fresh: number } {
+  const q = buildQueue(decks, 'all', p, level, newPerDay, now);
+  const own = customTodo(p.decks, p.cards, now);
+  const remaining = Math.max(0, newPerDay - (p.activity[dayKey(now)]?.newCards ?? 0));
+  // q.newCards is already capped at `remaining`, so this is min(remaining, built-in new + own new).
+  return { due: q.due.length + own.due, fresh: Math.min(remaining, q.newCards.length + own.fresh) };
+}
+
+export function useStudyCounts() {
   const { state } = useApp();
   const { lang, progress } = useLang();
-  return useMemo(() => buildQueue(lang.decks, deckId, progress, state.settings.level, state.settings.newPerDay),
-    [lang, deckId, progress, state.settings.level, state.settings.newPerDay]);
+  return useMemo(() => studyCounts(lang.decks, progress, state.settings.level, state.settings.newPerDay),
+    [lang, progress, state.settings.level, state.settings.newPerDay]);
 }

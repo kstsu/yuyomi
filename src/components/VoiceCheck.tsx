@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLang } from '../lib/store';
-import { waitForVoice } from '../lib/tts';
-import { isTauri } from '../lib/storage';
-import { setupEngine, ttsStatus, type TtsProgress } from '../lib/audio';
+import { setupEngine, type TtsProgress } from '../lib/audio';
+import { probeAudio, voiceNotice, type AudioProbe } from '../lib/audioProbe';
 import { DownloadSimple, Info, WarningCircle } from './icons';
 import { ProgressBar } from './common';
 import { MotionButton } from './motion';
@@ -32,18 +31,30 @@ export function EngineSetup({ onDone }: { onDone?: () => void }) {
   );
 }
 
+/**
+ * What can speak in the active language (see lib/audioProbe.ts); null while checking. `recheck` runs the check
+ * again, e.g. after the offline voice was downloaded.
+ */
+export function useAudioProbe(): { probe: AudioProbe | null; recheck: () => void } {
+  const { lang } = useLang();
+  const [probe, setProbe] = useState<AudioProbe | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    void probeAudio(lang.ttsLocale).then((p) => { if (!cancelled) setProbe(p); });
+    return () => { cancelled = true; };
+  }, [lang.ttsLocale, attempt]);
+  const recheck = useCallback(() => setAttempt((n) => n + 1), []);
+  return { probe, recheck };
+}
+
 /** Shown on audio pages when no good audio source is available yet. */
 export function VoiceCheck() {
   const { lang } = useLang();
-  const [state, setState] = useState<'ok' | 'needEngine' | 'needVoice'>('ok');
-  const systemVoice = () => waitForVoice(lang.ttsLocale).then((v) => setState(v ? 'ok' : 'needVoice'));
-  const check = () => {
-    if (!isTauri()) { void systemVoice(); return; }
-    ttsStatus().then((s) => { if (s && !s.supported) void systemVoice(); else setState(s?.installed ? 'ok' : 'needEngine'); }).catch(() => setState('needEngine'));
-  };
-  useEffect(check, [lang.ttsLocale]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (state === 'ok') return null;
-  if (state === 'needVoice') return <div className="banner warn" role="alert"><WarningCircle /><span className="banner-body">{lang.voiceHelp}</span></div>;
+  const { probe, recheck } = useAudioProbe();
+  const notice = probe ? voiceNotice(probe) : 'ok';
+  if (notice === 'ok') return null;
+  if (notice === 'needVoice') return <div className="banner warn" role="alert"><WarningCircle /><span className="banner-body">{lang.voiceHelp}</span></div>;
   return (
     <div className="banner warn" role="status">
       <Info />
@@ -51,7 +62,7 @@ export function VoiceCheck() {
         <p><b>Get the offline voice.</b> It is free, speaks Japanese and Korean, and works without internet. Words that have a native speaker recording still play that recording.
         If you installed it before an app update, download it once more.</p>
       </div>
-      <EngineSetup onDone={check} />
+      <EngineSetup onDone={recheck} />
     </div>
   );
 }
