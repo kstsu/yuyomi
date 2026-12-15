@@ -5,6 +5,7 @@ import { LANGUAGES } from '../../languages';
 import type { AppState, LangId, Level, Settings } from '../../lib/types';
 import { type RestorableDecks, langList, readDeckFiles, withDeckFiles } from '../../lib/deckBackup';
 import { readAllDecks, restoreDeckFile } from '../../lib/deckStore';
+import { saveJsonFile } from '../../lib/exportFile';
 import { flushState, isTauri, saveState } from '../../lib/storage';
 import { AudioSettings } from './AudioSettings';
 import { AppearanceSettings } from './AppearanceSettings';
@@ -37,17 +38,15 @@ export function SettingsPage() {
       // The cards of own decks are in separate files; they go into the backup too.
       const read = await readAllDecks(LANG_IDS.filter((l) => state.progress[l]?.decks?.length));
       const { backup, missing } = withDeckFiles(state, read.files);
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `learn-languages-progress-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      const saved = await saveJsonFile(JSON.stringify(backup, null, 2), `learn-languages-progress-${new Date().toISOString().slice(0, 10)}.json`);
+      if (!saved) { setMsg(null); return; } // the learner cancelled the Save dialog: nothing to say
       const left = LANG_IDS.filter((l) => read.failed.includes(l) || missing.includes(l));
-      setMsg(left.length ? { kind: 'error', text: `Progress exported, but the deck cards for ${langList(left)} could not be read and are not in the file.` } : null);
+      setMsg(left.length
+        ? { kind: 'error', text: `Progress exported to ${saved.name}, but the deck cards for ${langList(left)} could not be read and are not in the file.` }
+        : { kind: 'ok', text: `Progress exported to ${saved.name}.` });
     } catch (e) {
       console.error('Export failed', e);
-      setMsg({ kind: 'error', text: 'Export failed. Your progress was not changed.' });
+      setMsg({ kind: 'error', text: `Export failed: ${typeof e === 'string' ? e : e instanceof Error ? e.message : 'the file could not be saved.'} Your progress was not changed.` });
     }
   };
   const importJson = async (f: File) => {

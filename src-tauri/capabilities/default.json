@@ -25,6 +25,7 @@
     "allow-audio-fetch",
     "allow-audio-clear-native",
     "allow-save-png",
+    "allow-save-json",
     "allow-deck-import-pick",
     "allow-decks-read",
     "allow-decks-write",

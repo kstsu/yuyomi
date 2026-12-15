@@ -148,6 +148,7 @@ pub fn run() {
             tts::audio_fetch,
             tts::audio_clear_native,
             export::save_png,
+            export::save_json,
             anki::deck_import_pick,
             deck_store::decks_read,
             deck_store::decks_write,
