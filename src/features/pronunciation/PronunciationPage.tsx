@@ -34,8 +34,8 @@ export function PronunciationPage() {
         {target.meaning && <p className="muted">{target.meaning}</p>}
         <NativeCredit k={target.text} />
         <div className="row">
-          <MotionButton className="btn" onClick={() => playTarget(target)}><SpeakerHigh />Listen</MotionButton>
-          <MotionButton className="btn" onClick={() => playTarget(target, 0.7)}>Listen slowly</MotionButton>
+          <MotionButton className="btn" onClick={() => playTarget(target)} disabled={check.recording}><SpeakerHigh />Listen</MotionButton>
+          <MotionButton className="btn" onClick={() => playTarget(target, 0.7)} disabled={check.recording}>Listen slowly</MotionButton>
           <MotionButton className="btn ghost" onClick={random} disabled={check.recording || check.busy}><ArrowsClockwise />Another word</MotionButton>
         </div>
       </div>

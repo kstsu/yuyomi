@@ -20,8 +20,8 @@ export function SentenceText({ text, reading }: { text: string; reading: string 
   );
 }
 
-/** The sentence to shadow, its meaning, and Listen / Listen slowly. `actions` adds buttons to that row. */
-export function ShadowTarget({ target, label = 'Listen, then say it straight away', actions }: { target: PronTarget; label?: string; actions?: ReactNode }) {
+/** The sentence to shadow, its meaning, and Listen / Listen slowly. `actions` adds buttons to that row. While `recording`, Listen is off so the microphone does not hear it. */
+export function ShadowTarget({ target, label = 'Listen, then say it straight away', actions, recording = false }: { target: PronTarget; label?: string; actions?: ReactNode; recording?: boolean }) {
   return (
     <div className="card raised pron-target shadow-target">
       <p className="say">{label}</p>
@@ -29,8 +29,8 @@ export function ShadowTarget({ target, label = 'Listen, then say it straight awa
       {target.meaning && <p className="muted">{target.meaning}</p>}
       <NativeCredit k={target.text} />
       <div className="row">
-        <MotionButton className="btn" onClick={() => playTarget(target)}><SpeakerHigh />Listen</MotionButton>
-        <MotionButton className="btn" onClick={() => playTarget(target, 0.7)}>Listen slowly</MotionButton>
+        <MotionButton className="btn" onClick={() => playTarget(target)} disabled={recording}><SpeakerHigh />Listen</MotionButton>
+        <MotionButton className="btn" onClick={() => playTarget(target, 0.7)} disabled={recording}>Listen slowly</MotionButton>
         {actions}
       </div>
     </div>

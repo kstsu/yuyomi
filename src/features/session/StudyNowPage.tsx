@@ -159,8 +159,8 @@ function SpeakStep({ session, dispatch }: StepProps) {
   useEffect(() => { if (skipFor) dispatch({ type: 'skip', reason: skipFor, step: 'speak' }); }, [skipFor, dispatch]);
   const played = useRef(false);
   useEffect(() => {
-    if (check.engine === 'ready' && target && !played.current) { played.current = true; playTarget(target); }
-  }, [check.engine, target]);
+    if (check.engine === 'ready' && target && !played.current) { played.current = true; if (!check.recording) playTarget(target); }
+  }, [check.engine, check.recording, target]);
   const tried = session.speakScore !== null;
 
   if (!target || skipFor) return null;
@@ -168,7 +168,7 @@ function SpeakStep({ session, dispatch }: StepProps) {
 
   return (
     <>
-      <ShadowTarget target={target} />
+      <ShadowTarget target={target} recording={check.recording} />
       <RecordPanel check={check} target={target}
         idleHint={tried ? 'Want another go? Record again, or carry on.' : 'Listen, then press Record and say it. Press Stop when you finish.'}
         recordingHint="Recording. Say the sentence, then press Stop." />

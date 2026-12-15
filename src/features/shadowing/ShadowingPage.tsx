@@ -46,7 +46,7 @@ export function ShadowingPage() {
     <section>
       <PageHeader title="Shadowing" sub="Listen to a sentence, then say it straight away. Copy the rhythm and the melody, not just the sounds." />
       <VoiceCheck />
-      <ShadowTarget target={target} actions={
+      <ShadowTarget target={target} recording={check.recording} actions={
         <MotionButton className="btn ghost" onClick={another} disabled={check.recording || check.busy}><ArrowsClockwise />Another sentence</MotionButton>
       } />
       <PronCheckPanel check={check} target={target}
