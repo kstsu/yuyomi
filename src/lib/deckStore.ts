@@ -121,8 +121,46 @@ export function saveDecks(lang: LangId, content: DeckContent, json: string): Pro
   return p;
 }
 
+/**
+ * The deck files of every language, for the backup. A language whose file cannot be read is left out and listed
+ * in `failed`. Nothing stays in memory afterwards and the loaded state is not touched.
+ */
+export async function readAllDecks(langs: readonly LangId[]): Promise<{ files: Partial<Record<LangId, DeckContent>>; failed: LangId[] }> {
+  const files: Partial<Record<LangId, DeckContent>> = {};
+  const failed: LangId[] = [];
+  for (const lang of langs) {
+    try {
+      const result = normalizeDeckContent(await readRaw(lang));
+      if (result.ok) files[lang] = result.content; else failed.push(lang);
+    } catch (e) {
+      console.error('Could not read decks for the backup', e);
+      failed.push(lang);
+    }
+  }
+  return { files, failed };
+}
+
+/** Writes a deck file from a restored backup (an unreadable file is set aside first), then reloads it if that language is loaded. Throws if the write fails. */
+export function restoreDeckFile(lang: LangId, json: string): Promise<void> {
+  const run = async () => {
+    // A file that cannot be read is never overwritten: keep it under another name first.
+    const readable = await readRaw(lang).then((raw) => normalizeDeckContent(raw).ok, () => false);
+    if (!readable) await setAside(lang);
+    await writeRaw(lang, json);
+    if (snap.lang === lang && snap.status !== 'idle') void startLoad(lang);
+  };
+  const p = writes.then(run, run);
+  writes = p.catch(() => undefined);
+  return p;
+}
+
 /** Keeps the unreadable file under another name and starts with no cards (the deck list in progress stays). */
 export async function startOverDecks(lang: LangId): Promise<void> {
+  await setAside(lang);
+  await retryDecks(lang);
+}
+
+async function setAside(lang: LangId): Promise<void> {
   if (isTauri()) {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('decks_set_aside', { lang });
@@ -131,7 +169,6 @@ export async function startOverDecks(lang: LangId): Promise<void> {
     if (old !== null) localStorage.setItem(`${LOCAL_KEY(lang)}.unreadable-${Date.now()}`, old);
     localStorage.removeItem(LOCAL_KEY(lang));
   }
-  await retryDecks(lang);
 }
 
 /** For tests: forget everything loaded. */

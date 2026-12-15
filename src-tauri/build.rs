@@ -11,6 +11,7 @@ const COMMANDS: &[&str] = &[
     "audio_fetch",
     "audio_clear_native",
     "save_png",
+    "save_json",
     "deck_import_pick",
     "decks_read",
     "decks_write",
