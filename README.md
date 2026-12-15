@@ -56,7 +56,7 @@ the reviews that are due, a few new words, one listening question and one senten
 
 - **Study now**: one button on Today runs a calm daily session of about 15 minutes (due reviews, new cards up to the daily limit, one listening question, one sentence to say) and ends with a short summary. Each part counts in the study record exactly like doing it on its own page; leaving halfway keeps everything done so far.
 - **Flashcards** with FSRS spaced repetition (Again/Hard/Good/Easy, a daily new-card limit, keyboard keys `Space` and `1`–`4`).
-- **Your own decks**: make decks of your own cards (front, back, optional reading and notes), or import an Anki package (`.apkg`, desktop app) or a CSV/TSV file. They are studied, scheduled and counted like the built-in cards, and each deck can be turned off. See [Own decks](#own-decks).
+- **Your own decks**: make decks of your own cards (front, back, optional reading and notes), or import an Anki package (`.apkg`, desktop app) or a CSV/TSV file. They are studied, scheduled and counted like the built-in cards, and each deck can be turned off. See [Data storage and own decks](#data-storage).
 - **Conjugation drills** (Grammar > Conjugation), made from the word list: Japanese verb and adjective forms (ます, ない, た, て and more) and Korean polite present, past, formal, 안 negative and 고 싶어요, with the rule shown after each answer. Multiple choice for beginners, typing for everyone else.
 - **Content**:
   - Japanese: JLPT N5 and N4 vocabulary (1,384 words), 245 kanji with readings, example words and stroke order, and 27 N5 grammar lessons.
@@ -423,4 +423,4 @@ The bundled data keeps its own licenses (details in [CREDITS.md](CREDITS.md)):
 Share-alike scope: `src/data/ja/strokes.json`, `src/data/ja/kanji.json` and `src/data/ja/vocab.json` are derived from CC BY-SA sources
 and stay under CC BY-SA when you redistribute them or build on them. The MIT license covers the rest of the code, not these data files.
 
-The app icons in `src-tauri/icons` (the green あ logo) were made for this project and are covered by its MIT license.
+The app icons in `src-tauri/icons` and the logo files in `docs/assets` were made for this project and are covered by its MIT license.
