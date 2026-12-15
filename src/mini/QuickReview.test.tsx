@@ -19,9 +19,9 @@ const hello: HelloData = {
   settings: { audioSource: 'system', voices: {}, sounds: false, soundVolume: 0.5 },
 };
 
-function open() {
+function open(failing: Record<string, Error> = {}) {
   const requester: Requester = {
-    request: vi.fn((body: { kind: string }) => Promise.resolve(body.kind === 'hello' ? hello : { intervals: hello.due[0].intervals })) as unknown as Requester['request'],
+    request: vi.fn((body: { kind: string }) => (failing[body.kind] ? Promise.reject(failing[body.kind]) : Promise.resolve(body.kind === 'hello' ? hello : { intervals: hello.due[0].intervals }))) as unknown as Requester['request'],
     dispose: vi.fn(),
   };
   render(<QuickReview connect={() => Promise.resolve(requester)} />);
@@ -50,9 +50,30 @@ describe('Quick review keyboard focus', () => {
     expect(document.activeElement).toBe(show);
   });
 
-  it('keeps the grade intervals inside a live region so they are announced', async () => {
+  it('keeps focus on a grade button while a rating is being saved and after it fails', async () => {
+    const reject = open({ rate: new Error('main window said no') });
+    fireEvent.click(await reject);
+    const again = await screen.findByRole('button', { name: /Again/ });
+    fireEvent.click(again);
+    // A disabled button would lose focus to the body in a real browser, so busy must not use the disabled attribute.
+    expect(again.hasAttribute('disabled')).toBe(false);
+    expect(again.getAttribute('aria-disabled')).toBe('true');
+    await screen.findByText('main window said no');
+    expect(again.getAttribute('aria-disabled')).not.toBe('true');
+    expect(document.activeElement).toBe(again);
+  });
+
+  it('announces the grade intervals in words when the answer is shown', async () => {
+    const status = async () => (await screen.findAllByRole('status')).map((n) => n.textContent).join(' ');
     fireEvent.click(await open());
-    const group = await screen.findByRole('group', { name: 'How well did you remember it?' });
-    expect(group.closest('[aria-live="polite"]')).not.toBeNull();
+    await screen.findByRole('group', { name: 'How well did you remember it?' });
+    expect(await status()).toBe('Again 1 minute, Hard 10 minutes, Good 3 days, Easy 9 days');
+  });
+
+  it('does not rate the card when Enter is held on a grade button', async () => {
+    fireEvent.click(await open());
+    const again = await screen.findByRole('button', { name: /Again/ });
+    expect(fireEvent.keyDown(again, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(again, { key: 'Enter' })).toBe(true);
   });
 });
