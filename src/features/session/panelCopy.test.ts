@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dayKey } from '../../lib/dates';
 import { Rating } from '../../lib/srs';
 import { panelCopy } from './panelCopy';
 import { createSession, sessionReducer, type SessionState } from './session';
@@ -41,6 +42,9 @@ describe('the Study now block on Today', () => {
 });
 
 describe('remembering the session while the app runs', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 10, 12, 0)); });
+  afterEach(() => { forgetSession(); vi.useRealTimers(); });
+
   it('keeps one session per language and day', () => {
     const s = session();
     rememberSession(sessionKey('ja', '2026-12-10'), s);
@@ -49,5 +53,20 @@ describe('remembering the session while the app runs', () => {
     expect(recalledSession(sessionKey('ja', '2026-12-11'))).toBeNull();
     forgetSession();
     expect(recalledSession(sessionKey('ja', '2026-12-10'))).toBeNull();
+  });
+
+  it('does not carry a session over midnight into the new day', () => {
+    vi.setSystemTime(new Date(2026, 11, 10, 23, 58));
+    const openedAt = sessionKey('ja', dayKey()); // what the page fixes when it opens
+    const s = session();
+    rememberSession(openedAt, s);
+    expect(recalledSession(openedAt)).toBe(s);
+
+    vi.setSystemTime(new Date(2026, 11, 11, 0, 2));
+    expect(recalledSession(openedAt)).toBeNull();
+    expect(recalledSession(sessionKey('ja', dayKey()))).toBeNull(); // Today does not see yesterday's session
+    rememberSession(openedAt, { ...s, step: 'summary' }); // the page, still open, saves under yesterday's key
+    expect(recalledSession(sessionKey('ja', dayKey()))).toBeNull();
+    expect(recalledSession(openedAt)).toBeNull();
   });
 });

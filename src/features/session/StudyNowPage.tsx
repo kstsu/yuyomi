@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { dayKey } from '../../lib/dates';
 import { canSpeak } from '../../lib/audioProbe';
@@ -47,7 +47,8 @@ export function StudyNowPage() {
 function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }) {
   const { state, nav } = useApp();
   const { lang, progress } = useLang();
-  const key = sessionKey(lang.id, dayKey());
+  // Fixed when the page opens: a page left open past midnight must not move this session into the new day.
+  const [key] = useState(() => sessionKey(lang.id, dayKey()));
   const [session, dispatch] = useReducer(sessionReducer, null, (): SessionState => {
     const saved = recalledSession(key);
     if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study);

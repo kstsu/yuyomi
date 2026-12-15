@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { dayKey } from '../../lib/dates';
 import type { SessionState } from './session';
 
 /**
@@ -14,14 +15,19 @@ const listeners = new Set<() => void>();
 
 export const sessionKey = (lang: string, day: string) => `${lang}:${day}`;
 
+/** A session belongs to the day in its key; once that day is over it is no longer today's session. */
+const isToday = (key: string) => key.endsWith(`:${dayKey()}`);
+
 export function rememberSession(key: string, state: SessionState): void {
+  // A page left open past midnight still holds yesterday's key: its session is not today's, so drop it.
+  if (!isToday(key)) { forgetSession(); return; }
   if (entry?.key === key && entry.state === state) return;
   entry = { key, state };
   listeners.forEach((l) => l());
 }
 
 export function recalledSession(key: string): SessionState | null {
-  return entry?.key === key ? entry.state : null;
+  return entry?.key === key && isToday(key) ? entry.state : null;
 }
 
 export function forgetSession(): void {
