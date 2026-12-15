@@ -7,8 +7,11 @@ import type { Vocab } from '../../lib/types';
 
 const VOCAB: Vocab[] = [{ id: 'v5-392', w: '食べる', r: 'たべる', m: 'to eat', level: 5 }];
 
+const KO_VOCAB: Vocab[] = [{ id: 'k-1', w: '먹다', r: '먹다', m: 'to eat', level: 1 }];
+
 const store = vi.hoisted(() => ({
   level: 'beginner',
+  lang: 'ja' as 'ja' | 'ko',
   updateProgress: vi.fn(),
   logActivity: vi.fn(),
   logMistake: vi.fn(),
@@ -19,7 +22,9 @@ vi.mock('../../lib/store', () => ({
     update: vi.fn(),
   }),
   useLang: () => ({
-    lang: { id: 'ja', vocab: VOCAB, vocabFor: () => VOCAB, romanize: (s: string) => s },
+    lang: store.lang === 'ko'
+      ? { id: 'ko', vocab: KO_VOCAB, vocabFor: () => KO_VOCAB, romanize: (s: string) => s }
+      : { id: 'ja', vocab: VOCAB, vocabFor: () => VOCAB, romanize: (s: string) => s },
     progress: { conjugation: {} },
     updateProgress: store.updateProgress,
     logActivity: store.logActivity,
@@ -47,6 +52,7 @@ const renderPage = () => render(
 
 beforeEach(() => {
   store.level = 'beginner';
+  store.lang = 'ja';
   engines.fail = false;
   vi.clearAllMocks();
   // The first form of the first step (ます form) and a fixed option order.
@@ -95,6 +101,44 @@ describe('ConjugationPage', () => {
     expect(field.value).toBe('たべます');
     await userEvent.type(field, '{Enter}');
     expect(screen.getByRole('status').textContent).toContain('Correct');
+  });
+
+  describe('spelling (Korean 먹어요)', () => {
+    const typeKo = async (text: string) => {
+      store.lang = 'ko';
+      store.level = 'intermediate';
+      renderPage();
+      const field = await screen.findByLabelText<HTMLInputElement>(/^Type the /);
+      await userEvent.type(field, `${text}{Enter}`);
+    };
+
+    it('counts a sound-alike spelling as a miss and shows the right spelling', async () => {
+      await typeKo('머거요');
+      const status = screen.getByRole('status');
+      expect(status.textContent).toContain('Right sound, check the spelling');
+      expect(status.textContent).not.toContain('Correct');
+      expect(status.textContent).toContain('먹어요');
+      const next = store.updateProgress.mock.calls[0][0]({ conjugation: {} });
+      expect(next.conjugation).toEqual({ present: { seen: 1, correct: 0 } });
+      expect(screen.getByText('Score: 0 of 1')).toBeTruthy();
+      expect(store.logMistake).toHaveBeenCalledWith(expect.objectContaining({ source: 'conjugation', answer: '먹어요', given: '머거요' }));
+    });
+
+    it('still counts the exact spelling as correct', async () => {
+      await typeKo('먹어요');
+      expect(screen.getByRole('status').textContent).toContain('Correct');
+      const next = store.updateProgress.mock.calls[0][0]({ conjugation: {} });
+      expect(next.conjugation).toEqual({ present: { seen: 1, correct: 1 } });
+      expect(store.logMistake).not.toHaveBeenCalled();
+    });
+
+    it('shows the normal wrong feedback for an answer that does not sound right either', async () => {
+      await typeKo('먹아요');
+      const status = screen.getByRole('status');
+      expect(status.textContent).toContain('Not quite');
+      expect(status.textContent).not.toContain('Right sound');
+      expect(store.logMistake).toHaveBeenCalled();
+    });
   });
 
   it('starts in typing mode above beginner level', async () => {
