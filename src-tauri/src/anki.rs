@@ -15,11 +15,10 @@
 //! - SQLite opens the copy with defensive settings: no triggers or views, untrusted schema, size limits, and a
 //!   progress handler that stops any query after the time limit;
 //! - the whole import has one deadline (TIME_LIMIT), checked while unpacking, inside SQLite and for every note;
-//! - note text is cleaned in one linear pass, and only the first 64 KB of a field is cleaned at all.
+//! - note text is cleaned in one linear pass, which stops once a field has given 16 KB of text.
 //!
 //! Media (pictures, sound) and scheduling are ignored: every note becomes one new card.
 
-use std::borrow::Cow;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -66,9 +65,11 @@ impl Limits {
 pub const MAX_TEXT_BYTES: u64 = 8 * 1024 * 1024;
 /// A single note field over this is not a flashcard (SQLite stops with "too big" instead of loading it).
 const MAX_SQL_VALUE_BYTES: i32 = 16 * 1024 * 1024;
-/// Only this much of a field is cleaned (see field_head): far more than FRONT_MAX or BACK_MAX characters of text
-/// with ordinary markup, and it keeps the memory and time for one note small.
-const MAX_FIELD_BYTES: usize = 64 * 1024;
+/// Cleaning a field stops once it has given this much text: far more than FRONT_MAX or BACK_MAX characters, and it
+/// keeps the memory and the later steps for one note small. The output is capped, not the input, so text after a
+/// large inline image or style block is still found; one linear pass over even the largest field SQLite allows is
+/// quick, and the deadline is checked for every note.
+const MAX_FIELD_TEXT_BYTES: usize = 16 * 1024;
 /// zstd window cap for anki21b collections (Anki compresses with small windows; this bounds decoder memory).
 const MAX_ZSTD_WINDOW: u64 = 64 * 1024 * 1024;
 const FIELD_SEPARATOR: u8 = 0x1f;
@@ -278,6 +279,17 @@ pub fn parse_apkg(path: &Path, limits: Limits, deadline: Instant) -> Result<Anki
         return Err(ImportError::FileTooLarge { limit_mb: limits.max_file_bytes / (1024 * 1024) });
     }
     let directory = read_directory(&mut file, len, limits, deadline)?;
+    read_package(&mut file, &directory, limits, deadline, &std::env::temp_dir())
+}
+
+/// Unpacks the package's collection into a fresh private folder inside `temp_parent` and reads its notes.
+fn read_package<R: Read + Seek>(
+    r: &mut R,
+    directory: &Directory,
+    limits: Limits,
+    deadline: Instant,
+    temp_parent: &Path,
+) -> Result<AnkiDeck, ImportError> {
     let (format, collection) = directory.collection.ok_or(ImportError::NoCollection)?;
     if collection.size > limits.max_collection_bytes {
         return Err(ImportError::CollectionTooLarge);
@@ -285,21 +297,11 @@ pub fn parse_apkg(path: &Path, limits: Limits, deadline: Instant) -> Result<Anki
 
     // The folder (and everything SQLite puts in it) is deleted when `dir` goes out of scope, after the
     // connection inside read_collection has been closed. That includes every early return below.
-    let dir = tempfile::Builder::new().prefix("kotoba-import-").tempdir()?;
+    let dir = tempfile::Builder::new().prefix("kotoba-import-").tempdir_in(temp_parent)?;
     let db_path = dir.path().join("collection.db");
     {
-        let mut entry = open_entry(&mut file, &collection, directory.start)?;
         let mut out = io::BufWriter::new(std::fs::File::create(&db_path)?);
-        if format == Format::Anki21b {
-            let mut decoder = ruzstd::decoding::StreamingDecoder::new_with_max_window_size(&mut entry, MAX_ZSTD_WINDOW)
-                .map_err(|_| ImportError::NewFormatUnreadable)?;
-            copy_limited(&mut decoder, &mut out, limits.max_collection_bytes, deadline).map_err(|e| match e {
-                ImportError::Io(_) => ImportError::NewFormatUnreadable,
-                other => other,
-            })?;
-        } else {
-            copy_limited(&mut entry, &mut out, limits.max_collection_bytes, deadline)?;
-        }
+        unpack(r, (format, collection), directory.start, &mut out, limits, deadline)?;
         out.flush()?;
     }
     let mut deck = read_collection(&db_path, limits.max_cards, deadline)?;
@@ -309,7 +311,38 @@ pub fn parse_apkg(path: &Path, limits: Limits, deadline: Instant) -> Result<Anki
     Ok(deck)
 }
 
+/// Writes the unpacked collection to `out`: anki21b is zstd data inside the zip entry, the older formats are the
+/// SQLite file itself. Either way the zip entry is read to its end, where its CRC-32 is checked.
+fn unpack<R: Read + Seek, W: Write>(
+    r: &mut R,
+    (format, collection): (Format, ZipEntry),
+    dir_start: u64,
+    out: &mut W,
+    limits: Limits,
+    deadline: Instant,
+) -> Result<(), ImportError> {
+    let mut entry = open_entry(r, &collection, dir_start)?;
+    if format != Format::Anki21b {
+        copy_limited(&mut entry, out, limits.max_collection_bytes, deadline)?;
+        return Ok(());
+    }
+    let mut decoder = ruzstd::decoding::StreamingDecoder::new_with_max_window_size(&mut entry, MAX_ZSTD_WINDOW)
+        .map_err(|_| ImportError::NewFormatUnreadable)?;
+    copy_limited(&mut decoder, out, limits.max_collection_bytes, deadline).map_err(|e| match e {
+        ImportError::Io(_) => ImportError::NewFormatUnreadable,
+        other => other,
+    })?;
+    drop(decoder);
+    // The decoder stops reading at the end of the zstd frame, so the entry never reached its end and its CRC-32 was
+    // not checked yet. Reading the rest does that; it is bounded like the copy, so data after the frame cannot run
+    // long (in a deflated entry it could unpack to far more than its size).
+    copy_limited(&mut entry, &mut io::sink(), limits.max_collection_bytes, deadline)?;
+    Ok(())
+}
+
 /// Copies at most `limit` bytes; more than that (whatever the zip header claimed) is an error. Checks the deadline.
+/// Data that fails to read because it is broken (see `read_failure`) is reported as damaged; a failed write stays an
+/// I/O error.
 pub fn copy_limited<R: Read, W: Write>(r: &mut R, w: &mut W, limit: u64, deadline: Instant) -> Result<u64, ImportError> {
     let mut buf = vec![0u8; 64 * 1024];
     let mut total: u64 = 0;
@@ -321,13 +354,24 @@ pub fn copy_limited<R: Read, W: Write>(r: &mut R, w: &mut W, limit: u64, deadlin
             Ok(0) => return Ok(total),
             Ok(n) => n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(read_failure(e)),
         };
         total += n as u64;
         if total > limit {
             return Err(ImportError::CollectionTooLarge);
         }
         w.write_all(&buf[..n])?;
+    }
+}
+
+/// A wrong checksum (InvalidData), a corrupt deflate stream (InvalidInput) or one that is cut off (UnexpectedEof)
+/// means the package is damaged, and the learner is told to export it again. Anything else is the disk's problem.
+fn read_failure(e: io::Error) -> ImportError {
+    match e.kind() {
+        io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::UnexpectedEof => {
+            ImportError::Damaged(format!("collection entry: {e}"))
+        }
+        _ => ImportError::Io(e),
     }
 }
 
@@ -664,35 +708,15 @@ fn harden(conn: &mut Connection, deadline: Instant) -> Result<(), ImportError> {
 /// First field = front, second = back, both as plain text. None when either is empty. Returns whether a field was cut.
 pub fn note_to_card(flds: &[u8]) -> Option<(ImportedCard, bool)> {
     let mut fields = flds.split(|&b| b == FIELD_SEPARATOR);
-    let front = plain_text(&field_head(fields.next().unwrap_or_default()));
-    let back = plain_text(&field_head(fields.next().unwrap_or_default()));
+    // Invalid UTF-8 is replaced. The whole field is cleaned, however long (see MAX_FIELD_TEXT_BYTES).
+    let front = plain_text(&String::from_utf8_lossy(fields.next().unwrap_or_default()));
+    let back = plain_text(&String::from_utf8_lossy(fields.next().unwrap_or_default()));
     if front.is_empty() || back.is_empty() {
         return None;
     }
     let (front, cut_front) = clamp_chars(front, FRONT_MAX);
     let (back, cut_back) = clamp_chars(back, BACK_MAX);
     Some((ImportedCard { front, back }, cut_front || cut_back))
-}
-
-/// The start of a raw field, at most MAX_FIELD_BYTES, as text (invalid UTF-8 replaced). Only FRONT_MAX or BACK_MAX
-/// characters are kept, so a card's text is nearly always well inside this, and cleaning stays small whatever the
-/// size of the field (SQLite allows up to MAX_SQL_VALUE_BYTES).
-fn field_head(raw: &[u8]) -> Cow<'_, str> {
-    if raw.len() <= MAX_FIELD_BYTES {
-        return String::from_utf8_lossy(raw);
-    }
-    // Back up to the start of a character (a UTF-8 character has at most 3 continuation bytes).
-    let mut end = MAX_FIELD_BYTES;
-    while end > MAX_FIELD_BYTES - 3 && raw[end] & 0xC0 == 0x80 {
-        end -= 1;
-    }
-    let head = &raw[..end];
-    // A tag cut in half by the limit (a long inline image, say) is dropped rather than shown as text.
-    let head = match head.iter().rposition(|&b| b == b'<') {
-        Some(lt) if !head[lt..].contains(&b'>') => &head[..lt],
-        _ => head,
-    };
-    String::from_utf8_lossy(head)
 }
 
 /// At most `max` characters (whole characters, never a split code point); trailing space trimmed after a cut.
@@ -712,9 +736,9 @@ const LINE_BREAKS: [&str; 13] = ["br", "div", "p", "li", "tr", "h1", "h2", "h3",
 
 /// An Anki field as plain text: tags removed (block tags become line breaks), entities decoded once, media
 /// references and cloze markers removed, whitespace tidied, control characters dropped. The result is only ever
-/// shown as text, never as HTML.
+/// shown as text, never as HTML. Only the first MAX_FIELD_TEXT_BYTES of text are kept.
 pub fn plain_text(html: &str) -> String {
-    let text = strip_tags(html);
+    let text = strip_tags(html, MAX_FIELD_TEXT_BYTES);
     let text = remove_sound_tags(&text);
     let text = unwrap_cloze(&text);
     tidy_whitespace(&text)
@@ -722,13 +746,15 @@ pub fn plain_text(html: &str) -> String {
 
 /// One pass over the text: every search starts where the previous one stopped, and the text it passes over is
 /// consumed, so the work grows linearly with the length (hostile input like "<<<<…>" or "&&&&…" included).
-fn strip_tags(html: &str) -> String {
+/// Stops once the text holds `max_out` bytes (whole characters; a tag or entity may add a few more), so markup of
+/// any size is skipped but the text kept never grows past the cap.
+fn strip_tags(html: &str, max_out: usize) -> String {
     let bytes = html.as_bytes();
-    let mut out = String::with_capacity(html.len());
+    let mut out = String::with_capacity(html.len().min(max_out));
     let mut i = 0;
     // From this index on there is no ">" at all: remembered so a run of unclosed tags stays linear.
     let mut no_close_from = html.len();
-    while i < html.len() {
+    while i < html.len() && out.len() < max_out {
         match bytes[i] {
             b'<' => {
                 if html[i..].starts_with("<!--") {
@@ -776,6 +802,11 @@ fn strip_tags(html: &str) -> String {
             _ => {
                 // Plain text up to the next tag or entity, copied in one go.
                 let next = bytes[i..].iter().position(|&b| b == b'<' || b == b'&').map_or(html.len(), |p| i + p);
+                let room = max_out - out.len();
+                if next - i > room {
+                    out.push_str(&html[i..html.floor_char_boundary(i + room)]);
+                    break;
+                }
                 out.push_str(&html[i..next]);
                 i = next;
             }
@@ -1006,7 +1037,9 @@ mod tests {
 
     /// Before the fix each of these took seconds (the time grew with the square of the length): every "<", "&" or
     /// cloze marker searched to the end again, and every script tag copied the rest of the text. A linear pass
-    /// takes milliseconds, so a one-second bound is far from flaky but far below the old time.
+    /// takes milliseconds and the old code took tens of seconds, so a five-second bound catches a regression
+    /// without failing on a slow machine. Each step is also run without the text cap, which would otherwise end
+    /// the inputs that are mostly text early.
     #[test]
     fn hostile_markup_is_cleaned_in_linear_time() {
         const LEN: usize = 512 * 1024;
@@ -1020,23 +1053,39 @@ mod tests {
         for (name, input) in inputs {
             let started = Instant::now();
             let text = plain_text(&input);
+            let uncapped = unwrap_cloze(&remove_sound_tags(&strip_tags(&input, usize::MAX)));
             let took = started.elapsed();
-            assert!(took < Duration::from_secs(1), "{name}: {took:?} for {} bytes", input.len());
-            assert!(text.len() <= input.len());
+            assert!(took < Duration::from_secs(5), "{name}: {took:?} for {} bytes", input.len());
+            assert!(text.len() <= input.len() && uncapped.len() <= input.len());
         }
     }
 
     #[test]
     fn only_the_start_of_a_long_field_is_cleaned() {
-        assert_eq!(field_head(&[b'a'; MAX_FIELD_BYTES + 10]).len(), MAX_FIELD_BYTES);
+        let text = strip_tags(&"a".repeat(MAX_FIELD_TEXT_BYTES + 10), MAX_FIELD_TEXT_BYTES);
+        assert_eq!(text.len(), MAX_FIELD_TEXT_BYTES);
         // Cut at a character boundary: no replacement character for a split "猫" (3 bytes).
-        let cats = "猫".repeat(MAX_FIELD_BYTES / 3 + 10);
-        let head = field_head(cats.as_bytes());
-        assert!(head.len() <= MAX_FIELD_BYTES && head.chars().all(|c| c == '猫'));
-        // A tag the limit cuts in half is dropped, not shown as "<img src=…".
-        let image = format!("猫<img src=\"data:image/png;base64,{}\">", "A".repeat(MAX_FIELD_BYTES));
-        assert_eq!(plain_text(&field_head(image.as_bytes())), "猫");
-        assert_eq!(note_to_card(format!("{image}\u{1f}cat").as_bytes()).unwrap().0.front, "猫");
+        let text = strip_tags(&"猫".repeat(MAX_FIELD_TEXT_BYTES / 3 + 10), MAX_FIELD_TEXT_BYTES);
+        assert!(text.len() > MAX_FIELD_TEXT_BYTES - 3 && text.len() <= MAX_FIELD_TEXT_BYTES);
+        assert!(text.chars().all(|c| c == '猫'));
+        // Only the text counts toward the cap, not the markup around it.
+        let text = strip_tags(&"<b>a</b>".repeat(MAX_FIELD_TEXT_BYTES + 10), MAX_FIELD_TEXT_BYTES);
+        assert_eq!(text, "a".repeat(MAX_FIELD_TEXT_BYTES));
+        // A field of a megabyte still gives a card, cut to the front's length.
+        let (card, cut) = note_to_card(format!("{}\u{1f}b", "x".repeat(1024 * 1024)).as_bytes()).unwrap();
+        assert_eq!((card.front.len(), cut), (FRONT_MAX, true));
+    }
+
+    /// Before the fix only the first 64 KB of a field were cleaned, so a field that starts with a longer tag (an
+    /// image pasted into Anki is stored inline as base64) lost its text and the note was skipped.
+    #[test]
+    fn text_after_a_large_inline_image_or_style_is_kept() {
+        let image = format!("<img src=\"data:image/png;base64,{}\">", "A".repeat(70 * 1024));
+        let (card, _) = note_to_card(format!("{image}猫\u{1f}cat").as_bytes()).unwrap();
+        assert_eq!(card.front, "猫");
+        let style = format!("<style>{}</style>", ".a{color:red}".repeat(10 * 1024));
+        let (card, _) = note_to_card(format!("犬\u{1f}{style}dog").as_bytes()).unwrap();
+        assert_eq!(card.back, "dog");
     }
 
     // ---- text files
@@ -1108,20 +1157,40 @@ mod tests {
     /// A zip built by hand with stored entries, so tests control every field. With `zip64`, the directory entries
     /// mark their sizes and offset and carry them in a zip64 extra field, and the end uses zip64 records.
     fn raw_zip(entries: &[(&str, &[u8])], zip64: bool) -> Vec<u8> {
+        raw_zip_with(entries, zip64, false)
+    }
+
+    /// raw_zip, and with `descriptor` the way streaming writers store entries: flag bit 3 set, zeros for the
+    /// checksum and sizes in the local header, and a data descriptor with the real values after the data.
+    fn raw_zip_with(entries: &[(&str, &[u8])], zip64: bool, descriptor: bool) -> Vec<u8> {
+        const DESCRIPTOR_SIG: [u8; 4] = [0x50, 0x4b, 0x07, 0x08];
+        let flags = if descriptor { 0x08 } else { 0 };
         let mut out = Vec::new();
         let mut central = Vec::new();
         for (name, data) in entries {
             let offset = out.len() as u64;
             let (crc, size) = (crc32fast::hash(data), data.len() as u32);
             out.extend_from_slice(&LOCAL_SIG);
-            out.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // version, flags, stored, time, date
-            for n in [crc, size, size] {
+            out.extend_from_slice(&[20, 0, flags, 0, 0, 0, 0, 0, 0, 0]); // version, flags, stored, time, date
+            let local = if descriptor { [0, 0, 0] } else { [crc, size, size] };
+            for n in local {
                 out.extend_from_slice(&n.to_le_bytes());
             }
             out.extend_from_slice(&(name.len() as u16).to_le_bytes());
             out.extend_from_slice(&0u16.to_le_bytes());
             out.extend_from_slice(name.as_bytes());
             out.extend_from_slice(data);
+            if descriptor {
+                out.extend_from_slice(&DESCRIPTOR_SIG);
+                out.extend_from_slice(&crc.to_le_bytes());
+                for _ in 0..2 {
+                    if zip64 {
+                        out.extend_from_slice(&u64::from(size).to_le_bytes());
+                    } else {
+                        out.extend_from_slice(&size.to_le_bytes());
+                    }
+                }
+            }
 
             let mut extra = Vec::new();
             let (size_field, offset_field) = if zip64 {
@@ -1134,7 +1203,7 @@ mod tests {
                 (size, offset as u32)
             };
             central.extend_from_slice(&CENTRAL_SIG);
-            central.extend_from_slice(&[45, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // versions, flags, stored, time, date
+            central.extend_from_slice(&[45, 0, 20, 0, flags, 0, 0, 0, 0, 0, 0, 0]); // versions, flags, stored, time, date
             for n in [crc, size_field, size_field] {
                 central.extend_from_slice(&n.to_le_bytes());
             }
@@ -1266,7 +1335,118 @@ mod tests {
         let mut bytes = raw_zip(&[("collection.anki2", &collection(&["a\u{1f}b"]))], false);
         bytes[(LOCAL_LEN as usize) + "collection.anki2".len() + 100] ^= 0xFF;
         let r = parse_apkg(&write_apkg(dir.path(), &bytes), Limits::DEFAULT, far());
-        assert!(matches!(r, Err(ImportError::Io(e)) if e.kind() == io::ErrorKind::InvalidData));
+        assert!(matches!(r, Err(ImportError::Damaged(_))), "{r:?}");
+    }
+
+    /// The zstd decoder stops at the end of its frame and never reads the entry to its end, where the checksum is
+    /// checked; before the fix a newer collection with a wrong checksum was imported.
+    #[test]
+    fn a_newer_collection_with_a_wrong_checksum_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = ruzstd::encoding::compress_to_vec(&collection(&["本\u{1f}book"])[..], ruzstd::encoding::CompressionLevel::Fastest);
+        let mut bytes = raw_zip(&[("collection.anki21b", &db)], false);
+        let crc_at = dir_offset_of(&bytes) + 16;
+        bytes[crc_at] ^= 0xFF;
+        let r = parse_apkg(&write_apkg(dir.path(), &bytes), Limits::DEFAULT, far());
+        assert!(matches!(r, Err(ImportError::Damaged(_))), "{r:?}");
+    }
+
+    #[test]
+    fn a_corrupt_deflate_stream_is_reported_as_damaged() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut bytes = deflated_zip(&[("collection.anki2", collection(&["a\u{1f}b"]))]);
+        // 0xFF starts a deflate block of the reserved type 3, which no decoder accepts.
+        let data_at = LOCAL_LEN as usize + u16_at(&bytes, 26) as usize + u16_at(&bytes, 28) as usize;
+        bytes[data_at] = 0xFF;
+        let r = parse_apkg(&write_apkg(dir.path(), &bytes), Limits::DEFAULT, far());
+        assert!(matches!(r, Err(ImportError::Damaged(_))), "{r:?}");
+        assert!(r.unwrap_err().message().contains("may be damaged"));
+    }
+
+    /// Older AnkiDroid versions and other streaming writers leave the sizes and checksum in the local header at
+    /// zero (flag bit 3) and write them in a data descriptor after the data; the central directory has them.
+    #[test]
+    fn reads_entries_with_a_data_descriptor() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = collection(&["猫\u{1f}cat"]);
+        for zip64 in [false, true] {
+            let bytes = raw_zip_with(&[("collection.anki2", &db), ("0", b"media")], zip64, true);
+            assert_eq!(zip::ZipArchive::new(Cursor::new(&bytes)).unwrap().len(), 2);
+            let deck = parse_apkg(&write_apkg(dir.path(), &bytes), Limits::DEFAULT, far()).unwrap();
+            assert_eq!(deck.cards, vec![ImportedCard { front: "猫".into(), back: "cat".into() }]);
+        }
+    }
+
+    #[test]
+    fn the_temp_folder_is_removed_when_the_import_times_out() {
+        let temp_parent = tempfile::tempdir().unwrap();
+        let bytes = raw_zip(&[("collection.anki2", &collection(&["a\u{1f}b"]))], false);
+        let directory = read_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT, far()).unwrap();
+        // The directory was read in time; the deadline has passed by the time the collection is unpacked.
+        let r = read_package(&mut Cursor::new(&bytes), &directory, Limits::DEFAULT, Instant::now(), temp_parent.path());
+        assert!(matches!(r, Err(ImportError::TimedOut)), "{r:?}");
+        assert_eq!(std::fs::read_dir(temp_parent.path()).unwrap().count(), 0);
+    }
+
+    /// A tiny seeded generator (xorshift64), so the fuzz test below needs no new dependency and a failure replays.
+    struct XorShift(u64);
+
+    impl XorShift {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+
+        fn below(&mut self, n: usize) -> usize {
+            (self.next() % n as u64) as usize
+        }
+    }
+
+    /// The zip side of an import (directory, entry, unpacking and checksum), without SQLite.
+    fn unpack_bytes(bytes: &[u8]) -> Result<(), ImportError> {
+        let limits = Limits { max_collection_bytes: 64 * 1024, ..Limits::DEFAULT };
+        let directory = read_directory(&mut Cursor::new(bytes), bytes.len() as u64, limits, far())?;
+        let collection = directory.collection.ok_or(ImportError::NoCollection)?;
+        unpack(&mut Cursor::new(bytes), collection, directory.start, &mut io::sink(), limits, far())
+    }
+
+    /// Damaged packages are refused with an error, never a panic: random bytes of valid packages (plain, zip64,
+    /// deflated, zstd) are overwritten with random or boundary values, and some are cut short.
+    #[test]
+    fn damaged_packages_never_panic() {
+        let data = b"SQLite format 3\0".repeat(8);
+        let zstd = ruzstd::encoding::compress_to_vec(&data[..], ruzstd::encoding::CompressionLevel::Fastest);
+        let packages = [
+            raw_zip(&[("collection.anki2", &data), ("0", b"media")], false),
+            raw_zip(&[("collection.anki21", &data), ("0", b"media")], true),
+            raw_zip_with(&[("collection.anki2", &data)], false, true),
+            raw_zip(&[("collection.anki21b", &zstd)], false),
+            deflated_zip(&[("collection.anki2", data.clone())]),
+            deflated_zip(&[("collection.anki21b", zstd.clone())]),
+        ];
+        for package in &packages {
+            assert!(unpack_bytes(package).is_ok());
+        }
+        let mut rng = XorShift(0x9E37_79B9_7F4A_7C15);
+        for round in 0..20_000 {
+            let mut bytes = packages[round % packages.len()].clone();
+            for _ in 0..=rng.below(4) {
+                let at = rng.below(bytes.len());
+                bytes[at] = match rng.below(4) {
+                    0 => 0,
+                    1 => 0xFF,
+                    _ => rng.next() as u8,
+                };
+            }
+            if rng.below(8) == 0 {
+                let keep = rng.below(bytes.len());
+                bytes.truncate(keep);
+            }
+            let outcome = std::panic::catch_unwind(|| unpack_bytes(&bytes));
+            assert!(outcome.is_ok(), "round {round} panicked on {bytes:02x?}");
+        }
     }
 
     #[test]
@@ -1302,16 +1482,19 @@ mod tests {
         std::fs::read(&p).unwrap()
     }
 
-    fn package(dir: &Path, entries: &[(&str, Vec<u8>)]) -> PathBuf {
-        let p = dir.join("deck.apkg");
-        let mut zip = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+    /// A package as the zip crate writes it, with deflated entries (like Anki's).
+    fn deflated_zip(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         for (name, data) in entries {
             zip.start_file(*name, opts).unwrap();
             zip.write_all(data).unwrap();
         }
-        zip.finish().unwrap();
-        p
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn package(dir: &Path, entries: &[(&str, Vec<u8>)]) -> PathBuf {
+        write_apkg(dir, &deflated_zip(entries))
     }
 
     #[test]
