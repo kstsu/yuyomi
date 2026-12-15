@@ -14,10 +14,12 @@
 //!   afterwards (SQLite needs a file; entry names from the zip are never used as paths, so there is no traversal);
 //! - SQLite opens the copy with defensive settings: no triggers or views, untrusted schema, size limits, and a
 //!   progress handler that stops any query after the time limit;
-//! - the whole import has one deadline (TIME_LIMIT), checked while unpacking and inside SQLite.
+//! - the whole import has one deadline (TIME_LIMIT), checked while unpacking, inside SQLite and for every note;
+//! - note text is cleaned in one linear pass, and only the first 64 KB of a field is cleaned at all.
 //!
 //! Media (pictures, sound) and scheduling are ignored: every note becomes one new card.
 
+use std::borrow::Cow;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -64,9 +66,12 @@ impl Limits {
 pub const MAX_TEXT_BYTES: u64 = 8 * 1024 * 1024;
 /// A single note field over this is not a flashcard (SQLite stops with "too big" instead of loading it).
 const MAX_SQL_VALUE_BYTES: i32 = 16 * 1024 * 1024;
+/// Only this much of a field is cleaned (see field_head): far more than FRONT_MAX or BACK_MAX characters of text
+/// with ordinary markup, and it keeps the memory and time for one note small.
+const MAX_FIELD_BYTES: usize = 64 * 1024;
 /// zstd window cap for anki21b collections (Anki compresses with small windows; this bounds decoder memory).
 const MAX_ZSTD_WINDOW: u64 = 64 * 1024 * 1024;
-const FIELD_SEPARATOR: char = '\u{1f}';
+const FIELD_SEPARATOR: u8 = 0x1f;
 
 /// Collection files inside an .apkg, best first. Packages made by newer Anki versions hold a zstd-compressed
 /// "anki21b" and, for old Anki versions, a "collection.anki2" that only contains a note asking to update.
@@ -615,15 +620,20 @@ fn read_collection(path: &PathBuf, max_cards: usize, deadline: Instant) -> Resul
         let mut stmt = conn.prepare("SELECT flds FROM notes ORDER BY id")?;
         let mut rows = stmt.query([])?;
         while let Some(row) = rows.next()? {
+            // SQLite's progress handler only runs inside SQLite; this stops the Rust side too, so an abandoned
+            // import ends (and its temp folder is deleted) at the deadline.
+            if Instant::now() >= deadline {
+                return Err(ImportError::TimedOut);
+            }
             if deck.cards.len() >= max_cards {
                 deck.truncated = true;
                 break;
             }
             let raw = match row.get_ref(0)? {
-                ValueRef::Text(b) | ValueRef::Blob(b) => String::from_utf8_lossy(b).into_owned(),
-                _ => String::new(),
+                ValueRef::Text(b) | ValueRef::Blob(b) => b,
+                _ => &[],
             };
-            match note_to_card(&raw) {
+            match note_to_card(raw) {
                 Some((card, shortened)) => {
                     deck.shortened += u64::from(shortened);
                     deck.cards.push(card);
@@ -652,16 +662,37 @@ fn harden(conn: &mut Connection, deadline: Instant) -> Result<(), ImportError> {
 }
 
 /// First field = front, second = back, both as plain text. None when either is empty. Returns whether a field was cut.
-pub fn note_to_card(flds: &str) -> Option<(ImportedCard, bool)> {
-    let mut fields = flds.split(FIELD_SEPARATOR);
-    let front = plain_text(fields.next().unwrap_or(""));
-    let back = plain_text(fields.next().unwrap_or(""));
+pub fn note_to_card(flds: &[u8]) -> Option<(ImportedCard, bool)> {
+    let mut fields = flds.split(|&b| b == FIELD_SEPARATOR);
+    let front = plain_text(&field_head(fields.next().unwrap_or_default()));
+    let back = plain_text(&field_head(fields.next().unwrap_or_default()));
     if front.is_empty() || back.is_empty() {
         return None;
     }
     let (front, cut_front) = clamp_chars(front, FRONT_MAX);
     let (back, cut_back) = clamp_chars(back, BACK_MAX);
     Some((ImportedCard { front, back }, cut_front || cut_back))
+}
+
+/// The start of a raw field, at most MAX_FIELD_BYTES, as text (invalid UTF-8 replaced). Only FRONT_MAX or BACK_MAX
+/// characters are kept, so a card's text is nearly always well inside this, and cleaning stays small whatever the
+/// size of the field (SQLite allows up to MAX_SQL_VALUE_BYTES).
+fn field_head(raw: &[u8]) -> Cow<'_, str> {
+    if raw.len() <= MAX_FIELD_BYTES {
+        return String::from_utf8_lossy(raw);
+    }
+    // Back up to the start of a character (a UTF-8 character has at most 3 continuation bytes).
+    let mut end = MAX_FIELD_BYTES;
+    while end > MAX_FIELD_BYTES - 3 && raw[end] & 0xC0 == 0x80 {
+        end -= 1;
+    }
+    let head = &raw[..end];
+    // A tag cut in half by the limit (a long inline image, say) is dropped rather than shown as text.
+    let head = match head.iter().rposition(|&b| b == b'<') {
+        Some(lt) if !head[lt..].contains(&b'>') => &head[..lt],
+        _ => head,
+    };
+    String::from_utf8_lossy(head)
 }
 
 /// At most `max` characters (whole characters, never a split code point); trailing space trimmed after a cut.
@@ -689,67 +720,81 @@ pub fn plain_text(html: &str) -> String {
     tidy_whitespace(&text)
 }
 
+/// One pass over the text: every search starts where the previous one stopped, and the text it passes over is
+/// consumed, so the work grows linearly with the length (hostile input like "<<<<…>" or "&&&&…" included).
 fn strip_tags(html: &str) -> String {
+    let bytes = html.as_bytes();
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(c) = rest.chars().next() {
-        match c {
-            '<' => {
-                if let Some(after) = rest.strip_prefix("<!--") {
-                    rest = after.find("-->").map_or("", |end| &after[end + 3..]);
+    let mut i = 0;
+    // From this index on there is no ">" at all: remembered so a run of unclosed tags stays linear.
+    let mut no_close_from = html.len();
+    while i < html.len() {
+        match bytes[i] {
+            b'<' => {
+                if html[i..].starts_with("<!--") {
+                    i = html[i + 4..].find("-->").map_or(html.len(), |end| i + 4 + end + 3);
                     continue;
                 }
-                let Some(end) = rest.find('>') else {
-                    // A lone "<" (as in "a < b") is text.
+                let slashes = bytes[i + 1..].iter().take_while(|&&b| b == b'/').count();
+                let name_start = i + 1 + slashes;
+                let name_len = bytes[name_start..].iter().take_while(|b| b.is_ascii_alphanumeric()).count();
+                let name = &html[name_start..name_start + name_len];
+                let end = if name.is_empty() || i >= no_close_from { None } else { html[i..].find('>').map(|e| i + e) };
+                let Some(end) = end else {
+                    if !name.is_empty() {
+                        no_close_from = i;
+                    }
+                    // A lone "<" (as in "a < b"), or "<" followed by something that is not a tag name ("<3",
+                    // "< b>"): keep as text.
                     out.push('<');
-                    rest = &rest[1..];
+                    i += 1;
                     continue;
                 };
-                let tag = &rest[1..end];
-                let closing = tag.starts_with('/');
-                let name: String = tag
-                    .trim_start_matches('/')
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric())
-                    .collect::<String>()
-                    .to_ascii_lowercase();
-                if name.is_empty() {
-                    // "<" followed by something that is not a tag name ("<3", "< b>"): keep as text.
-                    out.push('<');
-                    rest = &rest[1..];
-                    continue;
-                }
-                rest = &rest[end + 1..];
-                if !closing && SKIP_CONTENT.contains(&name.as_str()) {
-                    let close = format!("</{name}");
-                    let lower = rest.to_ascii_lowercase();
-                    rest = match lower.find(&close) {
-                        Some(i) => rest[i..].find('>').map_or("", |j| &rest[i + j + 1..]),
-                        None => "",
+                i = end + 1;
+                if slashes == 0 && SKIP_CONTENT.iter().any(|t| name.eq_ignore_ascii_case(t)) {
+                    i = match find_closing_tag(&html[i..], name) {
+                        Some(at) => html[i + at..].find('>').map_or(html.len(), |j| i + at + j + 1),
+                        None => html.len(),
                     };
                     continue;
                 }
                 // <br> is always a line break; block tags start or end a line ("</div><div>" is one break).
-                if name == "br" || (LINE_BREAKS.contains(&name.as_str()) && !out.ends_with('\n')) {
+                let is_block = LINE_BREAKS.iter().any(|t| name.eq_ignore_ascii_case(t));
+                if name.eq_ignore_ascii_case("br") || (is_block && !out.ends_with('\n')) {
                     out.push('\n');
                 }
             }
-            '&' => {
-                let (entity, used) = decode_entity(rest);
+            b'&' => {
+                let (entity, used) = decode_entity(&html[i..]);
                 match entity {
                     Entity::Char(ch) => out.push(ch),
                     Entity::Drop => {}
                     Entity::Literal => out.push('&'),
                 }
-                rest = &rest[used..];
+                i += used;
             }
             _ => {
-                out.push(c);
-                rest = &rest[c.len_utf8()..];
+                // Plain text up to the next tag or entity, copied in one go.
+                let next = bytes[i..].iter().position(|&b| b == b'<' || b == b'&').map_or(html.len(), |p| i + p);
+                out.push_str(&html[i..next]);
+                i = next;
             }
         }
     }
     out
+}
+
+/// Where "</name" starts in `s`, ignoring ASCII case (so "</SCRIPT" closes "<script"), without copying `s`.
+fn find_closing_tag(s: &str, name: &str) -> Option<usize> {
+    let mut from = 0;
+    while let Some(at) = s[from..].find("</") {
+        let start = from + at + 2;
+        if s.as_bytes().get(start..start + name.len()).is_some_and(|n| n.eq_ignore_ascii_case(name.as_bytes())) {
+            return Some(from + at);
+        }
+        from = start;
+    }
+    None
 }
 
 enum Entity {
@@ -762,7 +807,8 @@ enum Entity {
 
 /// Decodes the entity at the start of `s` (which starts with '&') and says how many bytes it used.
 fn decode_entity(s: &str) -> (Entity, usize) {
-    let Some(semi) = s[1..].find(';').filter(|&i| i > 0 && i <= 10) else {
+    // Only the next few bytes can hold the ";" (searching the whole rest made "&&&&…" quadratic).
+    let Some(semi) = s.as_bytes()[1..].iter().take(11).position(|&b| b == b';').filter(|&i| i > 0 && i <= 10) else {
         return (Entity::Literal, 1);
     };
     let body = &s[1..1 + semi];
@@ -813,17 +859,23 @@ fn remove_sound_tags(s: &str) -> String {
 fn unwrap_cloze(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
+    // Once a search for "}}" has failed, no later marker can close either: remembered so a run of unclosed
+    // markers ("{{c1::{{c1::…") stays linear.
+    let mut can_close = true;
     while let Some(i) = rest.find("{{c") {
         out.push_str(&rest[..i]);
         let after = &rest[i + 3..];
         let digits = after.bytes().take_while(u8::is_ascii_digit).count();
         let body_start = digits + 2;
-        if digits > 0 && after[digits..].starts_with("::") {
-            if let Some(end) = after[body_start..].find("}}") {
-                let body = &after[body_start..body_start + end];
-                out.push_str(body.split("::").next().unwrap_or(""));
-                rest = &after[body_start + end + 2..];
-                continue;
+        if can_close && digits > 0 && after[digits..].starts_with("::") {
+            match after[body_start..].find("}}") {
+                Some(end) => {
+                    let body = &after[body_start..body_start + end];
+                    out.push_str(body.split("::").next().unwrap_or(""));
+                    rest = &after[body_start + end + 2..];
+                    continue;
+                }
+                None => can_close = false,
             }
         }
         out.push_str("{{c");
@@ -931,13 +983,60 @@ mod tests {
 
     #[test]
     fn notes_map_their_first_two_fields() {
-        let (card, cut) = note_to_card("猫\u{1f}cat\u{1f}ねこ").unwrap();
+        let (card, cut) = note_to_card("猫\u{1f}cat\u{1f}ねこ".as_bytes()).unwrap();
         assert_eq!(card, ImportedCard { front: "猫".into(), back: "cat".into() });
         assert!(!cut);
-        assert!(note_to_card("only a front").is_none());
-        assert!(note_to_card("<img src=a.png>\u{1f}picture only").is_none());
+        assert!(note_to_card(b"only a front").is_none());
+        assert!(note_to_card(b"<img src=a.png>\x1fpicture only").is_none());
         let long = "x".repeat(BACK_MAX + 5);
-        assert!(note_to_card(&format!("a\u{1f}{long}")).unwrap().1);
+        assert!(note_to_card(format!("a\u{1f}{long}").as_bytes()).unwrap().1);
+        assert_eq!(note_to_card(b"a\xff\x1fb").unwrap().0.front, "a\u{fffd}");
+    }
+
+    #[test]
+    fn unclosed_tags_and_tag_case_keep_their_meaning() {
+        assert_eq!(plain_text("x <b y <c> z"), "x z");
+        assert_eq!(plain_text("a <b c <d"), "a <b c <d");
+        assert_eq!(plain_text("a <b c <d>e"), "a e");
+        assert_eq!(plain_text("a<script>x</SCRIPT>b<Style>y</style >c"), "abc");
+        assert_eq!(plain_text("a<//br>b</>c"), "a\nb</>c");
+        assert_eq!(plain_text("{{c1::a {{c1::b}} c"), "a {{c1 c");
+        assert_eq!(plain_text("{{c1::a {{c2::b"), "{{c1::a {{c2::b");
+    }
+
+    /// Before the fix each of these took seconds (the time grew with the square of the length): every "<", "&" or
+    /// cloze marker searched to the end again, and every script tag copied the rest of the text. A linear pass
+    /// takes milliseconds, so a one-second bound is far from flaky but far below the old time.
+    #[test]
+    fn hostile_markup_is_cleaned_in_linear_time() {
+        const LEN: usize = 512 * 1024;
+        let inputs = [
+            ("<<<…>", "<".repeat(LEN) + ">"),
+            ("<a<a<a…", "<a".repeat(LEN / 2)),
+            ("&&&…", "&".repeat(LEN)),
+            ("{{c1::{{c1::…", "{{c1::".repeat(LEN / 6)),
+            ("<script></script>…", "<script></script>".repeat(LEN / 17)),
+        ];
+        for (name, input) in inputs {
+            let started = Instant::now();
+            let text = plain_text(&input);
+            let took = started.elapsed();
+            assert!(took < Duration::from_secs(1), "{name}: {took:?} for {} bytes", input.len());
+            assert!(text.len() <= input.len());
+        }
+    }
+
+    #[test]
+    fn only_the_start_of_a_long_field_is_cleaned() {
+        assert_eq!(field_head(&[b'a'; MAX_FIELD_BYTES + 10]).len(), MAX_FIELD_BYTES);
+        // Cut at a character boundary: no replacement character for a split "猫" (3 bytes).
+        let cats = "猫".repeat(MAX_FIELD_BYTES / 3 + 10);
+        let head = field_head(cats.as_bytes());
+        assert!(head.len() <= MAX_FIELD_BYTES && head.chars().all(|c| c == '猫'));
+        // A tag the limit cuts in half is dropped, not shown as "<img src=…".
+        let image = format!("猫<img src=\"data:image/png;base64,{}\">", "A".repeat(MAX_FIELD_BYTES));
+        assert_eq!(plain_text(&field_head(image.as_bytes())), "猫");
+        assert_eq!(note_to_card(format!("{image}\u{1f}cat").as_bytes()).unwrap().0.front, "猫");
     }
 
     // ---- text files
@@ -1325,6 +1424,16 @@ mod tests {
         let db = dir.path().join("c.db");
         std::fs::write(&db, collection(&refs)).unwrap();
         // The progress handler interrupts the running query once the deadline has passed.
+        assert!(matches!(read_collection(&db, 10_000, Instant::now()), Err(ImportError::TimedOut)));
+    }
+
+    #[test]
+    fn reading_notes_stops_after_the_deadline() {
+        // One small note: SQLite finishes before its progress handler ever runs, so only the check for each
+        // note (in Rust, where the text is cleaned) can stop the import.
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("c.db");
+        std::fs::write(&db, collection(&["a\u{1f}b"])).unwrap();
         assert!(matches!(read_collection(&db, 10_000, Instant::now()), Err(ImportError::TimedOut)));
     }
 
