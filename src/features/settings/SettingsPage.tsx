@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { clampNum, normalizeState } from '../../lib/defaults';
+import { LANG_IDS, clampNum, normalizeState } from '../../lib/defaults';
 import { LANGUAGES } from '../../languages';
-import type { LangId, Level, Settings } from '../../lib/types';
+import type { AppState, LangId, Level, Settings } from '../../lib/types';
+import { type RestorableDecks, langList, readDeckFiles, withDeckFiles } from '../../lib/deckBackup';
+import { readAllDecks, restoreDeckFile } from '../../lib/deckStore';
 import { isTauri } from '../../lib/storage';
 import { AudioSettings } from './AudioSettings';
 import { AppearanceSettings } from './AppearanceSettings';
@@ -22,7 +24,7 @@ export function SettingsPage() {
   const [msg, setMsg] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const [notifyMsg, setNotifyMsg] = useState<string | null>(null);
   /** An import that parsed fine and is waiting for the user's explicit OK. Nothing is applied before that. */
-  const [pendingImport, setPendingImport] = useState<ReturnType<typeof normalizeState> | null>(null);
+  const [pendingImport, setPendingImport] = useState<({ state: AppState } & RestorableDecks) | null>(null);
   const set = (patch: Partial<Settings>) => update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
 
   const setLevel = (id: Level) => {
@@ -30,13 +32,16 @@ export function SettingsPage() {
     set({ level: id, showRomaji: l.showRomanization, showFurigana: l.showReadingAid });
   };
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const exportJson = async () => {
+    // The cards of own decks are in separate files; they go into the backup too.
+    const { files, failed } = await readAllDecks(LANG_IDS.filter((l) => state.progress[l]?.decks?.length));
+    const blob = new Blob([JSON.stringify(withDeckFiles(state, files), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `learn-languages-progress-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
+    setMsg(failed.length ? { kind: 'error', text: `Progress exported, but the deck cards for ${langList(failed)} could not be read and are not in the file.` } : null);
   };
   const importJson = async (f: File) => {
     setPendingImport(null);
@@ -45,17 +50,28 @@ export function SettingsPage() {
     let raw: unknown;
     try { raw = JSON.parse(text); } catch { setMsg({ kind: 'error', text: 'Import failed: this is not a progress file from this app. Your current progress was not changed.' }); return; }
     try {
-      setPendingImport(normalizeState(raw));
+      const next = normalizeState(raw);
+      setPendingImport({ state: next, ...readDeckFiles(raw, next) });
       setMsg(null);
     } catch (e) {
       setMsg({ kind: 'error', text: `Import failed: ${e instanceof Error ? e.message : 'unrecognized file.'} Your current progress was not changed.` });
     }
   };
-  const applyImport = () => {
+  const applyImport = async () => {
     if (!pendingImport) return;
-    update(() => pendingImport);
+    const { state: next, files, failed } = pendingImport;
     setPendingImport(null);
-    setMsg({ kind: 'ok', text: 'Progress imported.' });
+    // Deck files first, so the progress never points at cards that are not there yet. A failure here must not stop the rest.
+    const lost = [...failed];
+    for (const id of LANG_IDS) {
+      const json = files[id];
+      if (json === undefined) continue;
+      try { await restoreDeckFile(id, json); } catch (e) { console.error('Could not restore decks', e); lost.push(id); }
+    }
+    update(() => next);
+    setMsg(lost.length
+      ? { kind: 'error', text: `Progress imported, but the deck cards for ${langList(lost)} could not be restored. Your decks are listed, but their cards may be missing.` }
+      : { kind: 'ok', text: 'Progress imported.' });
   };
   /** Number inputs: NaN/empty must never reach the saved settings. */
   const setNum = (key: 'dailyGoalMinutes' | 'dailyGoalReviews' | 'newPerDay', raw: string, min: number, max: number) => {
