@@ -156,13 +156,13 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
         )}
         {error && <p className="mini-problem small" role="alert"><WarningCircle />{error}</p>}
       </div>
-      <div className="mini-foot">
+      <div className="mini-foot" aria-live="polite">
         {!shown ? (
-          <MotionButton className="btn primary wide" onClick={reveal}>Show answer <kbd>Space</kbd></MotionButton>
+          <MotionButton className="btn primary wide" autoFocus onClick={reveal}>Show answer <kbd>Space</kbd></MotionButton>
         ) : (
           <div className="grades mini-grades" role="group" aria-label="How well did you remember it?">
-            {GRADES.map((g) => (
-              <MotionButton key={g.g} className={`btn grade ${g.cls}`} disabled={busy} onClick={() => void rate(g.g)} aria-keyshortcuts={String(g.g)}>
+            {GRADES.map((g, i) => (
+              <MotionButton key={g.g} className={`btn grade ${g.cls}`} autoFocus={i === 0} disabled={busy} onClick={() => void rate(g.g)} aria-keyshortcuts={String(g.g)}>
                 <span className="g-label">{g.label}</span><small>{card.intervals[g.g]}</small><kbd>{g.g}</kbd>
               </MotionButton>
             ))}
