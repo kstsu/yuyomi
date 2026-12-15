@@ -53,6 +53,31 @@ describe('resample', () => {
   });
 });
 
+describe('invalid input is never graded as correct', () => {
+  const ku = strokeOf('く', 1);
+  const bad = (v: number): Pt[] => ku.map((p, i) => (i === 3 ? { x: v, y: p.y } : p));
+
+  it.each([['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity]])('fails a drawn stroke with a %s coordinate', (_, v) => {
+    expect(checkStroke(ku, bad(v))).toMatchObject({ ok: false, grade: 'wrong' });
+    expect(checkStroke(ku, ku.map((p) => ({ x: p.x, y: v })))).toMatchObject({ ok: false, grade: 'wrong' });
+  });
+
+  it('fails when the model has a non-number coordinate', () => {
+    expect(checkStroke(bad(NaN), ku)).toMatchObject({ ok: false, grade: 'wrong' });
+  });
+
+  it('fails a one-point or zero-length model, even when the drawn stroke is the same', () => {
+    const dot = { x: 50, y: 50 };
+    expect(checkStroke([dot], [dot])).toMatchObject({ ok: false, grade: 'wrong' });
+    expect(checkStroke([dot, dot, dot], [dot, dot, dot])).toMatchObject({ ok: false, grade: 'wrong' });
+    expect(checkStroke([dot, dot], ku)).toMatchObject({ ok: false, grade: 'wrong' });
+  });
+
+  it('fails coordinates so large that a measurement overflows', () => {
+    expect(checkStroke(ku, ku.map((p) => ({ x: p.x * 1e308, y: p.y * 1e308 }))).ok).toBe(false);
+  });
+});
+
 describe('checkStroke basics', () => {
   it('grades the model stroke itself as perfect', () => {
     expect(checkStroke(strokeOf('く', 1), strokeOf('く', 1))).toMatchObject({ ok: true, grade: 'perfect', issue: null, reversed: false });

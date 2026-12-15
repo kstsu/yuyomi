@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { dayKey } from '../../lib/dates';
 import { canSpeak } from '../../lib/audioProbe';
@@ -47,7 +47,8 @@ export function StudyNowPage() {
 function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }) {
   const { state, nav } = useApp();
   const { lang, progress } = useLang();
-  const key = sessionKey(lang.id, dayKey());
+  // Fixed when the page opens: a page left open past midnight must not move this session into the new day.
+  const [key] = useState(() => sessionKey(lang.id, dayKey()));
   const [session, dispatch] = useReducer(sessionReducer, null, (): SessionState => {
     const saved = recalledSession(key);
     if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study);
@@ -158,8 +159,8 @@ function SpeakStep({ session, dispatch }: StepProps) {
   useEffect(() => { if (skipFor) dispatch({ type: 'skip', reason: skipFor, step: 'speak' }); }, [skipFor, dispatch]);
   const played = useRef(false);
   useEffect(() => {
-    if (check.engine === 'ready' && target && !played.current) { played.current = true; playTarget(target); }
-  }, [check.engine, target]);
+    if (check.engine === 'ready' && target && !played.current) { played.current = true; if (!check.recording) playTarget(target); }
+  }, [check.engine, check.recording, target]);
   const tried = session.speakScore !== null;
 
   if (!target || skipFor) return null;
@@ -167,7 +168,7 @@ function SpeakStep({ session, dispatch }: StepProps) {
 
   return (
     <>
-      <ShadowTarget target={target} />
+      <ShadowTarget target={target} recording={check.recording} />
       <RecordPanel check={check} target={target}
         idleHint={tried ? 'Want another go? Record again, or carry on.' : 'Listen, then press Record and say it. Press Stop when you finish.'}
         recordingHint="Recording. Say the sentence, then press Stop." />

@@ -5,6 +5,7 @@ import { setupWhisper, transcribe, whisperStatus, type WhisperProgress, type Whi
 import { scorePronunciation, type PronunciationResult } from '../../lib/scoring';
 import { isTauri } from '../../lib/env';
 import { playSound } from '../../lib/sounds';
+import { stopPlayback } from '../../lib/tts';
 import { PRON_MISTAKE_BELOW } from '../../lib/notebook';
 
 /** Scores at or above this get the "correct" sound and a green score. */
@@ -75,6 +76,7 @@ export function usePronunciationCheck({ onScored }: { onScored?: (r: PronCheckRe
   };
 
   const start = async (target: PronTarget) => {
+    stopPlayback(); // the microphone must not hear the app's own voice, or the sentence would score itself
     const r = new Recorder();
     try {
       await r.start();
