@@ -188,14 +188,22 @@ const rowA = new Float64Array(N), rowB = new Float64Array(N), headA = new Float6
  */
 export function checkStroke(model: readonly Pt[], drawn: readonly Pt[]): StrokeCheck {
   if (!resampleInto(model, ax, ay) || !resampleInto(drawn, bx, by)) return failEmpty();
+  // A model with no length cannot be compared with anything, so it grades nothing as right.
+  if (polyLength(ax, ay) === 0) return failEmpty();
   smooth(ax, ay); smooth(bx, by);
   const m = measure(false);
+  if (!metricsFinite(m)) return failEmpty();
   const pass = judge(m, PASS);
   if (pass === null) return { ok: true, grade: judge(m, STRICT) === null ? 'perfect' : 'good', issue: null, reversed: false, metrics: m };
   // Wrong direction: the stroke points the other way or is out of place as drawn, but walked the other way
   // its start, end and path would be in place.
   const reversed = (m.heading > MAX_HEADING || !positionOk(m, PASS)) && positionOk(measure(true), PASS);
   return { ok: false, grade: 'wrong', issue: reversed ? 'reversed' : pass, reversed, metrics: m };
+}
+
+/** Every comparison with NaN is false, so a non-number measurement would slip past every limit as a pass. */
+function metricsFinite(m: StrokeMetrics): boolean {
+  return Number.isFinite(m.size + m.lengthRatio + m.start + m.end + m.frechet + m.place + m.shape + m.bend + m.angle + m.heading);
 }
 
 function failEmpty(): StrokeCheck {
@@ -394,9 +402,10 @@ function wrap(a: number): number {
   return a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 }
 
-/** Resample a polyline into N evenly spaced points (by arc length), written into xs/ys. False when empty. */
+/** Resample a polyline into N evenly spaced points (by arc length), written into xs/ys. False when empty or when a coordinate is not a finite number. */
 function resampleInto(pts: readonly Pt[], xs: Float64Array, ys: Float64Array): boolean {
   if (pts.length === 0) return false;
+  for (const p of pts) if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
   let total = 0;
   for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
   if (pts.length === 1 || total === 0) { xs.fill(pts[0].x); ys.fill(pts[0].y); return true; }
