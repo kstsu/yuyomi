@@ -5,7 +5,7 @@ import { LANGUAGES } from '../../languages';
 import type { AppState, LangId, Level, Settings } from '../../lib/types';
 import { type RestorableDecks, langList, readDeckFiles, withDeckFiles } from '../../lib/deckBackup';
 import { readAllDecks, restoreDeckFile } from '../../lib/deckStore';
-import { isTauri } from '../../lib/storage';
+import { flushState, isTauri, saveState } from '../../lib/storage';
 import { AudioSettings } from './AudioSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import { SoundSettings } from './SoundSettings';
@@ -24,7 +24,7 @@ export function SettingsPage() {
   const [msg, setMsg] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const [notifyMsg, setNotifyMsg] = useState<string | null>(null);
   /** An import that parsed fine and is waiting for the user's explicit OK. Nothing is applied before that. */
-  const [pendingImport, setPendingImport] = useState<({ state: AppState } & RestorableDecks) | null>(null);
+  const [pendingImport, setPendingImport] = useState<{ state: AppState; files: RestorableDecks['files'] } | null>(null);
   const set = (patch: Partial<Settings>) => update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
 
   const setLevel = (id: Level) => {
@@ -33,15 +33,22 @@ export function SettingsPage() {
   };
 
   const exportJson = async () => {
-    // The cards of own decks are in separate files; they go into the backup too.
-    const { files, failed } = await readAllDecks(LANG_IDS.filter((l) => state.progress[l]?.decks?.length));
-    const blob = new Blob([JSON.stringify(withDeckFiles(state, files), null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `learn-languages-progress-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    setMsg(failed.length ? { kind: 'error', text: `Progress exported, but the deck cards for ${langList(failed)} could not be read and are not in the file.` } : null);
+    try {
+      // The cards of own decks are in separate files; they go into the backup too.
+      const read = await readAllDecks(LANG_IDS.filter((l) => state.progress[l]?.decks?.length));
+      const { backup, missing } = withDeckFiles(state, read.files);
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `learn-languages-progress-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      const left = LANG_IDS.filter((l) => read.failed.includes(l) || missing.includes(l));
+      setMsg(left.length ? { kind: 'error', text: `Progress exported, but the deck cards for ${langList(left)} could not be read and are not in the file.` } : null);
+    } catch (e) {
+      console.error('Export failed', e);
+      setMsg({ kind: 'error', text: 'Export failed. Your progress was not changed.' });
+    }
   };
   const importJson = async (f: File) => {
     setPendingImport(null);
@@ -51,7 +58,13 @@ export function SettingsPage() {
     try { raw = JSON.parse(text); } catch { setMsg({ kind: 'error', text: 'Import failed: this is not a progress file from this app. Your current progress was not changed.' }); return; }
     try {
       const next = normalizeState(raw);
-      setPendingImport({ state: next, ...readDeckFiles(raw, next) });
+      const decks = readDeckFiles(raw, next);
+      if (decks.failed.length) {
+        // Restoring progress next to deck cards that cannot be used would make the app drop the schedules.
+        setMsg({ kind: 'error', text: `Import stopped: the deck cards for ${langList(decks.failed)} in this file could not be read. Your current progress was not changed.` });
+        return;
+      }
+      setPendingImport({ state: next, files: decks.files });
       setMsg(null);
     } catch (e) {
       setMsg({ kind: 'error', text: `Import failed: ${e instanceof Error ? e.message : 'unrecognized file.'} Your current progress was not changed.` });
@@ -59,18 +72,24 @@ export function SettingsPage() {
   };
   const applyImport = async () => {
     if (!pendingImport) return;
-    const { state: next, files, failed } = pendingImport;
+    const { state: next, files } = pendingImport;
     setPendingImport(null);
-    // Deck files first, so the progress never points at cards that are not there yet. A failure here must not stop the rest.
-    const lost = [...failed];
+    // Deck files first: if the app stops halfway, the old progress is left next to new cards, which only costs
+    // schedules the learner chose to replace. The other order would leave the backup's schedules next to old
+    // cards and the app would drop them. A failed deck write must not stop the rest.
+    const lost: LangId[] = [];
     for (const id of LANG_IDS) {
       const json = files[id];
       if (json === undefined) continue;
       try { await restoreDeckFile(id, json); } catch (e) { console.error('Could not restore decks', e); lost.push(id); }
     }
+    // Write the new progress now instead of waiting for the delayed save.
+    saveState(next);
+    const saved = flushState();
     update(() => next);
+    await saved;
     setMsg(lost.length
-      ? { kind: 'error', text: `Progress imported, but the deck cards for ${langList(lost)} could not be restored. Your decks are listed, but their cards may be missing.` }
+      ? { kind: 'error', text: `Progress imported, but the deck cards for ${langList(lost)} could not be restored. Schedules for those decks may be lost.` }
       : { kind: 'ok', text: 'Progress imported.' });
   };
   /** Number inputs: NaN/empty must never reach the saved settings. */

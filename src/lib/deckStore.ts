@@ -140,9 +140,12 @@ export async function readAllDecks(langs: readonly LangId[]): Promise<{ files: P
   return { files, failed };
 }
 
-/** Writes a deck file from a restored backup, then reloads it if that language is loaded. Throws if the write fails. */
+/** Writes a deck file from a restored backup (an unreadable file is set aside first), then reloads it if that language is loaded. Throws if the write fails. */
 export function restoreDeckFile(lang: LangId, json: string): Promise<void> {
   const run = async () => {
+    // A file that cannot be read is never overwritten: keep it under another name first.
+    const readable = await readRaw(lang).then((raw) => normalizeDeckContent(raw).ok, () => false);
+    if (!readable) await setAside(lang);
     await writeRaw(lang, json);
     if (snap.lang === lang && snap.status !== 'idle') void startLoad(lang);
   };
@@ -153,6 +156,11 @@ export function restoreDeckFile(lang: LangId, json: string): Promise<void> {
 
 /** Keeps the unreadable file under another name and starts with no cards (the deck list in progress stays). */
 export async function startOverDecks(lang: LangId): Promise<void> {
+  await setAside(lang);
+  await retryDecks(lang);
+}
+
+async function setAside(lang: LangId): Promise<void> {
   if (isTauri()) {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('decks_set_aside', { lang });
@@ -161,7 +169,6 @@ export async function startOverDecks(lang: LangId): Promise<void> {
     if (old !== null) localStorage.setItem(`${LOCAL_KEY(lang)}.unreadable-${Date.now()}`, old);
     localStorage.removeItem(LOCAL_KEY(lang));
   }
-  await retryDecks(lang);
 }
 
 /** For tests: forget everything loaded. */
