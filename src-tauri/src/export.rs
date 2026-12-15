@@ -19,7 +19,6 @@ fn safe_name(raw: Option<&str>) -> String {
     safe_name_ext(raw, "png", "poster")
 }
 
-/// Same for any extension: `fallback` is the name when nothing usable is left.
 fn safe_name_ext(raw: Option<&str>, ext: &str, fallback: &str) -> String {
     let cleaned: String = raw
         .unwrap_or("")
@@ -32,7 +31,6 @@ fn safe_name_ext(raw: Option<&str>, ext: &str, fallback: &str) -> String {
     if stem.is_empty() { format!("{fallback}.{ext}") } else { format!("{stem}.{ext}") }
 }
 
-/// Asks where to save with the native dialog and writes `bytes` there. None if the user cancelled.
 async fn save_with_dialog(window: &WebviewWindow, title: &str, name: &str, kind: &str, ext: &str, bytes: &[u8]) -> Result<Option<String>, String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     window
@@ -70,7 +68,6 @@ pub async fn save_png(window: WebviewWindow, request: Request<'_>) -> Result<Opt
 }
 
 /// Opens the Save dialog and writes the progress backup. Returns the saved path, or None if the user cancelled.
-/// The path comes only from the dialog; the page sends the JSON text and a suggested name.
 #[tauri::command]
 pub async fn save_json(window: WebviewWindow, request: Request<'_>) -> Result<Option<String>, String> {
     let InvokeBody::Raw(bytes) = request.body() else {
@@ -83,7 +80,6 @@ pub async fn save_json(window: WebviewWindow, request: Request<'_>) -> Result<Op
     save_with_dialog(&window, "Export progress", &name, "JSON file", "json", bytes).await
 }
 
-/// Whether the bytes are a JSON object of a sane size (checked without building the value).
 fn is_json_object(bytes: &[u8]) -> bool {
     bytes.len() <= MAX_JSON_BYTES
         && bytes.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{')

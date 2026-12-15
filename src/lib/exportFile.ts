@@ -3,7 +3,6 @@ import { isTauri } from './env';
 /** Where a saved file went: its name, or null when the learner cancelled the Save dialog. */
 export type SavedFile = { name: string } | null;
 
-/** The file name at the end of a path (either kind of slash). */
 const baseName = (path: string): string => path.split(/[\\/]/).pop() || path;
 
 /**

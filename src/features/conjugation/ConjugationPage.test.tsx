@@ -39,7 +39,6 @@ vi.mock('./engines', async (importOriginal) => {
   return {
     loadEngine: (...args: Parameters<typeof real.loadEngine>) =>
       (engines.fail ? Promise.reject(new Error('offline'))
-        // A custom Korean word list gets its own real engine, because loadEngine caches one per language.
         : store.koVocab && args[0] === 'ko' ? import('../../languages/ko/conjugation/engine').then((m) => m.buildKoEngine(store.koVocab!))
         : real.loadEngine(...args)),
   };

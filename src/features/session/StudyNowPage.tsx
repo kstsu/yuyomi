@@ -47,17 +47,16 @@ export function StudyNowPage() {
 function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }) {
   const { state, nav } = useApp();
   const { lang, progress } = useLang();
-  // Fixed when the page opens: a page left open past midnight must not move this session into the new day.
-  const [key] = useState(() => sessionKey(lang.id, dayKey()));
+  const [keyAtOpen] = useState(() => sessionKey(lang.id, dayKey()));
   const [session, dispatch] = useReducer(sessionReducer, null, (): SessionState => {
-    const saved = recalledSession(key);
+    const saved = recalledSession(keyAtOpen);
     if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study);
     if (saved.step !== 'cards') return saved;
     const q = buildQueue(study.decks, 'all', progress, state.settings.level, state.settings.newPerDay);
     // The cards already done count towards the session's size, so coming back does not start a second full round.
     return sessionReducer(saved, { type: 'refreshCards', plan: planCards(q.due, q.newCards, Math.max(0, SESSION_CARD_CAP - saved.run.rated)) });
   });
-  useEffect(() => { rememberSession(key, session); }, [key, session]);
+  useEffect(() => { rememberSession(keyAtOpen, session); }, [keyAtOpen, session]);
   const { probe } = useAudioProbe();
 
   return (
