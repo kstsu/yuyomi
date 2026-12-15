@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { HelloData, MiniCard, Requester } from '../lib/miniProtocol';
+
+vi.mock('../lib/sounds', () => ({ playSound: vi.fn(), setSoundConfig: vi.fn() }));
+vi.mock('./speech', () => ({ configureSpeech: vi.fn(), say: vi.fn(() => Promise.resolve(null)) }));
+vi.mock('./native', () => ({ miniClose: vi.fn(), openMain: vi.fn() }));
+
+import { QuickReview } from './QuickReview';
+
+const card = (n: number): MiniCard => ({
+  id: `v:v5-${n}`, front: `front ${n}`, word: `word ${n}`, reading: `reading ${n}`, meaning: `meaning ${n}`, speak: `word ${n}`,
+  due: '2026-12-14T00:00:00.000Z', intervals: { 1: '1m', 2: '10m', 3: '3d', 4: '9d' },
+});
+
+const hello: HelloData = {
+  lang: 'ja', ttsLocale: 'ja-JP', dueTotal: 2, due: [card(1), card(2)],
+  settings: { audioSource: 'system', voices: {}, sounds: false, soundVolume: 0.5 },
+};
+
+function open() {
+  const requester: Requester = {
+    request: vi.fn((body: { kind: string }) => Promise.resolve(body.kind === 'hello' ? hello : { intervals: hello.due[0].intervals })) as unknown as Requester['request'],
+    dispose: vi.fn(),
+  };
+  render(<QuickReview connect={() => Promise.resolve(requester)} />);
+  return screen.findByRole('button', { name: /Show answer/ });
+}
+
+afterEach(cleanup);
+
+describe('Quick review keyboard focus', () => {
+  it('focuses Show answer when the window opens', async () => {
+    const show = await open();
+    expect(document.activeElement).toBe(show);
+  });
+
+  it('moves focus to the first grade button once the answer is shown', async () => {
+    const show = await open();
+    fireEvent.click(show);
+    const again = await screen.findByRole('button', { name: /Again/ });
+    expect(document.activeElement).toBe(again);
+  });
+
+  it('focuses Show answer again on the next card after a rating', async () => {
+    fireEvent.click(await open());
+    fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
+    const show = await screen.findByRole('button', { name: /Show answer/ });
+    expect(document.activeElement).toBe(show);
+  });
+
+  it('keeps the grade intervals inside a live region so they are announced', async () => {
+    fireEvent.click(await open());
+    const group = await screen.findByRole('group', { name: 'How well did you remember it?' });
+    expect(group.closest('[aria-live="polite"]')).not.toBeNull();
+  });
+});
