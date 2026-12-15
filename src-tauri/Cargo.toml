@@ -38,6 +38,10 @@ url = "2"
 rusqlite = { version = "0.44", default-features = false, features = ["bundled", "hooks", "limits"] }
 ruzstd = "0.9"
 tempfile = "3"
+# src/anki.rs reads the .apkg's zip directory itself and unpacks the one collection entry with these. Both are
+# already in the tree through zip (same backend as zip's "deflate" feature), so no new crate is downloaded.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+crc32fast = "1"
 
 # Win32 calls for the desktop features (clipboard + simulated copy for look-up, the foreground window's
 # class so look-up never sends Ctrl+C to a terminal, idle time and the "busy/presentation" state for study
