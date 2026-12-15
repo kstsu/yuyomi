@@ -8,6 +8,8 @@
 //! An .apkg is untrusted input, so:
 //! - sizes are capped before anything is read (the file, the zip's central directory and entry count, and the
 //!   unpacked collection, counted while it is unpacked, so a zip bomb stops at the limit);
+//! - the zip directory is read here, in one pass with fixed memory, from the single end record that ends the file
+//!   (the zip crate is not used for this: it can fall back to other end records than the one that was checked);
 //! - only the collection entry is unpacked, by its fixed name, into a fresh private temp folder that is deleted
 //!   afterwards (SQLite needs a file; entry names from the zip are never used as paths, so there is no traversal);
 //! - SQLite opens the copy with defensive settings: no triggers or views, untrusted schema, size limits, and a
@@ -172,15 +174,6 @@ impl From<rusqlite::Error> for ImportError {
     }
 }
 
-impl From<zip::result::ZipError> for ImportError {
-    fn from(e: zip::result::ZipError) -> Self {
-        match e {
-            zip::result::ZipError::Io(io) => Self::Io(io),
-            other => Self::Damaged(other.to_string()),
-        }
-    }
-}
-
 // ---- the command -------------------------------------------------------------------------------
 
 /// Opens the Open dialog and reads the picked file. Returns None when the learner cancels.
@@ -279,32 +272,18 @@ pub fn parse_apkg(path: &Path, limits: Limits, deadline: Instant) -> Result<Anki
     if len > limits.max_file_bytes {
         return Err(ImportError::FileTooLarge { limit_mb: limits.max_file_bytes / (1024 * 1024) });
     }
-    check_central_directory(&mut file, len, limits)?;
-    file.seek(SeekFrom::Start(0))?;
-    let mut archive = zip::ZipArchive::new(io::BufReader::new(file)).map_err(|e| match e {
-        zip::result::ZipError::InvalidArchive(_) | zip::result::ZipError::UnsupportedArchive(_) => ImportError::NotAPackage,
-        other => other.into(),
-    })?;
-    if archive.len() as u64 > limits.max_entries {
-        return Err(ImportError::TooManyFiles);
+    let directory = read_directory(&mut file, len, limits, deadline)?;
+    let (format, collection) = directory.collection.ok_or(ImportError::NoCollection)?;
+    if collection.size > limits.max_collection_bytes {
+        return Err(ImportError::CollectionTooLarge);
     }
-    let (entry_name, format) = COLLECTIONS
-        .iter()
-        .find(|(n, _)| archive.file_names().any(|f| f == *n))
-        .copied()
-        .ok_or(ImportError::NoCollection)?;
-    // Media files are stored under numeric names ("0", "1", ...).
-    let has_media = archive.file_names().any(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
 
     // The folder (and everything SQLite puts in it) is deleted when `dir` goes out of scope, after the
-    // connection inside read_collection has been closed.
+    // connection inside read_collection has been closed. That includes every early return below.
     let dir = tempfile::Builder::new().prefix("kotoba-import-").tempdir()?;
     let db_path = dir.path().join("collection.db");
     {
-        let mut entry = archive.by_name(entry_name)?;
-        if entry.size() > limits.max_collection_bytes {
-            return Err(ImportError::CollectionTooLarge);
-        }
+        let mut entry = open_entry(&mut file, &collection, directory.start)?;
         let mut out = io::BufWriter::new(std::fs::File::create(&db_path)?);
         if format == Format::Anki21b {
             let mut decoder = ruzstd::decoding::StreamingDecoder::new_with_max_window_size(&mut entry, MAX_ZSTD_WINDOW)
@@ -319,7 +298,7 @@ pub fn parse_apkg(path: &Path, limits: Limits, deadline: Instant) -> Result<Anki
         out.flush()?;
     }
     let mut deck = read_collection(&db_path, limits.max_cards, deadline)?;
-    deck.has_media = has_media;
+    deck.has_media = directory.has_media;
     deck.format = format;
     drop(dir);
     Ok(deck)
@@ -347,11 +326,31 @@ pub fn copy_limited<R: Read, W: Write>(r: &mut R, w: &mut W, limit: u64, deadlin
     }
 }
 
+// ---- the zip container -------------------------------------------------------------------------
+//
+// The zip directory is read here, not by the zip crate. The crate tries every end record in the file, from the
+// last one back, until one loads, and it allocates for the entry count a record declares before reading any entry.
+// So a check of the last record (or of any record we pick) can never be sure to match what the crate loads. Here
+// there is one parser: exactly one end record is accepted, the one whose comment ends the file; the directory it
+// points to must end exactly where the end records start; and the directory is streamed with fixed memory.
+
 const EOCD_SIG: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
 const ZIP64_LOCATOR_SIG: [u8; 4] = [0x50, 0x4b, 0x06, 0x07];
 const ZIP64_EOCD_SIG: [u8; 4] = [0x50, 0x4b, 0x06, 0x06];
+const CENTRAL_SIG: [u8; 4] = [0x50, 0x4b, 0x01, 0x02];
+const LOCAL_SIG: [u8; 4] = [0x50, 0x4b, 0x03, 0x04];
 const EOCD_LEN: u64 = 22;
+const ZIP64_LOCATOR_LEN: u64 = 20;
+const ZIP64_EOCD_LEN: u64 = 56;
+const CENTRAL_LEN: usize = 46;
+const LOCAL_LEN: u64 = 30;
 const MAX_COMMENT: u64 = 0xFFFF;
+const ZIP64_EXTRA_ID: u16 = 0x0001;
+/// A 32-bit size or offset of 0xFFFFFFFF (or a 16-bit count of 0xFFFF) means "see the zip64 record".
+const U16_MARK: u64 = 0xFFFF;
+const U32_MARK: u64 = 0xFFFF_FFFF;
+/// The deadline is checked every this many directory entries.
+const DEADLINE_EVERY: u64 = 1024;
 
 fn u16_at(b: &[u8], i: usize) -> u64 {
     u64::from(u16::from_le_bytes([b[i], b[i + 1]]))
@@ -365,42 +364,228 @@ fn u64_at(b: &[u8], i: usize) -> u64 {
     u64::from_le_bytes(a)
 }
 
-/// Reads the zip's end records and refuses archives whose central directory is huge before the zip library
-/// loads it into memory (a small file can declare millions of entries).
-pub fn check_central_directory<R: Read + Seek>(r: &mut R, len: u64, limits: Limits) -> Result<(), ImportError> {
+/// What an end record says about the central directory.
+#[derive(Debug, PartialEq, Eq)]
+struct EndRecord {
+    entries: u64,
+    dir_bytes: u64,
+    dir_offset: u64,
+    /// Where the end records start: the directory must end exactly here.
+    dir_end: u64,
+}
+
+/// One entry, as the central directory describes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ZipEntry {
+    header_offset: u64,
+    compressed_size: u64,
+    size: u64,
+    method: u16,
+    flags: u16,
+    crc32: u32,
+}
+
+/// What the import needs from a package's central directory.
+#[derive(Debug)]
+struct Directory {
+    /// Where the directory starts; the data of every entry lies before it.
+    start: u64,
+    /// The package has media files (stored under numeric names: "0", "1", ...).
+    has_media: bool,
+    /// The best collection file in the package (see COLLECTIONS).
+    collection: Option<(Format, ZipEntry)>,
+}
+
+/// A read that runs out of data means the zip's structure is wrong, not that the disk failed.
+fn read_zip(r: &mut impl Read, buf: &mut [u8]) -> Result<(), ImportError> {
+    r.read_exact(buf).map_err(|e| match e.kind() {
+        io::ErrorKind::UnexpectedEof => ImportError::NotAPackage,
+        _ => ImportError::Io(e),
+    })
+}
+
+/// Finds the one end record kotoba accepts: the last signature whose comment reaches exactly the end of the file.
+/// There is no fallback to another record; if this one is wrong, the file is refused.
+fn read_end_record<R: Read + Seek>(r: &mut R, len: u64) -> Result<EndRecord, ImportError> {
     if len < EOCD_LEN {
         return Err(ImportError::NotAPackage);
     }
     let tail_len = len.min(EOCD_LEN + MAX_COMMENT);
-    r.seek(SeekFrom::Start(len - tail_len))?;
+    let tail_start = len - tail_len;
+    r.seek(SeekFrom::Start(tail_start))?;
     let mut tail = vec![0u8; tail_len as usize];
-    r.read_exact(&mut tail)?;
+    read_zip(r, &mut tail)?;
     let last = tail.len() - EOCD_LEN as usize;
-    let at = (0..=last).rev().find(|&i| tail[i..i + 4] == EOCD_SIG).ok_or(ImportError::NotAPackage)?;
-    let mut entries = u16_at(&tail, at + 10);
-    let mut dir_bytes = u32_at(&tail, at + 12);
-    if entries == 0xFFFF || dir_bytes == 0xFFFF_FFFF || u32_at(&tail, at + 16) == 0xFFFF_FFFF {
-        // Zip64: the real numbers are in the zip64 end record, found through the locator just before.
-        if at < 20 || tail[at - 20..at - 16] != ZIP64_LOCATOR_SIG {
-            return Err(ImportError::NotAPackage);
+    let at = (0..=last)
+        .rev()
+        .find(|&i| tail[i..i + 4] == EOCD_SIG && i as u64 + EOCD_LEN + u16_at(&tail, i + 20) == tail_len)
+        .ok_or(ImportError::NotAPackage)?;
+    let eocd_at = tail_start + at as u64;
+    let (disk, dir_disk) = (u16_at(&tail, at + 4), u16_at(&tail, at + 6));
+    let (disk_entries, entries) = (u16_at(&tail, at + 8), u16_at(&tail, at + 10));
+    let (dir_bytes, dir_offset) = (u32_at(&tail, at + 12), u32_at(&tail, at + 16));
+    let marked = entries == U16_MARK || disk_entries == U16_MARK || dir_bytes == U32_MARK || dir_offset == U32_MARK;
+
+    // Zip64: the real numbers are in the zip64 end record, found through the locator right before this record.
+    // Without a locator the record is read as is (a plain zip may hold exactly 65,535 entries).
+    let mut locator = [0u8; ZIP64_LOCATOR_LEN as usize];
+    let zip64 = marked && eocd_at >= ZIP64_LOCATOR_LEN && {
+        r.seek(SeekFrom::Start(eocd_at - ZIP64_LOCATOR_LEN))?;
+        read_zip(r, &mut locator)?;
+        locator[..4] == ZIP64_LOCATOR_SIG
+    };
+    if !zip64 {
+        if disk != dir_disk || disk_entries != entries {
+            return Err(ImportError::NotAPackage); // split across disks
         }
-        let record_at = u64_at(&tail, at - 20 + 8);
-        if record_at.checked_add(56).is_none_or(|end| end > len) {
-            return Err(ImportError::NotAPackage);
-        }
-        r.seek(SeekFrom::Start(record_at))?;
-        let mut rec = [0u8; 56];
-        r.read_exact(&mut rec)?;
-        if rec[..4] != ZIP64_EOCD_SIG {
-            return Err(ImportError::NotAPackage);
-        }
-        entries = u64_at(&rec, 32);
-        dir_bytes = u64_at(&rec, 40);
+        return Ok(EndRecord { entries, dir_bytes, dir_offset, dir_end: eocd_at });
     }
-    if entries > limits.max_entries || dir_bytes > limits.max_directory_bytes || dir_bytes > len {
+    let locator_at = eocd_at - ZIP64_LOCATOR_LEN;
+    let record_at = u64_at(&locator, 8);
+    if u32_at(&locator, 16) > 1 || record_at.checked_add(ZIP64_EOCD_LEN).is_none_or(|end| end > locator_at) {
+        return Err(ImportError::NotAPackage);
+    }
+    r.seek(SeekFrom::Start(record_at))?;
+    let mut rec = [0u8; ZIP64_EOCD_LEN as usize];
+    read_zip(r, &mut rec)?;
+    // The record (with any extensible data) must end where the locator starts.
+    let record_end = record_at.checked_add(12).and_then(|n| n.checked_add(u64_at(&rec, 4)));
+    if rec[..4] != ZIP64_EOCD_SIG || record_end != Some(locator_at) {
+        return Err(ImportError::NotAPackage);
+    }
+    if u32_at(&rec, 16) != u32_at(&rec, 20) || u64_at(&rec, 24) != u64_at(&rec, 32) {
+        return Err(ImportError::NotAPackage); // split across disks
+    }
+    Ok(EndRecord { entries: u64_at(&rec, 32), dir_bytes: u64_at(&rec, 40), dir_offset: u64_at(&rec, 48), dir_end: record_at })
+}
+
+/// Reads the central directory in one pass with fixed memory (one entry at a time, names and extra fields at most
+/// 64 KB each), after refusing a directory over the limits. Only the end record found by `read_end_record` is used,
+/// and the directory must fill exactly the space between its stated offset and the end records, so the limits apply
+/// to every byte that is read.
+fn read_directory<R: Read + Seek>(r: &mut R, len: u64, limits: Limits, deadline: Instant) -> Result<Directory, ImportError> {
+    let end = read_end_record(r, len)?;
+    if end.entries > limits.max_entries || end.dir_bytes > limits.max_directory_bytes || end.dir_bytes > len {
         return Err(ImportError::TooManyFiles);
     }
-    Ok(())
+    if end.dir_offset.checked_add(end.dir_bytes) != Some(end.dir_end) {
+        return Err(ImportError::NotAPackage);
+    }
+    r.seek(SeekFrom::Start(end.dir_offset))?;
+    let mut dir = io::BufReader::new(r.take(end.dir_bytes));
+    let mut header = [0u8; CENTRAL_LEN];
+    let (mut name, mut extra, mut comment) = (Vec::new(), Vec::new(), Vec::new());
+    let mut found: Option<(usize, ZipEntry)> = None;
+    let mut has_media = false;
+    for n in 0..end.entries {
+        if n % DEADLINE_EVERY == 0 && Instant::now() >= deadline {
+            return Err(ImportError::TimedOut);
+        }
+        read_zip(&mut dir, &mut header)?;
+        if header[..4] != CENTRAL_SIG {
+            return Err(ImportError::NotAPackage);
+        }
+        for (buf, at) in [(&mut name, 28), (&mut extra, 30), (&mut comment, 32)] {
+            buf.resize(u16_at(&header, at) as usize, 0);
+            read_zip(&mut dir, buf)?;
+        }
+        has_media |= !name.is_empty() && name.iter().all(u8::is_ascii_digit);
+        // Best name first; the same name twice keeps the later entry (as the zip crate did).
+        if let Some(rank) = COLLECTIONS.iter().position(|(n, _)| n.as_bytes() == name.as_slice()) {
+            if found.is_none_or(|(best, _)| rank <= best) {
+                found = Some((rank, central_entry(&header, &extra)?));
+            }
+        }
+    }
+    Ok(Directory {
+        start: end.dir_offset,
+        has_media,
+        collection: found.map(|(rank, entry)| (COLLECTIONS[rank].1, entry)),
+    })
+}
+
+/// The sizes and offset of a central directory entry, taking 0xFFFFFFFF values from its zip64 extra field.
+fn central_entry(header: &[u8; CENTRAL_LEN], extra: &[u8]) -> Result<ZipEntry, ImportError> {
+    let mut entry = ZipEntry {
+        header_offset: u32_at(header, 42),
+        compressed_size: u32_at(header, 20),
+        size: u32_at(header, 24),
+        method: u16_at(header, 10) as u16,
+        flags: u16_at(header, 8) as u16,
+        crc32: u32_at(header, 16) as u32,
+    };
+    if ![entry.size, entry.compressed_size, entry.header_offset].contains(&U32_MARK) {
+        return Ok(entry);
+    }
+    // In the zip64 field the values appear in this order, and only for the fields that are marked.
+    let mut values = zip64_extra(extra).ok_or(ImportError::NotAPackage)?.as_chunks::<8>().0.iter().map(|&c| u64::from_le_bytes(c));
+    for field in [&mut entry.size, &mut entry.compressed_size, &mut entry.header_offset] {
+        if *field == U32_MARK {
+            *field = values.next().ok_or(ImportError::NotAPackage)?;
+        }
+    }
+    Ok(entry)
+}
+
+/// The data of the zip64 field in an entry's extra fields, if there is one and the fields are well formed.
+fn zip64_extra(mut extra: &[u8]) -> Option<&[u8]> {
+    while extra.len() >= 4 {
+        let size = u16_at(extra, 2) as usize;
+        let data = extra.get(4..4 + size)?;
+        if u16_at(extra, 0) == u64::from(ZIP64_EXTRA_ID) {
+            return Some(data);
+        }
+        extra = &extra[4 + size..];
+    }
+    None
+}
+
+/// The unpacked data of one entry (stored or deflated, the methods Anki uses), with its CRC-32 checked at the end.
+fn open_entry<'a, R: Read + Seek>(r: &'a mut R, entry: &ZipEntry, dir_start: u64) -> Result<impl Read + 'a, ImportError> {
+    let damaged = |what: &str| ImportError::Damaged(format!("collection entry: {what}"));
+    if entry.flags & 1 != 0 {
+        return Err(damaged("encrypted"));
+    }
+    let before_dir = |end: Option<u64>| end.is_some_and(|e| e <= dir_start);
+    if !before_dir(entry.header_offset.checked_add(LOCAL_LEN)) {
+        return Err(damaged("local header outside the data"));
+    }
+    r.seek(SeekFrom::Start(entry.header_offset))?;
+    let mut local = [0u8; LOCAL_LEN as usize];
+    r.read_exact(&mut local)?;
+    if local[..4] != LOCAL_SIG {
+        return Err(damaged("no local header"));
+    }
+    let data_start = entry.header_offset + LOCAL_LEN + u16_at(&local, 26) + u16_at(&local, 28);
+    if !before_dir(data_start.checked_add(entry.compressed_size)) {
+        return Err(damaged("data runs into the directory"));
+    }
+    r.seek(SeekFrom::Start(data_start))?;
+    let raw = io::BufReader::new(r.take(entry.compressed_size));
+    let data: Box<dyn Read + 'a> = match entry.method {
+        0 => Box::new(raw),
+        8 => Box::new(flate2::bufread::DeflateDecoder::new(raw)),
+        m => return Err(damaged(&format!("compression method {m}"))),
+    };
+    Ok(Checksummed { inner: data, crc: crc32fast::Hasher::new(), expected: entry.crc32 })
+}
+
+/// Passes data through and fails at the end if its CRC-32 is not the expected one.
+struct Checksummed<R> {
+    inner: R,
+    crc: crc32fast::Hasher,
+    expected: u32,
+}
+
+impl<R: Read> Read for Checksummed<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        if n == 0 && !buf.is_empty() && self.crc.clone().finalize() != self.expected {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "the collection's checksum does not match"));
+        }
+        self.crc.update(&buf[..n]);
+        Ok(n)
+    }
 }
 
 /// Opens the unpacked collection with SQLite's settings for untrusted database files and reads the notes.
@@ -805,44 +990,200 @@ mod tests {
         v
     }
 
+    /// A zip64 end record (no extensible data) and its locator, for a directory of `entries` at `dir_offset`.
+    fn zip64_end(record_at: u64, entries: u64, dir_bytes: u64, dir_offset: u64) -> Vec<u8> {
+        let mut v = ZIP64_EOCD_SIG.to_vec();
+        v.extend_from_slice(&44u64.to_le_bytes()); // record size after this field
+        v.extend_from_slice(&[45, 0, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // versions, disk numbers
+        for n in [entries, entries, dir_bytes, dir_offset] {
+            v.extend_from_slice(&n.to_le_bytes());
+        }
+        v.extend_from_slice(&ZIP64_LOCATOR_SIG);
+        v.extend_from_slice(&0u32.to_le_bytes());
+        v.extend_from_slice(&record_at.to_le_bytes());
+        v.extend_from_slice(&1u32.to_le_bytes());
+        v.extend(eocd(0xFFFF, 0xFFFF_FFFF, 0xFFFF_FFFF));
+        v
+    }
+
+    /// A zip built by hand with stored entries, so tests control every field. With `zip64`, the directory entries
+    /// mark their sizes and offset and carry them in a zip64 extra field, and the end uses zip64 records.
+    fn raw_zip(entries: &[(&str, &[u8])], zip64: bool) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut central = Vec::new();
+        for (name, data) in entries {
+            let offset = out.len() as u64;
+            let (crc, size) = (crc32fast::hash(data), data.len() as u32);
+            out.extend_from_slice(&LOCAL_SIG);
+            out.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // version, flags, stored, time, date
+            for n in [crc, size, size] {
+                out.extend_from_slice(&n.to_le_bytes());
+            }
+            out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(name.as_bytes());
+            out.extend_from_slice(data);
+
+            let mut extra = Vec::new();
+            let (size_field, offset_field) = if zip64 {
+                extra.extend_from_slice(&[1, 0, 24, 0]);
+                for n in [u64::from(size), u64::from(size), offset] {
+                    extra.extend_from_slice(&n.to_le_bytes());
+                }
+                (u32::MAX, u32::MAX)
+            } else {
+                (size, offset as u32)
+            };
+            central.extend_from_slice(&CENTRAL_SIG);
+            central.extend_from_slice(&[45, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // versions, flags, stored, time, date
+            for n in [crc, size_field, size_field] {
+                central.extend_from_slice(&n.to_le_bytes());
+            }
+            for n in [name.len() as u16, extra.len() as u16, 0, 0, 0] {
+                central.extend_from_slice(&n.to_le_bytes());
+            }
+            central.extend_from_slice(&0u32.to_le_bytes()); // external attributes
+            central.extend_from_slice(&offset_field.to_le_bytes());
+            central.extend_from_slice(name.as_bytes());
+            central.extend_from_slice(&extra);
+        }
+        let (dir_offset, dir_bytes) = (out.len() as u64, central.len() as u64);
+        out.extend(central);
+        if zip64 {
+            let record_at = out.len() as u64;
+            out.extend(zip64_end(record_at, entries.len() as u64, dir_bytes, dir_offset));
+        } else {
+            out.extend(eocd(entries.len() as u16, dir_bytes as u32, dir_offset as u32));
+        }
+        out
+    }
+
+    /// Where a raw_zip's (plain) directory starts, read from its end record.
+    fn dir_offset_of(bytes: &[u8]) -> usize {
+        u32_at(bytes, bytes.len() - EOCD_LEN as usize + 16) as usize
+    }
+
+    fn write_apkg(dir: &Path, bytes: &[u8]) -> PathBuf {
+        let p = dir.join("deck.apkg");
+        std::fs::write(&p, bytes).unwrap();
+        p
+    }
+
+    /// Appends an end record that the zip crate refuses (its directory would start after it), which made the crate
+    /// fall back to the package's real, earlier end record, while kotoba's old check read only this last one.
+    fn append_bad_last_record(bytes: &mut Vec<u8>) {
+        let after_it = (bytes.len() as u64 + EOCD_LEN) as u32;
+        bytes.extend(eocd(1, 0, after_it));
+    }
+
     #[test]
     fn central_directory_with_too_many_entries_is_refused() {
-        let limits = Limits { max_entries: 10, ..Limits::DEFAULT };
-        let ok = eocd(10, 0, 0);
-        assert!(check_central_directory(&mut Cursor::new(&ok), ok.len() as u64, limits).is_ok());
-        let many = eocd(11, 0, 0);
-        assert!(matches!(check_central_directory(&mut Cursor::new(&many), many.len() as u64, limits), Err(ImportError::TooManyFiles)));
+        let limits = Limits { max_entries: 2, ..Limits::DEFAULT };
+        let two = raw_zip(&[("a", b"1"), ("b", b"2")], false);
+        assert!(read_directory(&mut Cursor::new(&two), two.len() as u64, limits, far()).is_ok());
+        let three = raw_zip(&[("a", b"1"), ("b", b"2"), ("c", b"3")], false);
+        let r = read_directory(&mut Cursor::new(&three), three.len() as u64, limits, far());
+        assert!(matches!(r, Err(ImportError::TooManyFiles)));
+    }
+
+    #[test]
+    fn central_directory_over_the_byte_limit_is_refused() {
+        let bytes = raw_zip(&[("a-rather-long-file-name", b"1")], false);
+        let limits = Limits { max_directory_bytes: 60, ..Limits::DEFAULT };
+        let r = read_directory(&mut Cursor::new(&bytes), bytes.len() as u64, limits, far());
+        assert!(matches!(r, Err(ImportError::TooManyFiles)));
     }
 
     #[test]
     fn central_directory_larger_than_the_file_is_refused() {
         let mut bytes = vec![0u8; 100];
         bytes.extend(eocd(1, 5000, 0));
-        assert!(matches!(check_central_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT), Err(ImportError::TooManyFiles)));
+        let r = read_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT, far());
+        assert!(matches!(r, Err(ImportError::TooManyFiles)));
     }
 
     #[test]
     fn zip64_end_record_is_checked() {
-        // Zip64 record claiming a million entries, then its locator, then a classic record pointing to zip64.
-        let mut bytes = ZIP64_EOCD_SIG.to_vec();
-        bytes.extend_from_slice(&[0u8; 28]);
-        bytes.extend_from_slice(&1_000_000u64.to_le_bytes());
-        bytes.extend_from_slice(&0u64.to_le_bytes());
-        bytes.extend_from_slice(&[0u8; 8]);
-        assert_eq!(bytes.len(), 56);
-        bytes.extend_from_slice(&ZIP64_LOCATOR_SIG);
-        bytes.extend_from_slice(&[0u8; 4]);
-        bytes.extend_from_slice(&0u64.to_le_bytes());
-        bytes.extend_from_slice(&[0u8; 4]);
-        bytes.extend(eocd(0xFFFF, 0xFFFF_FFFF, 0xFFFF_FFFF));
-        assert!(matches!(check_central_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT), Err(ImportError::TooManyFiles)));
+        // A zip64 record claiming a million entries, its locator, then a plain record pointing to them.
+        let bytes = zip64_end(0, 1_000_000, 0, 0);
+        let r = read_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT, far());
+        assert!(matches!(r, Err(ImportError::TooManyFiles)));
     }
 
     #[test]
     fn files_without_an_end_record_are_not_packages() {
         let junk = vec![7u8; 500];
-        assert!(matches!(check_central_directory(&mut Cursor::new(&junk), 500, Limits::DEFAULT), Err(ImportError::NotAPackage)));
-        assert!(matches!(check_central_directory(&mut Cursor::new(&[1u8; 3]), 3, Limits::DEFAULT), Err(ImportError::NotAPackage)));
+        assert!(matches!(read_directory(&mut Cursor::new(&junk), 500, Limits::DEFAULT, far()), Err(ImportError::NotAPackage)));
+        assert!(matches!(read_directory(&mut Cursor::new(&[1u8; 3]), 3, Limits::DEFAULT, far()), Err(ImportError::NotAPackage)));
+    }
+
+    #[test]
+    fn a_directory_that_does_not_end_at_the_end_record_is_refused() {
+        // Every byte the limits allowed must be the directory: no gap and no overlap before the end record.
+        let mut bytes = raw_zip(&[("a", b"1")], false);
+        let size_at = bytes.len() - EOCD_LEN as usize + 12;
+        bytes[size_at] -= 1;
+        let r = read_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT, far());
+        assert!(matches!(r, Err(ImportError::NotAPackage)));
+    }
+
+    #[test]
+    fn an_earlier_end_record_is_never_used() {
+        // Before the fix, the zip crate fell back to the real record and loaded a directory the check never saw
+        // (here over the byte limit; in an attack, millions of entries declared by a zip64 record).
+        let dir = tempfile::tempdir().unwrap();
+        let mut bytes = raw_zip(&[("collection.anki2", &collection(&["a\u{1f}b"])), ("media", b"{}")], false);
+        append_bad_last_record(&mut bytes);
+        let limits = Limits { max_directory_bytes: 64, ..Limits::DEFAULT };
+        assert!(matches!(parse_apkg(&write_apkg(dir.path(), &bytes), limits, far()), Err(ImportError::NotAPackage)));
+    }
+
+    #[test]
+    fn an_earlier_zip64_end_record_is_never_used() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut bytes = raw_zip(&[("collection.anki2", &collection(&["a\u{1f}b"])), ("media", b"{}")], true);
+        append_bad_last_record(&mut bytes);
+        let limits = Limits { max_directory_bytes: 64, ..Limits::DEFAULT };
+        assert!(matches!(parse_apkg(&write_apkg(dir.path(), &bytes), limits, far()), Err(ImportError::NotAPackage)));
+    }
+
+    #[test]
+    fn reads_plain_and_zip64_packages_built_by_hand() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = collection(&["猫\u{1f}cat"]);
+        for zip64 in [false, true] {
+            let bytes = raw_zip(&[("collection.anki2", &db), ("7", b"media")], zip64);
+            // The zip crate reads these too, so the hand-built files are valid zips.
+            assert_eq!(zip::ZipArchive::new(Cursor::new(&bytes)).unwrap().len(), 2);
+            let deck = parse_apkg(&write_apkg(dir.path(), &bytes), Limits::DEFAULT, far()).unwrap();
+            assert_eq!(deck.cards, vec![ImportedCard { front: "猫".into(), back: "cat".into() }]);
+            assert!(deck.has_media);
+        }
+    }
+
+    #[test]
+    fn a_collection_with_a_wrong_checksum_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut bytes = raw_zip(&[("collection.anki2", &collection(&["a\u{1f}b"]))], false);
+        bytes[(LOCAL_LEN as usize) + "collection.anki2".len() + 100] ^= 0xFF;
+        let r = parse_apkg(&write_apkg(dir.path(), &bytes), Limits::DEFAULT, far());
+        assert!(matches!(r, Err(ImportError::Io(e)) if e.kind() == io::ErrorKind::InvalidData));
+    }
+
+    #[test]
+    fn an_encrypted_collection_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut bytes = raw_zip(&[("collection.anki2", &collection(&["a\u{1f}b"]))], false);
+        let flags_at = dir_offset_of(&bytes) + 8;
+        bytes[flags_at] |= 1;
+        assert!(matches!(parse_apkg(&write_apkg(dir.path(), &bytes), Limits::DEFAULT, far()), Err(ImportError::Damaged(_))));
+    }
+
+    #[test]
+    fn reading_the_directory_stops_after_the_deadline() {
+        let bytes = raw_zip(&[("a", b"1")], false);
+        let r = read_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT, Instant::now());
+        assert!(matches!(r, Err(ImportError::TimedOut)));
     }
 
     // ---- whole packages
