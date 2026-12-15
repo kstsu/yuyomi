@@ -282,7 +282,6 @@ pub fn parse_apkg(path: &Path, limits: Limits, deadline: Instant) -> Result<Anki
     read_package(&mut file, &directory, limits, deadline, &std::env::temp_dir())
 }
 
-/// Unpacks the package's collection into a fresh private folder inside `temp_parent` and reads its notes.
 fn read_package<R: Read + Seek>(
     r: &mut R,
     directory: &Directory,
@@ -295,8 +294,6 @@ fn read_package<R: Read + Seek>(
         return Err(ImportError::CollectionTooLarge);
     }
 
-    // The folder (and everything SQLite puts in it) is deleted when `dir` goes out of scope, after the
-    // connection inside read_collection has been closed. That includes every early return below.
     let dir = tempfile::Builder::new().prefix("kotoba-import-").tempdir_in(temp_parent)?;
     let db_path = dir.path().join("collection.db");
     {
@@ -365,7 +362,7 @@ pub fn copy_limited<R: Read, W: Write>(r: &mut R, w: &mut W, limit: u64, deadlin
 }
 
 /// A wrong checksum (InvalidData), a corrupt deflate stream (InvalidInput) or one that is cut off (UnexpectedEof)
-/// means the package is damaged, and the learner is told to export it again. Anything else is the disk's problem.
+/// means the package is damaged. Anything else is the disk's problem.
 fn read_failure(e: io::Error) -> ImportError {
     match e.kind() {
         io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::UnexpectedEof => {
@@ -398,7 +395,6 @@ const ZIP64_EXTRA_ID: u16 = 0x0001;
 /// A 32-bit size or offset of 0xFFFFFFFF (or a 16-bit count of 0xFFFF) means "see the zip64 record".
 const U16_MARK: u64 = 0xFFFF;
 const U32_MARK: u64 = 0xFFFF_FFFF;
-/// The deadline is checked every this many directory entries.
 const DEADLINE_EVERY: u64 = 1024;
 
 fn u16_at(b: &[u8], i: usize) -> u64 {
@@ -413,7 +409,6 @@ fn u64_at(b: &[u8], i: usize) -> u64 {
     u64::from_le_bytes(a)
 }
 
-/// What an end record says about the central directory.
 #[derive(Debug, PartialEq, Eq)]
 struct EndRecord {
     entries: u64,
@@ -423,7 +418,6 @@ struct EndRecord {
     dir_end: u64,
 }
 
-/// One entry, as the central directory describes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ZipEntry {
     header_offset: u64,
@@ -434,7 +428,6 @@ struct ZipEntry {
     crc32: u32,
 }
 
-/// What the import needs from a package's central directory.
 #[derive(Debug)]
 struct Directory {
     /// Where the directory starts; the data of every entry lies before it.
@@ -445,7 +438,6 @@ struct Directory {
     collection: Option<(Format, ZipEntry)>,
 }
 
-/// A read that runs out of data means the zip's structure is wrong, not that the disk failed.
 fn read_zip(r: &mut impl Read, buf: &mut [u8]) -> Result<(), ImportError> {
     r.read_exact(buf).map_err(|e| match e.kind() {
         io::ErrorKind::UnexpectedEof => ImportError::NotAPackage,
@@ -497,7 +489,8 @@ fn read_end_record<R: Read + Seek>(r: &mut R, len: u64) -> Result<EndRecord, Imp
     r.seek(SeekFrom::Start(record_at))?;
     let mut rec = [0u8; ZIP64_EOCD_LEN as usize];
     read_zip(r, &mut rec)?;
-    // The record (with any extensible data) must end where the locator starts.
+    // The size field excludes the record's first 12 bytes; the record (with any extensible data) must end where
+    // the locator starts.
     let record_end = record_at.checked_add(12).and_then(|n| n.checked_add(u64_at(&rec, 4)));
     if rec[..4] != ZIP64_EOCD_SIG || record_end != Some(locator_at) {
         return Err(ImportError::NotAPackage);
@@ -576,7 +569,6 @@ fn central_entry(header: &[u8; CENTRAL_LEN], extra: &[u8]) -> Result<ZipEntry, I
     Ok(entry)
 }
 
-/// The data of the zip64 field in an entry's extra fields, if there is one and the fields are well formed.
 fn zip64_extra(mut extra: &[u8]) -> Option<&[u8]> {
     while extra.len() >= 4 {
         let size = u16_at(extra, 2) as usize;
@@ -619,7 +611,6 @@ fn open_entry<'a, R: Read + Seek>(r: &'a mut R, entry: &ZipEntry, dir_start: u64
     Ok(Checksummed { inner: data, crc: crc32fast::Hasher::new(), expected: entry.crc32 })
 }
 
-/// Passes data through and fails at the end if its CRC-32 is not the expected one.
 struct Checksummed<R> {
     inner: R,
     crc: crc32fast::Hasher,
@@ -708,7 +699,6 @@ fn harden(conn: &mut Connection, deadline: Instant) -> Result<(), ImportError> {
 /// First field = front, second = back, both as plain text. None when either is empty. Returns whether a field was cut.
 pub fn note_to_card(flds: &[u8]) -> Option<(ImportedCard, bool)> {
     let mut fields = flds.split(|&b| b == FIELD_SEPARATOR);
-    // Invalid UTF-8 is replaced. The whole field is cleaned, however long (see MAX_FIELD_TEXT_BYTES).
     let front = plain_text(&String::from_utf8_lossy(fields.next().unwrap_or_default()));
     let back = plain_text(&String::from_utf8_lossy(fields.next().unwrap_or_default()));
     if front.is_empty() || back.is_empty() {
@@ -744,15 +734,11 @@ pub fn plain_text(html: &str) -> String {
     tidy_whitespace(&text)
 }
 
-/// One pass over the text: every search starts where the previous one stopped, and the text it passes over is
-/// consumed, so the work grows linearly with the length (hostile input like "<<<<…>" or "&&&&…" included).
-/// Stops once the text holds `max_out` bytes (whole characters; a tag or entity may add a few more), so markup of
-/// any size is skipped but the text kept never grows past the cap.
+/// Stops once the text holds `max_out` bytes (whole characters; a tag or entity may add a few more).
 fn strip_tags(html: &str, max_out: usize) -> String {
     let bytes = html.as_bytes();
     let mut out = String::with_capacity(html.len().min(max_out));
     let mut i = 0;
-    // From this index on there is no ">" at all: remembered so a run of unclosed tags stays linear.
     let mut no_close_from = html.len();
     while i < html.len() && out.len() < max_out {
         match bytes[i] {
@@ -770,8 +756,6 @@ fn strip_tags(html: &str, max_out: usize) -> String {
                     if !name.is_empty() {
                         no_close_from = i;
                     }
-                    // A lone "<" (as in "a < b"), or "<" followed by something that is not a tag name ("<3",
-                    // "< b>"): keep as text.
                     out.push('<');
                     i += 1;
                     continue;
@@ -800,7 +784,6 @@ fn strip_tags(html: &str, max_out: usize) -> String {
                 i += used;
             }
             _ => {
-                // Plain text up to the next tag or entity, copied in one go.
                 let next = bytes[i..].iter().position(|&b| b == b'<' || b == b'&').map_or(html.len(), |p| i + p);
                 let room = max_out - out.len();
                 if next - i > room {
@@ -815,7 +798,7 @@ fn strip_tags(html: &str, max_out: usize) -> String {
     out
 }
 
-/// Where "</name" starts in `s`, ignoring ASCII case (so "</SCRIPT" closes "<script"), without copying `s`.
+/// Where "</name" starts in `s`, ignoring ASCII case.
 fn find_closing_tag(s: &str, name: &str) -> Option<usize> {
     let mut from = 0;
     while let Some(at) = s[from..].find("</") {
@@ -837,9 +820,11 @@ enum Entity {
 }
 
 /// Decodes the entity at the start of `s` (which starts with '&') and says how many bytes it used.
+/// The longest entity body kotoba decodes, such as `#x10FFFF`.
+const MAX_ENTITY_BODY: usize = 10;
+
 fn decode_entity(s: &str) -> (Entity, usize) {
-    // Only the next few bytes can hold the ";" (searching the whole rest made "&&&&…" quadratic).
-    let Some(semi) = s.as_bytes()[1..].iter().take(11).position(|&b| b == b';').filter(|&i| i > 0 && i <= 10) else {
+    let Some(semi) = s.as_bytes()[1..].iter().take(MAX_ENTITY_BODY + 1).position(|&b| b == b';').filter(|&i| i > 0 && i <= MAX_ENTITY_BODY) else {
         return (Entity::Literal, 1);
     };
     let body = &s[1..1 + semi];
@@ -890,8 +875,6 @@ fn remove_sound_tags(s: &str) -> String {
 fn unwrap_cloze(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
-    // Once a search for "}}" has failed, no later marker can close either: remembered so a run of unclosed
-    // markers ("{{c1::{{c1::…") stays linear.
     let mut can_close = true;
     while let Some(i) = rest.find("{{c") {
         out.push_str(&rest[..i]);
@@ -1035,11 +1018,9 @@ mod tests {
         assert_eq!(plain_text("{{c1::a {{c2::b"), "{{c1::a {{c2::b");
     }
 
-    /// Before the fix each of these took seconds (the time grew with the square of the length): every "<", "&" or
-    /// cloze marker searched to the end again, and every script tag copied the rest of the text. A linear pass
-    /// takes milliseconds and the old code took tens of seconds, so a five-second bound catches a regression
-    /// without failing on a slow machine. Each step is also run without the text cap, which would otherwise end
-    /// the inputs that are mostly text early.
+    /// A linear pass takes milliseconds here and a quadratic one tens of seconds, so a five-second bound catches a
+    /// regression without failing on a slow machine. Each step also runs without the text cap, which would end the
+    /// mostly-text inputs early.
     #[test]
     fn hostile_markup_is_cleaned_in_linear_time() {
         const LEN: usize = 512 * 1024;
@@ -1064,20 +1045,16 @@ mod tests {
     fn only_the_start_of_a_long_field_is_cleaned() {
         let text = strip_tags(&"a".repeat(MAX_FIELD_TEXT_BYTES + 10), MAX_FIELD_TEXT_BYTES);
         assert_eq!(text.len(), MAX_FIELD_TEXT_BYTES);
-        // Cut at a character boundary: no replacement character for a split "猫" (3 bytes).
         let text = strip_tags(&"猫".repeat(MAX_FIELD_TEXT_BYTES / 3 + 10), MAX_FIELD_TEXT_BYTES);
         assert!(text.len() > MAX_FIELD_TEXT_BYTES - 3 && text.len() <= MAX_FIELD_TEXT_BYTES);
         assert!(text.chars().all(|c| c == '猫'));
-        // Only the text counts toward the cap, not the markup around it.
         let text = strip_tags(&"<b>a</b>".repeat(MAX_FIELD_TEXT_BYTES + 10), MAX_FIELD_TEXT_BYTES);
         assert_eq!(text, "a".repeat(MAX_FIELD_TEXT_BYTES));
-        // A field of a megabyte still gives a card, cut to the front's length.
         let (card, cut) = note_to_card(format!("{}\u{1f}b", "x".repeat(1024 * 1024)).as_bytes()).unwrap();
         assert_eq!((card.front.len(), cut), (FRONT_MAX, true));
     }
 
-    /// Before the fix only the first 64 KB of a field were cleaned, so a field that starts with a longer tag (an
-    /// image pasted into Anki is stored inline as base64) lost its text and the note was skipped.
+    /// An image pasted into Anki is stored inline as base64, so a field can start with a tag over 64 KB.
     #[test]
     fn text_after_a_large_inline_image_or_style_is_kept() {
         let image = format!("<img src=\"data:image/png;base64,{}\">", "A".repeat(70 * 1024));
@@ -1138,7 +1115,6 @@ mod tests {
         v
     }
 
-    /// A zip64 end record (no extensible data) and its locator, for a directory of `entries` at `dir_offset`.
     fn zip64_end(record_at: u64, entries: u64, dir_bytes: u64, dir_offset: u64) -> Vec<u8> {
         let mut v = ZIP64_EOCD_SIG.to_vec();
         v.extend_from_slice(&44u64.to_le_bytes()); // record size after this field
@@ -1226,7 +1202,6 @@ mod tests {
         out
     }
 
-    /// Where a raw_zip's (plain) directory starts, read from its end record.
     fn dir_offset_of(bytes: &[u8]) -> usize {
         u32_at(bytes, bytes.len() - EOCD_LEN as usize + 16) as usize
     }
@@ -1237,8 +1212,8 @@ mod tests {
         p
     }
 
-    /// Appends an end record that the zip crate refuses (its directory would start after it), which made the crate
-    /// fall back to the package's real, earlier end record, while kotoba's old check read only this last one.
+    /// Appends an end record that the zip crate refuses (its directory would start after it), so the crate falls
+    /// back to the package's real, earlier end record.
     fn append_bad_last_record(bytes: &mut Vec<u8>) {
         let after_it = (bytes.len() as u64 + EOCD_LEN) as u32;
         bytes.extend(eocd(1, 0, after_it));
@@ -1272,7 +1247,6 @@ mod tests {
 
     #[test]
     fn zip64_end_record_is_checked() {
-        // A zip64 record claiming a million entries, its locator, then a plain record pointing to them.
         let bytes = zip64_end(0, 1_000_000, 0, 0);
         let r = read_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT, far());
         assert!(matches!(r, Err(ImportError::TooManyFiles)));
@@ -1287,7 +1261,6 @@ mod tests {
 
     #[test]
     fn a_directory_that_does_not_end_at_the_end_record_is_refused() {
-        // Every byte the limits allowed must be the directory: no gap and no overlap before the end record.
         let mut bytes = raw_zip(&[("a", b"1")], false);
         let size_at = bytes.len() - EOCD_LEN as usize + 12;
         bytes[size_at] -= 1;
@@ -1297,8 +1270,6 @@ mod tests {
 
     #[test]
     fn an_earlier_end_record_is_never_used() {
-        // Before the fix, the zip crate fell back to the real record and loaded a directory the check never saw
-        // (here over the byte limit; in an attack, millions of entries declared by a zip64 record).
         let dir = tempfile::tempdir().unwrap();
         let mut bytes = raw_zip(&[("collection.anki2", &collection(&["a\u{1f}b"])), ("media", b"{}")], false);
         append_bad_last_record(&mut bytes);
@@ -1321,7 +1292,6 @@ mod tests {
         let db = collection(&["猫\u{1f}cat"]);
         for zip64 in [false, true] {
             let bytes = raw_zip(&[("collection.anki2", &db), ("7", b"media")], zip64);
-            // The zip crate reads these too, so the hand-built files are valid zips.
             assert_eq!(zip::ZipArchive::new(Cursor::new(&bytes)).unwrap().len(), 2);
             let deck = parse_apkg(&write_apkg(dir.path(), &bytes), Limits::DEFAULT, far()).unwrap();
             assert_eq!(deck.cards, vec![ImportedCard { front: "猫".into(), back: "cat".into() }]);
@@ -1338,8 +1308,6 @@ mod tests {
         assert!(matches!(r, Err(ImportError::Damaged(_))), "{r:?}");
     }
 
-    /// The zstd decoder stops at the end of its frame and never reads the entry to its end, where the checksum is
-    /// checked; before the fix a newer collection with a wrong checksum was imported.
     #[test]
     fn a_newer_collection_with_a_wrong_checksum_is_refused() {
         let dir = tempfile::tempdir().unwrap();
@@ -1382,13 +1350,11 @@ mod tests {
         let temp_parent = tempfile::tempdir().unwrap();
         let bytes = raw_zip(&[("collection.anki2", &collection(&["a\u{1f}b"]))], false);
         let directory = read_directory(&mut Cursor::new(&bytes), bytes.len() as u64, Limits::DEFAULT, far()).unwrap();
-        // The directory was read in time; the deadline has passed by the time the collection is unpacked.
         let r = read_package(&mut Cursor::new(&bytes), &directory, Limits::DEFAULT, Instant::now(), temp_parent.path());
         assert!(matches!(r, Err(ImportError::TimedOut)), "{r:?}");
         assert_eq!(std::fs::read_dir(temp_parent.path()).unwrap().count(), 0);
     }
 
-    /// A tiny seeded generator (xorshift64), so the fuzz test below needs no new dependency and a failure replays.
     struct XorShift(u64);
 
     impl XorShift {
@@ -1404,7 +1370,6 @@ mod tests {
         }
     }
 
-    /// The zip side of an import (directory, entry, unpacking and checksum), without SQLite.
     fn unpack_bytes(bytes: &[u8]) -> Result<(), ImportError> {
         let limits = Limits { max_collection_bytes: 64 * 1024, ..Limits::DEFAULT };
         let directory = read_directory(&mut Cursor::new(bytes), bytes.len() as u64, limits, far())?;
@@ -1412,8 +1377,6 @@ mod tests {
         unpack(&mut Cursor::new(bytes), collection, directory.start, &mut io::sink(), limits, far())
     }
 
-    /// Damaged packages are refused with an error, never a panic: random bytes of valid packages (plain, zip64,
-    /// deflated, zstd) are overwritten with random or boundary values, and some are cut short.
     #[test]
     fn damaged_packages_never_panic() {
         let data = b"SQLite format 3\0".repeat(8);
