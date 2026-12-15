@@ -35,11 +35,10 @@ export function SettingsPage() {
 
   const exportJson = async () => {
     try {
-      // The cards of own decks are in separate files; they go into the backup too.
       const read = await readAllDecks(LANG_IDS.filter((l) => state.progress[l]?.decks?.length));
       const { backup, missing } = withDeckFiles(state, read.files);
       const saved = await saveJsonFile(JSON.stringify(backup, null, 2), `learn-languages-progress-${new Date().toISOString().slice(0, 10)}.json`);
-      if (!saved) { setMsg(null); return; } // the learner cancelled the Save dialog: nothing to say
+      if (!saved) { setMsg(null); return; }
       const left = LANG_IDS.filter((l) => read.failed.includes(l) || missing.includes(l));
       setMsg(left.length
         ? { kind: 'error', text: `Progress exported to ${saved.name}, but the deck cards for ${langList(left)} could not be read and are not in the file.` }
@@ -59,7 +58,6 @@ export function SettingsPage() {
       const next = normalizeState(raw);
       const decks = readDeckFiles(raw, next);
       if (decks.failed.length) {
-        // Restoring progress next to deck cards that cannot be used would make the app drop the schedules.
         setMsg({ kind: 'error', text: `Import stopped: the deck cards for ${langList(decks.failed)} in this file could not be read. Your current progress was not changed.` });
         return;
       }
@@ -82,7 +80,6 @@ export function SettingsPage() {
       if (json === undefined) continue;
       try { await restoreDeckFile(id, json); } catch (e) { console.error('Could not restore decks', e); lost.push(id); }
     }
-    // Write the new progress now instead of waiting for the delayed save.
     saveState(next);
     const saved = flushState();
     update(() => next);

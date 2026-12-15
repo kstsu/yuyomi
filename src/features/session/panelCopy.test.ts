@@ -57,15 +57,15 @@ describe('remembering the session while the app runs', () => {
 
   it('does not carry a session over midnight into the new day', () => {
     vi.setSystemTime(new Date(2026, 11, 10, 23, 58));
-    const openedAt = sessionKey('ja', dayKey()); // what the page fixes when it opens
+    const openedAt = sessionKey('ja', dayKey());
     const s = session();
     rememberSession(openedAt, s);
     expect(recalledSession(openedAt)).toBe(s);
 
     vi.setSystemTime(new Date(2026, 11, 11, 0, 2));
     expect(recalledSession(openedAt)).toBeNull();
-    expect(recalledSession(sessionKey('ja', dayKey()))).toBeNull(); // Today does not see yesterday's session
-    rememberSession(openedAt, { ...s, step: 'summary' }); // the page, still open, saves under yesterday's key
+    expect(recalledSession(sessionKey('ja', dayKey()))).toBeNull();
+    rememberSession(openedAt, { ...s, step: 'summary' });
     expect(recalledSession(sessionKey('ja', dayKey()))).toBeNull();
     expect(recalledSession(openedAt)).toBeNull();
   });

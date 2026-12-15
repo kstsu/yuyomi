@@ -187,12 +187,11 @@ const rowA = new Float64Array(N), rowB = new Float64Array(N), headA = new Float6
  * the stroke, rotation and position. Every distance tolerance scales with the model's size.
  */
 export function checkStroke(model: readonly Pt[], drawn: readonly Pt[]): StrokeCheck {
-  if (!resampleInto(model, ax, ay) || !resampleInto(drawn, bx, by)) return failEmpty();
-  // A model with no length cannot be compared with anything, so it grades nothing as right.
-  if (polyLength(ax, ay) === 0) return failEmpty();
+  if (!resampleInto(model, ax, ay) || !resampleInto(drawn, bx, by)) return failUngradable();
+  if (polyLength(ax, ay) === 0) return failUngradable();
   smooth(ax, ay); smooth(bx, by);
   const m = measure(false);
-  if (!metricsFinite(m)) return failEmpty();
+  if (!metricsFinite(m)) return failUngradable();
   const pass = judge(m, PASS);
   if (pass === null) return { ok: true, grade: judge(m, STRICT) === null ? 'perfect' : 'good', issue: null, reversed: false, metrics: m };
   // Wrong direction: the stroke points the other way or is out of place as drawn, but walked the other way
@@ -206,7 +205,7 @@ function metricsFinite(m: StrokeMetrics): boolean {
   return Number.isFinite(m.size + m.lengthRatio + m.start + m.end + m.frechet + m.place + m.shape + m.bend + m.angle + m.heading);
 }
 
-function failEmpty(): StrokeCheck {
+function failUngradable(): StrokeCheck {
   const inf = Number.POSITIVE_INFINITY;
   return {
     ok: false, grade: 'wrong', issue: 'short', reversed: false,
@@ -402,7 +401,7 @@ function wrap(a: number): number {
   return a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 }
 
-/** Resample a polyline into N evenly spaced points (by arc length), written into xs/ys. False when empty or when a coordinate is not a finite number. */
+/** Resample a polyline into N evenly spaced points (by arc length), written into xs/ys. False when empty. */
 function resampleInto(pts: readonly Pt[], xs: Float64Array, ys: Float64Array): boolean {
   if (pts.length === 0) return false;
   for (const p of pts) if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;

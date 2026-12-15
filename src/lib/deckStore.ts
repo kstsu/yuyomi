@@ -143,7 +143,6 @@ export async function readAllDecks(langs: readonly LangId[]): Promise<{ files: P
 /** Writes a deck file from a restored backup (an unreadable file is set aside first), then reloads it if that language is loaded. Throws if the write fails. */
 export function restoreDeckFile(lang: LangId, json: string): Promise<void> {
   const run = async () => {
-    // A file that cannot be read is never overwritten: keep it under another name first.
     const readable = await readRaw(lang).then((raw) => normalizeDeckContent(raw).ok, () => false);
     if (!readable) await setAside(lang);
     await writeRaw(lang, json);

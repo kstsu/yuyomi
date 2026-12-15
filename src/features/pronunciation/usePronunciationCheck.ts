@@ -76,7 +76,7 @@ export function usePronunciationCheck({ onScored }: { onScored?: (r: PronCheckRe
   };
 
   const start = async (target: PronTarget) => {
-    stopPlayback(); // the microphone must not hear the app's own voice, or the sentence would score itself
+    stopPlayback();
     const r = new Recorder();
     try {
       await r.start();

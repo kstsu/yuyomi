@@ -122,8 +122,8 @@ function Drill({ engine }: { engine: ConjugationEngine }) {
     if (result) { next(); return; }
     if (!input.trim()) return;
     const match = matchAnswer(input, answer.accepted, lang.id);
-    // Spelling is what this drill tests, so a sound-alike spelling is a miss (Listening still accepts it).
-    grade(input, match === 'exact', match);
+    const spelledExactly = match === 'exact';
+    grade(input, spelledExactly, match);
   };
 
   return (

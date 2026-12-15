@@ -6,7 +6,6 @@ import { readAllDecks, resetDeckStoreForTests, restoreDeckFile } from './deckSto
 import type { LangId } from './types';
 import type { AppState } from './types';
 
-/** What the Settings page does with the files of a restore. */
 async function applyRestore(files: Partial<Record<LangId, string>>): Promise<void> {
   for (const id of ['ja', 'ko'] as const) { const json = files[id]; if (json !== undefined) await restoreDeckFile(id, json); }
 }
@@ -36,7 +35,6 @@ describe('own decks in the backup', () => {
     expect(failed).toEqual([]);
     const backup = JSON.parse(JSON.stringify(withDeckFiles(state, files).backup));
 
-    // A new computer: no deck file there.
     localStorage.clear();
     const restored = readDeckFiles(backup, normalizeState(backup));
     expect(restored.failed).toEqual([]);
@@ -52,7 +50,7 @@ describe('own decks in the backup', () => {
     expect('deckFiles' in old).toBe(false);
     const r = readDeckFiles(old, normalizeState(old));
     expect(r).toEqual({ files: {}, failed: [] });
-    await applyRestore(r.files); // the same loop the Settings page runs
+    await applyRestore(r.files);
     expect(localStorage.getItem(KEY('ja'))).toBe(before);
   });
 
@@ -97,7 +95,7 @@ describe('own decks in the backup', () => {
   });
 
   it('does not export a missing deck file as empty decks', async () => {
-    const state = stateWithDeck(); // lists a deck with 2 cards, but there is no file
+    const state = stateWithDeck();
     const { files, failed } = await readAllDecks(['ja']);
     expect(failed).toEqual([]);
     const { backup, missing } = withDeckFiles(state, files);
