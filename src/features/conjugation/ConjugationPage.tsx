@@ -122,7 +122,8 @@ function Drill({ engine }: { engine: ConjugationEngine }) {
     if (result) { next(); return; }
     if (!input.trim()) return;
     const match = matchAnswer(input, answer.accepted, lang.id);
-    grade(input, match !== 'wrong', match);
+    // Spelling is what this drill tests, so a sound-alike spelling is a miss (Listening still accepts it).
+    grade(input, match === 'exact', match);
   };
 
   return (
@@ -170,7 +171,7 @@ function Drill({ engine }: { engine: ConjugationEngine }) {
           {result && (
             <Reveal key="result" role="status" className="conj-result">
               <p className={`feedback ${result.ok ? 'ok' : 'bad'}`}>
-                {result.ok ? <><CheckCircle />{result.match === 'sound' ? 'Right sound. Check the spelling:' : 'Correct'}</> : <><XCircle />Not quite. Here is the answer:</>}
+                {result.ok ? <><CheckCircle />Correct</> : <><XCircle />{result.match === 'sound' ? 'Right sound, check the spelling:' : 'Not quite. Here is the answer:'}</>}
               </p>
               <p className="conj-answer"><JpText w={answer.written} r={answer.reading} size="lg" /></p>
               {!result.ok && result.given.trim() && <p className="muted small">You answered <span lang={lang.id}>{result.given.trim()}</span></p>}
