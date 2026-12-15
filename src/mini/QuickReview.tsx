@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { MainNotReady, rateCard, waitForMain, type Grade, type HelloData, type MiniCard, type Requester } from '../lib/miniProtocol';
 import { playSound, setSoundConfig } from '../lib/sounds';
 import { MotionButton, Reveal } from '../components/motion';
@@ -22,11 +22,18 @@ type View =
   | { kind: 'review'; hello: HelloData; index: number; shown: boolean; card: MiniCard }
   | { kind: 'done'; hello: HelloData; reviewed: number };
 
+const UNIT_WORDS: Record<string, string> = { m: 'minute', h: 'hour', d: 'day', mo: 'month', y: 'year' };
+/** "10m" becomes "10 minutes" (the formatter's short form is read letter by letter by a screen reader). */
+const intervalInWords = (s: string) => {
+  const m = /^(\d+(?:\.\d+)?)(m|h|d|mo|y)$/.exec(s);
+  return m ? `${m[1]} ${UNIT_WORDS[m[2]]}${m[1] === '1' ? '' : 's'}` : s;
+};
+
 const frontSize = (s: string) => { const n = [...s].length; return n <= 3 ? '' : n <= 6 ? 'len-m' : 'len-l'; };
 
 export function QuickReview({ connect }: { connect: () => Promise<Requester> }) {
   const [view, setView] = useState<View>({ kind: 'connecting' });
-  const [busy, setBusy] = useState(false); // for the disabled look of the buttons
+  const [busy, setBusy] = useState(false); // aria-disabled look of the buttons; the disabled attribute would drop focus to the body
   const rating = useRef(false); // the guard itself: a ref, so two quick key presses cannot both pass before a re-render
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -98,6 +105,9 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
     return () => window.removeEventListener('keydown', onKey);
   }, [view, reveal, rate]);
 
+  // Enter on Show answer reveals and moves focus to Again; the key repeat would then click Again and rate the card.
+  const holdingEnter = (e: ReactKeyboardEvent<HTMLButtonElement>) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
+
   const done = view.kind === 'done';
   useEffect(() => {
     if (!done) return;
@@ -156,13 +166,14 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
         )}
         {error && <p className="mini-problem small" role="alert"><WarningCircle />{error}</p>}
       </div>
+      <p className="sr-only" role="status">{shown ? GRADES.map((g) => `${g.label} ${intervalInWords(card.intervals[g.g])}`).join(', ') : ''}</p>
       <div className="mini-foot">
         {!shown ? (
-          <MotionButton className="btn primary wide" onClick={reveal}>Show answer <kbd>Space</kbd></MotionButton>
+          <MotionButton className="btn primary wide" autoFocus onClick={reveal}>Show answer <kbd>Space</kbd></MotionButton>
         ) : (
           <div className="grades mini-grades" role="group" aria-label="How well did you remember it?">
-            {GRADES.map((g) => (
-              <MotionButton key={g.g} className={`btn grade ${g.cls}`} disabled={busy} onClick={() => void rate(g.g)} aria-keyshortcuts={String(g.g)}>
+            {GRADES.map((g, i) => (
+              <MotionButton key={g.g} className={`btn grade ${g.cls}`} autoFocus={i === 0} aria-disabled={busy} onClick={() => void rate(g.g)} onKeyDown={holdingEnter} aria-keyshortcuts={String(g.g)}>
                 <span className="g-label">{g.label}</span><small>{card.intervals[g.g]}</small><kbd>{g.g}</kbd>
               </MotionButton>
             ))}

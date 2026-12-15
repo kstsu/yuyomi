@@ -23,6 +23,7 @@
 .mini-meaning { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .mini-grades { gap: var(--space-1); }
 .mini-grades .grade { min-height: 56px; padding: var(--space-1); }
+.mini-grades .grade[aria-disabled='true'] { opacity: 0.5; cursor: progress; }
 .mini-grades .grade .g-label { font-size: var(--text-sm); }
 .mini-problem { display: flex; gap: var(--space-2); align-items: flex-start; text-align: left; margin: 0; color: var(--color-text); }
 .mini-problem svg { flex: none; margin-top: 3px; color: var(--color-danger); }
