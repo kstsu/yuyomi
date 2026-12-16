@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { MainNotReady, rateCard, waitForMain, type Grade, type HelloData, type MiniCard, type Requester } from '../lib/miniProtocol';
 import { playSound, setSoundConfig } from '../lib/sounds';
 import { MotionButton, Reveal } from '../components/motion';
@@ -104,6 +104,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
   }, [view, reveal, rate]);
 
   // Enter on Show answer reveals and moves focus to Again; the key repeat would then click Again and rate the card.
+  const doneId = useId();
   const holdingEnter = (e: ReactKeyboardEvent<HTMLButtonElement>) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
 
   if (view.kind === 'connecting') {
@@ -125,13 +126,13 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
   if (view.kind === 'done') {
     const more = view.hello.dueTotal - view.reviewed;
     return (
-      <div className="mini-body mini-center" role="status">
-        <Reveal className="mini-done">
+      <div className="mini-body mini-center">
+        <Reveal className="mini-done" role="status">
           <SealCheck className="mini-done-icon" />
-          <p className="mini-done-title">{view.reviewed === 0 ? 'All caught up' : `${view.reviewed} ${view.reviewed === 1 ? 'card' : 'cards'} reviewed`}</p>
-          <p className="muted small">{view.reviewed === 0 ? 'Nothing is due right now.' : more > 0 ? `${more} more due in kotoba.` : 'That was everything due.'}</p>
+          <p className="mini-done-title" id={`${doneId}-title`}>{view.reviewed === 0 ? 'All caught up' : `${view.reviewed} ${view.reviewed === 1 ? 'card' : 'cards'} reviewed`}</p>
+          <p className="muted small" id={`${doneId}-detail`}>{view.reviewed === 0 ? 'Nothing is due right now.' : more > 0 ? `${more} more due in kotoba.` : 'That was everything due.'}</p>
         </Reveal>
-        {more > 0 && view.reviewed > 0 && <MotionButton className="btn small" autoFocus onClick={() => openMain('flashcards')}>Keep going in kotoba</MotionButton>}
+        {more > 0 && view.reviewed > 0 && <MotionButton className="btn small" autoFocus aria-describedby={`${doneId}-title ${doneId}-detail`} onClick={() => openMain('flashcards')}>Keep going in kotoba</MotionButton>}
       </div>
     );
   }
