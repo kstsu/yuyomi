@@ -5,13 +5,14 @@
 //! them, so `食べました` offers `食べます` and then `食べる`.
 
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
 /// Upper bound on candidates per word, so a long selection can't blow up the search.
 const MAX_CANDIDATES: usize = 40;
 const MAX_DEPTH: usize = 4;
 
-// Word classes a form can have. A rule applies when the current form may be one of `from_class`, and the result
-// gets `to_class`. The selected text itself may be anything.
+// Word classes a form can have. A rule applies when the current form may be one of its `may` classes, and the
+// result gets its `result` class. The selected text itself may be anything.
 const V1: u16 = 1; // ichidan verb (食べる)
 const V5: u16 = 2; // godan verb (書く)
 const VK: u16 = 4; // 来る
@@ -22,173 +23,158 @@ const TE: u16 = 64; // て / で form
 const STEM: u16 = 128; // noun, na-adjective or stem: nothing further to undo
 const ANY: u16 = u16::MAX;
 
-/// (inflected ending, replacement, may apply to, result class)
-type Rule = (&'static str, &'static str, u16, u16);
+struct Rule {
+    /// Inflected ending.
+    from: String,
+    /// What replaces it.
+    to: &'static str,
+    /// Classes the current form may have for the rule to apply.
+    may: u16,
+    /// Class of the result.
+    result: u16,
+}
 
-const JA_RULES: &[Rule] = &[
-    // polite
-    ("ませんでした", "ます", ANY, MASU),
-    ("ました", "ます", ANY, MASU),
-    ("ません", "ます", ANY, MASU),
-    ("ましょう", "ます", ANY, MASU),
-    ("まして", "ます", ANY, MASU),
-    ("ます", "る", ANY | MASU, V1),
-    ("います", "う", ANY | MASU, V5),
-    ("きます", "く", ANY | MASU, V5),
-    ("ぎます", "ぐ", ANY | MASU, V5),
-    ("します", "す", ANY | MASU, V5),
-    ("します", "する", ANY | MASU, VS),
-    ("ちます", "つ", ANY | MASU, V5),
-    ("にます", "ぬ", ANY | MASU, V5),
-    ("びます", "ぶ", ANY | MASU, V5),
-    ("みます", "む", ANY | MASU, V5),
-    ("ります", "る", ANY | MASU, V5),
-    ("きます", "くる", ANY | MASU, VK),
-    // negative (behaves like an i-adjective, so なかった → ない first)
-    ("ない", "る", ADJ, V1),
-    ("わない", "う", ADJ, V5),
-    ("かない", "く", ADJ, V5),
-    ("がない", "ぐ", ADJ, V5),
-    ("さない", "す", ADJ, V5),
-    ("たない", "つ", ADJ, V5),
-    ("なない", "ぬ", ADJ, V5),
-    ("ばない", "ぶ", ADJ, V5),
-    ("まない", "む", ADJ, V5),
-    ("らない", "る", ADJ, V5),
-    ("しない", "する", ADJ, VS),
-    ("こない", "くる", ADJ, VK),
-    // want to
-    ("たい", "る", ADJ, V1),
-    ("いたい", "う", ADJ, V5),
-    ("きたい", "く", ADJ, V5),
-    ("ぎたい", "ぐ", ADJ, V5),
-    ("したい", "す", ADJ, V5),
-    ("したい", "する", ADJ, VS),
-    ("ちたい", "つ", ADJ, V5),
-    ("にたい", "ぬ", ADJ, V5),
-    ("びたい", "ぶ", ADJ, V5),
-    ("みたい", "む", ADJ, V5),
-    ("りたい", "る", ADJ, V5),
-    // i-adjectives
-    ("かった", "い", ANY, ADJ),
-    ("くない", "い", ADJ, ADJ),
-    ("くて", "い", ANY, ADJ),
-    ("ければ", "い", ANY, ADJ),
-    ("く", "い", ANY, ADJ),
-    ("さ", "い", ANY, ADJ),
-    ("そう", "い", ANY, ADJ),
-    // past and て-form
-    ("た", "る", ANY, V1),
-    ("て", "る", ANY | TE, V1),
-    ("いた", "く", ANY, V5),
-    ("いて", "く", ANY | TE, V5),
-    ("いだ", "ぐ", ANY, V5),
-    ("いで", "ぐ", ANY | TE, V5),
-    ("した", "す", ANY, V5),
-    ("して", "す", ANY | TE, V5),
-    ("した", "する", ANY, VS),
-    ("して", "する", ANY | TE, VS),
-    ("った", "う", ANY, V5),
-    ("った", "つ", ANY, V5),
-    ("った", "る", ANY, V5),
-    ("って", "う", ANY | TE, V5),
-    ("って", "つ", ANY | TE, V5),
-    ("って", "る", ANY | TE, V5),
-    ("んだ", "ぬ", ANY, V5),
-    ("んだ", "ぶ", ANY, V5),
-    ("んだ", "む", ANY, V5),
-    ("んで", "ぬ", ANY | TE, V5),
-    ("んで", "ぶ", ANY | TE, V5),
-    ("んで", "む", ANY | TE, V5),
-    ("った", "く", ANY, V5), // 行った → 行く
-    ("って", "く", ANY | TE, V5),
-    ("きた", "くる", ANY, VK),
-    ("きて", "くる", ANY | TE, VK),
-    // ている / てる / ていた: back to the て-form
-    ("ている", "て", V1, TE),
-    ("でいる", "で", V1, TE),
-    ("てる", "て", ANY, TE),
-    ("でる", "で", ANY, TE),
-    // conditional and volitional
-    ("れば", "る", ANY, V1 | V5),
-    ("えば", "う", ANY, V5),
-    ("けば", "く", ANY, V5),
-    ("げば", "ぐ", ANY, V5),
-    ("せば", "す", ANY, V5),
-    ("てば", "つ", ANY, V5),
-    ("ねば", "ぬ", ANY, V5),
-    ("べば", "ぶ", ANY, V5),
-    ("めば", "む", ANY, V5),
-    ("すれば", "する", ANY, VS),
-    ("よう", "る", ANY, V1),
-    ("おう", "う", ANY, V5),
-    ("こう", "く", ANY, V5),
-    ("ごう", "ぐ", ANY, V5),
-    ("そう", "す", ANY, V5),
-    ("とう", "つ", ANY, V5),
-    ("のう", "ぬ", ANY, V5),
-    ("ぼう", "ぶ", ANY, V5),
-    ("もう", "む", ANY, V5),
-    ("ろう", "る", ANY, V5),
-    ("しよう", "する", ANY, VS),
-    // たら / だら: back to the past form
-    ("たら", "た", ANY, ANY),
-    ("だら", "だ", ANY, ANY),
-    // imperative
-    ("ろ", "る", ANY, V1),
-    ("しろ", "する", ANY, VS),
-    ("え", "う", ANY, V5),
-    ("け", "く", ANY, V5),
-    ("げ", "ぐ", ANY, V5),
-    ("せ", "す", ANY, V5),
-    ("て", "つ", ANY | TE, V5),
-    ("ね", "ぬ", ANY, V5),
-    ("べ", "ぶ", ANY, V5),
-    ("め", "む", ANY, V5),
-    ("れ", "る", ANY, V5),
-    // passive / potential / causative (all conjugate like ichidan verbs)
-    ("られる", "る", V1, V1),
-    ("させる", "る", V1, V1),
-    ("させる", "する", V1, VS),
-    ("われる", "う", V1, V5),
-    ("かれる", "く", V1, V5),
-    ("がれる", "ぐ", V1, V5),
-    ("される", "す", V1, V5),
-    ("たれる", "つ", V1, V5),
-    ("なれる", "ぬ", V1, V5),
-    ("ばれる", "ぶ", V1, V5),
-    ("まれる", "む", V1, V5),
-    ("される", "する", V1, VS),
-    ("ける", "く", V1, V5),
-    ("げる", "ぐ", V1, V5),
-    ("める", "む", V1, V5),
-    ("べる", "ぶ", V1, V5),
-    ("れる", "る", V1, V5),
-    ("える", "う", V1, V5),
-    ("せる", "す", V1, V5),
-    ("てる", "つ", V1, V5),
-    ("ねる", "ぬ", V1, V5),
-    ("かせる", "く", V1, V5),
-    ("がせる", "ぐ", V1, V5),
-    ("たせる", "つ", V1, V5),
-    ("なせる", "ぬ", V1, V5),
-    ("ばせる", "ぶ", V1, V5),
-    ("ませる", "む", V1, V5),
-    ("らせる", "る", V1, V5),
-    ("わせる", "う", V1, V5),
-    ("させる", "す", V1, V5),
-    ("できる", "する", V1, VS),
-    // suru-nouns and na-adjectives, copula
-    ("する", "", VS, STEM),
-    ("な", "", ANY, STEM),
-    ("に", "", ANY, STEM),
-    ("だ", "", ANY, STEM),
-    ("です", "", ANY, STEM),
-    ("でした", "", ANY, STEM),
-    ("だった", "", ANY, STEM),
-    ("じゃない", "", ANY, STEM),
-    ("ではない", "", ANY, STEM),
+/// Columns of a godan row: the dictionary ending, then the a, i, e and o kana.
+#[derive(Clone, Copy)]
+enum Column { U, A, I, E, O }
+use Column::{A, E, I, O, U};
+
+/// The kana of each godan verb ending in the u, a, i, e and o columns (う takes わ in the a column).
+const GODAN_ROWS: [[&str; 5]; 9] = [
+    ["う", "わ", "い", "え", "お"],
+    ["く", "か", "き", "け", "こ"],
+    ["ぐ", "が", "ぎ", "げ", "ご"],
+    ["す", "さ", "し", "せ", "そ"],
+    ["つ", "た", "ち", "て", "と"],
+    ["ぬ", "な", "に", "ね", "の"],
+    ["ぶ", "ば", "び", "べ", "ぼ"],
+    ["む", "ま", "み", "め", "も"],
+    ["る", "ら", "り", "れ", "ろ"],
 ];
+
+enum Entry {
+    /// One rule: inflected ending, replacement, may apply to, result class.
+    Fixed(&'static str, &'static str, u16, u16),
+    /// A godan family: for every row of GODAN_ROWS, the kana in `Column` plus the suffix goes back to the
+    /// dictionary ending, giving a godan verb.
+    Godan(Column, &'static str, u16),
+}
+use Entry::{Fixed, Godan};
+
+/// Rules in the order they are tried, which is the order their candidates come out in.
+const JA_TABLE: &[Entry] = &[
+    // polite
+    Fixed("ませんでした", "ます", ANY, MASU),
+    Fixed("ました", "ます", ANY, MASU),
+    Fixed("ません", "ます", ANY, MASU),
+    Fixed("ましょう", "ます", ANY, MASU),
+    Fixed("まして", "ます", ANY, MASU),
+    Fixed("ます", "る", ANY, V1),
+    Godan(I, "ます", ANY),
+    Fixed("します", "する", ANY, VS),
+    Fixed("きます", "くる", ANY, VK),
+    // negative (behaves like an i-adjective, so なかった → ない first)
+    Fixed("ない", "る", ADJ, V1),
+    Godan(A, "ない", ADJ),
+    Fixed("しない", "する", ADJ, VS),
+    Fixed("こない", "くる", ADJ, VK),
+    // want to
+    Fixed("たい", "る", ADJ, V1),
+    Godan(I, "たい", ADJ),
+    Fixed("したい", "する", ADJ, VS),
+    // i-adjectives
+    Fixed("かった", "い", ANY, ADJ),
+    Fixed("くない", "い", ADJ, ADJ),
+    Fixed("くて", "い", ANY, ADJ),
+    Fixed("ければ", "い", ANY, ADJ),
+    Fixed("く", "い", ANY, ADJ),
+    Fixed("さ", "い", ANY, ADJ),
+    Fixed("そう", "い", ANY, ADJ),
+    // past and て-form
+    Fixed("た", "る", ANY, V1),
+    Fixed("て", "る", ANY, V1),
+    Fixed("いた", "く", ANY, V5),
+    Fixed("いて", "く", ANY, V5),
+    Fixed("いだ", "ぐ", ANY, V5),
+    Fixed("いで", "ぐ", ANY, V5),
+    Fixed("した", "す", ANY, V5),
+    Fixed("して", "す", ANY, V5),
+    Fixed("した", "する", ANY, VS),
+    Fixed("して", "する", ANY, VS),
+    Fixed("った", "う", ANY, V5),
+    Fixed("った", "つ", ANY, V5),
+    Fixed("った", "る", ANY, V5),
+    Fixed("って", "う", ANY, V5),
+    Fixed("って", "つ", ANY, V5),
+    Fixed("って", "る", ANY, V5),
+    Fixed("んだ", "ぬ", ANY, V5),
+    Fixed("んだ", "ぶ", ANY, V5),
+    Fixed("んだ", "む", ANY, V5),
+    Fixed("んで", "ぬ", ANY, V5),
+    Fixed("んで", "ぶ", ANY, V5),
+    Fixed("んで", "む", ANY, V5),
+    Fixed("った", "く", ANY, V5), // 行った → 行く
+    Fixed("って", "く", ANY, V5),
+    Fixed("きた", "くる", ANY, VK),
+    Fixed("きて", "くる", ANY, VK),
+    // ている / てる / ていた: back to the て-form
+    Fixed("ている", "て", V1, TE),
+    Fixed("でいる", "で", V1, TE),
+    Fixed("てる", "て", ANY, TE),
+    Fixed("でる", "で", ANY, TE),
+    // conditional and volitional
+    Fixed("れば", "る", ANY, V1 | V5),
+    Godan(E, "ば", ANY),
+    Fixed("すれば", "する", ANY, VS),
+    Fixed("よう", "る", ANY, V1),
+    Godan(O, "う", ANY),
+    Fixed("しよう", "する", ANY, VS),
+    // たら / だら: back to the past form
+    Fixed("たら", "た", ANY, ANY),
+    Fixed("だら", "だ", ANY, ANY),
+    // imperative
+    Fixed("ろ", "る", ANY, V1),
+    Fixed("しろ", "する", ANY, VS),
+    Godan(E, "", ANY),
+    // passive / potential / causative (all conjugate like ichidan verbs)
+    Fixed("られる", "る", V1, V1),
+    Fixed("させる", "る", V1, V1),
+    Fixed("させる", "する", V1, VS),
+    Godan(A, "れる", V1),
+    Fixed("される", "する", V1, VS),
+    Godan(E, "る", V1),
+    Godan(A, "せる", V1),
+    Fixed("できる", "する", V1, VS),
+    // suru-nouns and na-adjectives, copula
+    Fixed("する", "", VS, STEM),
+    Fixed("な", "", ANY, STEM),
+    Fixed("に", "", ANY, STEM),
+    Fixed("だ", "", ANY, STEM),
+    Fixed("です", "", ANY, STEM),
+    Fixed("でした", "", ANY, STEM),
+    Fixed("だった", "", ANY, STEM),
+    Fixed("じゃない", "", ANY, STEM),
+    Fixed("ではない", "", ANY, STEM),
+];
+
+static JA_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
+    let mut rules: Vec<Rule> = Vec::new();
+    for entry in JA_TABLE {
+        match *entry {
+            Fixed(from, to, may, result) => rules.push(Rule { from: from.to_string(), to, may, result }),
+            Godan(column, suffix, may) => {
+                for row in GODAN_ROWS {
+                    let (from, to) = (format!("{}{suffix}", row[column as usize]), row[U as usize]);
+                    // The ichidan rule before the family already covers れば and られる.
+                    if !rules.iter().any(|r| r.from == from && r.to == to) {
+                        rules.push(Rule { from, to, may, result: V5 });
+                    }
+                }
+            }
+        }
+    }
+    rules
+});
 
 /// Particles that often trail a selected noun (学校で, 友達と).
 const JA_PARTICLES: &[&str] = &["から", "まで", "より", "では", "には", "とは", "は", "が", "を", "に", "で", "と", "も", "の", "へ", "や", "ね", "よ"];
@@ -202,22 +188,22 @@ pub fn japanese(word: &str) -> Vec<String> {
     for _ in 0..MAX_DEPTH {
         let mut next = Vec::new();
         for (form, class) in &frontier {
-            for &(from, to, may, result) in JA_RULES {
-                if class & may == 0 {
+            for rule in JA_RULES.iter() {
+                if class & rule.may == 0 {
                     continue;
                 }
-                let Some(stem) = form.strip_suffix(from) else { continue };
-                if stem.is_empty() && to.is_empty() {
+                let Some(stem) = form.strip_suffix(rule.from.as_str()) else { continue };
+                if stem.is_empty() && rule.to.is_empty() {
                     continue;
                 }
-                let base = format!("{stem}{to}");
+                let base = format!("{stem}{}", rule.to);
                 // A one-kana leftover (e.g. "る" from "た") is never a useful word.
                 if base.chars().count() < 2 && !base.chars().any(is_kanji) {
                     continue;
                 }
                 if seen.insert(base.clone()) {
                     out.push(base.clone());
-                    next.push((base, result));
+                    next.push((base, rule.result));
                 }
                 if out.len() >= MAX_CANDIDATES {
                     return out;
@@ -763,4 +749,5 @@ mod tests {
         let pos = |w: &str| korean("먹었어요").iter().position(|x| x == w);
         assert!(pos("먹다").unwrap() < 5);
     }
+
 }
