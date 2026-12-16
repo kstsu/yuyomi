@@ -3,7 +3,7 @@ import { useApp, useLang, updateLangProgress } from '../../lib/store';
 import { useDeckFile } from '../../lib/useDecks';
 import { saveDecks, startOverDecks } from '../../lib/deckStore';
 import {
-  addCard, applyDeckChange, createDeck, deleteCards, deleteDeck, emptyContent, importCards, renameDeck, serializeContent,
+  addCard, applyDeckChange, createDeck, deleteCards, deleteDeck, emptyContent, forgetAllDecks, importCards, renameDeck, serializeContent,
   setDeckEnabled, updateCard, type CardInput, type DeckChange, type DeckContent,
 } from '../../lib/customDecks';
 import type { ImportPreview } from '../../lib/deckImport';
@@ -38,6 +38,7 @@ export function DecksPage() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [reading, setReading] = useState(false);
   const [confirmStartOver, setConfirmStartOver] = useState(false);
+  const [confirmForget, setConfirmForget] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   /** Writes the deck file, then (once it is on disk) the deck list and schedules in progress. */
@@ -188,7 +189,9 @@ export function DecksPage() {
             <WarningCircle />
             <span className="banner-body">{file.error} Your cards and progress were not changed.</span>
             <MotionButton className="btn small" onClick={file.retry}><ArrowClockwise />Try again</MotionButton>
-            <MotionButton className="btn small ghost" onClick={() => setConfirmStartOver(true)}>Start over</MotionButton>
+            {file.missing
+              ? <MotionButton className="btn small ghost" onClick={() => setConfirmForget(true)}>Forget my own decks</MotionButton>
+              : <MotionButton className="btn small ghost" onClick={() => setConfirmStartOver(true)}>Start over</MotionButton>}
           </div>
         ) : !content ? (
           <DeckListSkeleton />
@@ -209,7 +212,7 @@ export function DecksPage() {
                   <span className="muted small">{plural(content.decks[d.id]?.length ?? 0, 'card')}</span>
                 </MotionButton>
                 <label className="check deck-toggle">
-                  <input type="checkbox" checked={d.enabled} onChange={(e) => setList(setDeckEnabled(decks, d.id, e.target.checked))} aria-label={`Study ${d.name} in Flashcards`} />
+                  <input type="checkbox" checked={d.enabled} disabled={busy} onChange={(e) => setList(setDeckEnabled(decks, d.id, e.target.checked))} aria-label={`Study ${d.name} in Flashcards`} />
                   Study
                 </label>
               </li>
@@ -228,6 +231,17 @@ export function DecksPage() {
                   .finally(() => setBusy(false));
               }}>
               Start over? The file that cannot be read is kept in the app's folder under another name. Your study progress for your own cards is kept too, but the cards will not show here until a readable file is back.
+            </ConfirmDelete>
+          )}
+          {confirmForget && (
+            <ConfirmDelete key="forget" label="Confirm forgetting your own decks" confirmLabel="Forget my own decks" busy={false}
+              onCancel={() => setConfirmForget(false)}
+              onConfirm={() => {
+                update((s) => updateLangProgress(s, lang.id, forgetAllDecks));
+                setConfirmForget(false);
+                setMsg({ kind: 'ok', text: 'Your own decks were forgotten.' });
+              }}>
+              Forget your own decks? The deck list and your study progress for your own cards are removed. This cannot be undone.
             </ConfirmDelete>
           )}
         </AnimatePresence>

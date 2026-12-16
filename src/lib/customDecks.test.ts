@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  forgetAllDecks,
   DECK_LIMITS, addCard, applyDeckChange, cleanText, createDeck, customCardView, customStudyDecks, customTodo, deleteCards, deleteDeck,
   deckFileMissing, emptyContent, forgetSchedules, importCards, keepSchedule, normalizeCustomDecks, normalizeDeckContent, reconcile, renameDeck,
   serializeContent, studySource, updateCard, type DeckContent,
@@ -231,6 +232,18 @@ describe('reconcile (after the deck file loads)', () => {
     expect(deckFileMissing([{ ...deckA, size: 0 }], emptyContent())).toBe(false);
     expect(deckFileMissing([deckA], content)).toBe(false);
     expect(reconcile([{ ...deckA, size: 0 }], emptyContent(), {})).toBeNull();
+  });
+});
+
+describe('forgetAllDecks', () => {
+  it('drops the deck list and every own schedule, and keeps the built-in ones', () => {
+    const p = emptyProgress();
+    p.decks = [deckA];
+    p.cards = { 'v:v5-1': newCard(past), 'c:deckaaaa:card0001': newCard(past), 'c:deckbbbb:card0003': newCard(past) };
+    const next = forgetAllDecks(p);
+    expect(next.decks).toBeUndefined();
+    expect(Object.keys(next.cards)).toEqual(['v:v5-1']);
+    expect(deckFileMissing(next.decks, emptyContent())).toBe(false);
   });
 });
 

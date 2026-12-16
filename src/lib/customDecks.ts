@@ -314,6 +314,15 @@ export function applyDeckChange(p: LangProgress, change: Pick<DeckChange, 'decks
   return next;
 }
 
+/** Progress without the own deck list and without any schedule of an own card (the "Forget my own decks" action). */
+export function forgetAllDecks(p: LangProgress): LangProgress {
+  const cards: Record<string, StoredCard> = {};
+  for (const [id, c] of Object.entries(p.cards)) if (!hasCustomPrefix(id)) cards[id] = c;
+  const next: LangProgress = { ...p, cards };
+  delete next.decks;
+  return next;
+}
+
 /**
  * True when the deck list says there are cards but the loaded file holds no decks at all: the file is missing or
  * empty (deleted, a crash, a restored backup on another PC). Nothing may be pruned then, or every schedule of the
