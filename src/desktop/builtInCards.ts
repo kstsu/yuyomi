@@ -19,7 +19,6 @@ const URLS: Record<LangId, ListUrls> = {
 
 export type FetchJson = (url: string) => Promise<unknown>;
 
-
 /** True when `vocab` has a word with this card id, or `kanji` a kanji with it. Unexpected entries never match. */
 export function listsHave(vocab: unknown, kanji: unknown, id: string): boolean {
   const words = Array.isArray(vocab) ? vocab : [];

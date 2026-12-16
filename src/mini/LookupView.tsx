@@ -57,7 +57,8 @@ export function LookupView({ mode, connect }: { mode: MiniMode; connect: () => P
       </div>
     );
   }
-  return <Results mode={mode} lang={mode.lang} connect={connect} />;
+  // Keyed by the looked-up word, so a new look-up in an open window starts from fresh results and link state.
+  return <Results key={`${mode.lang}:${mode.text}`} mode={mode} lang={mode.lang} connect={connect} />;
 }
 
 function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect: () => Promise<Requester> }) {
