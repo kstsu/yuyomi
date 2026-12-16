@@ -125,6 +125,28 @@ describe('add and has', () => {
     expect(t.updates).toHaveLength(0);
   });
 
+  it('adds a card of the other language only when that language has it', () => {
+    const t = setup();
+    const otherCards = { lang: 'ko' as const, has: (id: string) => id === 'v:k1-7' };
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherCards })).toEqual({ id: 'a', ok: true, data: { added: true, inStudy: null } });
+    expect(t.state.progress.ko?.cards['v:k1-7']).toEqual(newCard(now));
+  });
+
+  it('refuses a well-formed card id the other language does not have', () => {
+    const t = setup();
+    const otherCards = { lang: 'ko' as const, has: (id: string) => id === 'v:k1-7' };
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k9-99999' }, { ...t.ctx(), otherCards }).ok).toBe(false);
+    expect(t.updates).toHaveLength(0);
+  });
+
+  it('refuses an add for the other language when its card list is not loaded', () => {
+    const t = setup();
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, t.ctx()).ok).toBe(false);
+    const wrongList = { lang: 'ja' as const, has: () => true };
+    expect(handleMiniRequest({ id: 'b', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherCards: wrongList }).ok).toBe(false);
+    expect(t.updates).toHaveLength(0);
+  });
+
   it('lists which of the given cards are already in the flashcards', () => {
     const t = setup({ 'v:v5-1': newCard(past) });
     expect(handleMiniRequest({ id: 'h', kind: 'has', lang: 'ja', cardIds: ['v:v5-1', 'v:v5-2'] }, t.ctx())).toEqual({ id: 'h', ok: true, data: { ids: ['v:v5-1'] } });

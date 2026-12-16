@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAIN_SECTIONS, landingPage, railSections, sectionOf } from './nav';
+import { MAIN_SECTIONS, landingPage, navTarget, railSections, sectionOf } from './nav';
 
 const JA = railSections([{ id: 'ja-kana', label: 'Kana trainer' }, { id: 'ja-kanji', label: 'Kanji' }]);
 const KO = railSections([{ id: 'ko-hangul', label: 'Hangul trainer' }]);
@@ -39,5 +39,20 @@ describe('rail sections', () => {
     expect(landingPage(study, { study: 'ja-kanji' })).toBe('ja-kanji');
     // Switched to Korean: the Japanese kanji page is not in Korean's Study section.
     expect(landingPage(sectionOf(KO, 'vocab'), { study: 'ja-kanji' })).toBe('flashcards');
+  });
+});
+
+describe('navTarget', () => {
+  const pages = { dashboard: 1, 'study-now': 2, settings: 3 };
+
+  it('accepts a page the app has', () => {
+    expect(navTarget('study-now', pages)).toBe('study-now');
+    expect(navTarget('settings', pages)).toBe('settings');
+  });
+
+  it('rejects anything else', () => {
+    for (const raw of [undefined, null, 1, {}, ['settings'], '', 'Settings', 'unknown', 'constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(navTarget(raw, pages), String(raw)).toBeNull();
+    }
   });
 });
