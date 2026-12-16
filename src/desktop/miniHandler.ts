@@ -11,7 +11,7 @@ import { previewIntervals, review, type Grade } from '../lib/srs';
 import { isInStudy, withNewCard } from '../lib/cards';
 import { applyRating } from '../lib/rating';
 import { buildQueue } from '../features/flashcards/queue';
-import { MINI_REVIEW_LIMIT, type Intervals, type MiniCard, type MiniRequest, type MiniResponse, type MiniSettings } from '../lib/miniProtocol';
+import { MINI_REVIEW_LIMIT, type DataFor, type Intervals, type MiniCard, type MiniRequest, type MiniRequestKind, type MiniResponse, type MiniSettings } from '../lib/miniProtocol';
 
 export interface MainContext {
   /** The latest state (read through a ref, so a listener registered once never sees an old copy). */
@@ -39,7 +39,8 @@ function isBuiltInCard(ctx: MainContext, lang: LangId, id: string): boolean | nu
 }
 
 const toIntervals = (r: Record<number, string>): Intervals => ({ 1: r[1] ?? '', 2: r[2] ?? '', 3: r[3] ?? '', 4: r[4] ?? '' });
-const ok = (id: string, data: unknown): MiniResponse => ({ id, ok: true, data });
+/** The reply to `req`: its data must be the shape DataFor gives that request kind. */
+const ok = <K extends MiniRequestKind>(req: { id: string; kind: K }, data: DataFor[K]): MiniResponse => ({ id: req.id, ok: true, data });
 const fail = (id: string, error: string): MiniResponse => ({ id, ok: false, error });
 
 /** Due cards of the active language, as the Flashcards page would queue them (same decks and level), capped. */
@@ -72,11 +73,11 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
   const now = ctx.now ?? new Date();
   switch (req.kind) {
     case 'settings':
-      return ok(req.id, { lang: lang.id, ttsLocale: lang.ttsLocale, settings: miniSettings(state) });
+      return ok(req, { lang: lang.id, ttsLocale: lang.ttsLocale, settings: miniSettings(state) });
     case 'hello': {
       const settings = miniSettings(state);
       const { cards, total } = dueCards(ctx);
-      return ok(req.id, { lang: lang.id, ttsLocale: lang.ttsLocale, settings, due: cards, dueTotal: total });
+      return ok(req, { lang: lang.id, ttsLocale: lang.ttsLocale, settings, due: cards, dueTotal: total });
     }
     case 'rate': {
       if (req.lang !== lang.id) return fail(req.id, 'kotoba switched to another language. Open quick review again.');
@@ -84,11 +85,11 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
       const view = sourceOf(ctx).cardView(req.cardId);
       if (!stored || !view) return fail(req.id, 'This card is no longer in your flashcards.');
       // A repeat of a rating that was already saved (the first answer came back too late): do nothing, say it is saved.
-      if (stored.due !== req.due) return ok(req.id, { intervals: toIntervals(previewIntervals(stored, now)), alreadySaved: true });
+      if (stored.due !== req.due) return ok(req, { intervals: toIntervals(previewIntervals(stored, now)), alreadySaved: true });
       const grade = req.grade as Grade;
       update((s) => updateLangProgress(s, lang.id, (p) => applyRating(p, req.cardId, grade, view, now)));
       // Same card and time as the update above, so this is the card that was saved (FSRS fuzz is seeded).
-      return ok(req.id, { intervals: toIntervals(previewIntervals(review(stored, grade, now), now)) });
+      return ok(req, { intervals: toIntervals(previewIntervals(review(stored, grade, now), now)) });
     }
     case 'add': {
       const known = isBuiltInCard(ctx, req.lang, req.cardId);
@@ -97,11 +98,11 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
       const exists = Object.hasOwn(getProgress(state, req.lang).cards, req.cardId);
       if (!exists) update((s) => updateLangProgress(s, req.lang, (p) => withNewCard(p, req.cardId, now)));
       const inStudy = req.lang === lang.id ? isInStudy(lang.decks, state.settings.level, req.cardId) : null;
-      return ok(req.id, { added: !exists, inStudy });
+      return ok(req, { added: !exists, inStudy });
     }
     case 'has': {
       const cards = state.progress[req.lang]?.cards ?? {};
-      return ok(req.id, { ids: req.cardIds.filter((id) => Object.hasOwn(cards, id)) });
+      return ok(req, { ids: req.cardIds.filter((id) => Object.hasOwn(cards, id)) });
     }
   }
 }
