@@ -737,4 +737,17 @@ mod tests {
         assert!(pos("먹다").unwrap() < 5);
     }
 
+
+    #[test]
+    fn only_the_rows_the_ichidan_rules_cover_are_skipped_when_the_table_is_built() {
+        let (fixed, godan) = JA_TABLE.iter().fold((0, 0), |(f, g), e| match e {
+            Fixed(..) => (f + 1, g),
+            Godan(..) => (f, g + 1),
+        });
+        // れば→る and られる→る come from the ichidan rows; any other skip would silently drop a godan row.
+        assert_eq!(JA_RULES.len(), fixed + godan * GODAN_ROWS.len() - 2);
+        for (from, to) in [("れば", "る"), ("られる", "る")] {
+            assert_eq!(JA_RULES.iter().filter(|r| r.from == from && r.to == to).count(), 1, "{from}→{to}");
+        }
+    }
 }

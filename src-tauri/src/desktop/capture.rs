@@ -247,6 +247,7 @@ pub fn retry<T, R>(tries: u32, mut input: T, mut attempt: impl FnMut(T) -> Resul
 mod tests {
     use super::*;
     use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
 
     const MS: fn(u64) -> Duration = Duration::from_millis;
 
@@ -375,6 +376,17 @@ mod tests {
         superseded: bool,
         reads: Cell<u32>,
         restored: RefCell<Vec<&'static str>>,
+        /// True while a turn is held; each clipboard read and restore records it.
+        turn_held: Rc<Cell<bool>>,
+        held_during: RefCell<Vec<(&'static str, bool)>>,
+    }
+
+    /// Releases the fake's turn when dropped, as the real `CAPTURES` guard unlocks.
+    struct HeldTurn(Rc<Cell<bool>>);
+    impl Drop for HeldTurn {
+        fn drop(&mut self) {
+            self.0.set(false);
+        }
     }
 
     impl Fake {
@@ -387,6 +399,8 @@ mod tests {
                 superseded: false,
                 reads: Cell::new(0),
                 restored: RefCell::default(),
+                turn_held: Rc::default(),
+                held_during: RefCell::default(),
             }
         }
         /// At the start of the grace period, when look-up has just reported a time-out.
@@ -402,7 +416,7 @@ mod tests {
 
     impl CopyPort for Fake {
         type Saved = &'static str;
-        type Turn = ();
+        type Turn = HeldTurn;
         fn sequence(&self) -> u32 {
             u32::from(self.copied())
         }
@@ -414,14 +428,20 @@ mod tests {
         }
         fn read_text(&self) -> Result<Option<String>, CaptureError> {
             self.reads.set(self.reads.get() + 1);
+            self.held_during.borrow_mut().push(("read", self.turn_held.get()));
             if self.copied() { self.text.clone() } else { Ok(None) }
         }
         fn restore(&self, saved: &'static str) -> bool {
             self.restored.borrow_mut().push(saved);
+            self.held_during.borrow_mut().push(("restore", self.turn_held.get()));
             self.restore_ok
         }
-        fn take_turn(&self) -> Option<()> {
-            (!self.superseded).then_some(())
+        fn take_turn(&self) -> Option<HeldTurn> {
+            if self.superseded {
+                return None;
+            }
+            self.turn_held.set(true);
+            Some(HeldTurn(Rc::clone(&self.turn_held)))
         }
     }
 
@@ -473,6 +493,9 @@ mod tests {
         let out = await_copy(&port, 0, "mine", CopyPhase::Grace);
         assert_eq!(out, CopyOutcome::Done(Captured::plain(Ok(Some("食べる".into())))));
         assert_eq!(*port.restored.borrow(), ["mine"]);
+        // The turn covers the read and the restore, so a newer look-up cannot snapshot a half-restored clipboard.
+        assert_eq!(*port.held_during.borrow(), [("read", true), ("restore", true)]);
+        assert!(!port.turn_held.get(), "the turn is released once the copy is finished");
     }
 
     #[test]
