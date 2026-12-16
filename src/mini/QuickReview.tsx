@@ -4,7 +4,7 @@ import { playSound, setSoundConfig } from '../lib/sounds';
 import { MotionButton, Reveal } from '../components/motion';
 import { SealCheck, SpeakerHigh, WarningCircle } from '../components/icons';
 import { configureSpeech, say } from './speech';
-import { miniClose, openMain } from './native';
+import { openMain } from './native';
 import { isControlTarget } from './keys';
 
 const GRADES: { g: Grade; label: string; cls: string }[] = [
@@ -13,8 +13,6 @@ const GRADES: { g: Grade; label: string; cls: string }[] = [
   { g: 3, label: 'Good', cls: 'good' },
   { g: 4, label: 'Easy', cls: 'easy' },
 ];
-/** The "done" and "all caught up" screens close themselves after this long. */
-const DONE_CLOSE_MS = 3500;
 
 type View =
   | { kind: 'connecting' }
@@ -107,13 +105,6 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
 
   // Enter on Show answer reveals and moves focus to Again; the key repeat would then click Again and rate the card.
   const holdingEnter = (e: ReactKeyboardEvent<HTMLButtonElement>) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
-
-  const done = view.kind === 'done';
-  useEffect(() => {
-    if (!done) return;
-    const t = window.setTimeout(miniClose, DONE_CLOSE_MS);
-    return () => window.clearTimeout(t);
-  }, [done]);
 
   if (view.kind === 'connecting') {
     return <div className="mini-body mini-center" role="status"><p className="muted">Getting your cards…</p></div>;
