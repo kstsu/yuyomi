@@ -80,10 +80,10 @@ export function HotkeyInput({ label, value, defaultValue, taken, registrationErr
           {!recording && <Keys hotkey={value} />}
         </MotionButton>
         {!recording && (
-          <MotionButton className="btn small ghost" disabled={disabled} onClick={start}>Change</MotionButton>
+          <MotionButton className="btn small ghost" disabled={disabled} aria-label={`Change ${label}`} onClick={start}>Change</MotionButton>
         )}
         {!recording && value !== defaultValue && (
-          <MotionButton className="btn small ghost" disabled={disabled} onClick={() => { setError(null); onChange(defaultValue); }}>
+          <MotionButton className="btn small ghost" disabled={disabled} aria-label={`Reset ${label}`} onClick={() => { setError(null); onChange(defaultValue); }}>
             <ArrowCounterClockwise />Reset
           </MotionButton>
         )}
