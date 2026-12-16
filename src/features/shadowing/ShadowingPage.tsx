@@ -8,6 +8,7 @@ import { MotionButton } from '../../components/motion';
 import { usePronunciationCheck } from '../pronunciation/usePronunciationCheck';
 import { PronCheckPanel } from '../pronunciation/PronParts';
 import { ShadowTarget } from './ShadowTarget';
+import { useStopAudioOnLeave } from '../../lib/useStopAudioOnLeave';
 
 /** State updater that picks a new random position (called by React, not during render). */
 const randomPick = () => Math.random();
@@ -19,6 +20,7 @@ const randomPick = () => Math.random();
 export function ShadowingPage() {
   const { state, nav } = useApp();
   const { lang } = useLang();
+  useStopAudioOnLeave();
   const pool = useMemo(() => exampleSentences(lang, lang.vocabFor(state.settings.level)), [lang, state.settings.level]);
   /** Random position in [0, 1) that selects the sentence; changed only by "Another sentence". */
   const [pick, setPick] = useState(Math.random);

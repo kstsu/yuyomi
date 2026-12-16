@@ -22,6 +22,7 @@ import { SessionSummary } from './SessionSummary';
 import './session.css';
 import { newSession } from './start';
 import { useStudySource } from '../../lib/useDecks';
+import { useStopAudioOnLeave } from '../../lib/useStopAudioOnLeave';
 import type { StudySource } from '../../lib/customDecks';
 import { ArrowClockwise, WarningCircle } from '../../components/icons';
 
@@ -57,6 +58,7 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
     return sessionReducer(saved, { type: 'refreshCards', plan: planCards(q.due, q.newCards, Math.max(0, SESSION_CARD_CAP - saved.run.rated)) });
   });
   useEffect(() => { rememberSession(keyAtOpen, session); }, [keyAtOpen, session]);
+  useStopAudioOnLeave();
   const { probe } = useAudioProbe();
 
   return (
