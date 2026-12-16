@@ -3,6 +3,7 @@
 // UniDic (c) 2011-2021 The UniDic Consortium, used under its BSD license (see CREDITS.md).
 // The CSV is treated as untrusted data: it is only parsed as text, never executed.
 // Accents keep UniDic's order: the first one listed is the usual one and the app shows it first.
+// UniDic has no entries for お+noun words (お金, お茶, お母さん): the prefix is a separate token, so those get no accent.
 import { createReadStream, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
@@ -18,8 +19,6 @@ const toKatakana = (s) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.c
 const clean = (s) => s.replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '');
 const parts = (s) => s.split(/[;；]/).map(clean).filter(Boolean);
 const moraCount = (kana) => [...kana].filter((c) => !/[ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ]/.test(c)).length;
-// UniDic spells the polite prefix お as 御 in its base form (お金 -> 御金).
-const baseForm = (orth) => (orth.startsWith('お') ? `御${orth.slice(1)}` : orth);
 const SKIP = /[～〜~/／]/;
 
 // Vocab key: written form + katakana reading, after dropping "(する)" style notes.
@@ -58,7 +57,7 @@ for await (const line of rl) {
   const key = `${f[F.orth]}|${f[F.lForm]}`;
   if (!wanted.has(key)) continue;
   if (f[F.pos2] === '固有名詞') continue; // names (e.g. the surname 橋) are not common vocabulary
-  if (f[F.orth] !== f[F.orthBase] && baseForm(f[F.orth]) !== f[F.orthBase]) continue; // dictionary form only
+  if (f[F.orth] !== f[F.orthBase]) continue; // dictionary form only
   if (f[F.cForm] !== '*' && !f[F.cForm].startsWith('終止形')) continue;
   if (f[F.kanaBase] !== f[F.lForm]) continue; // skip variant pronunciations (e.g. rendaku 橋 = バシ)
   const a = f[F.aType];
