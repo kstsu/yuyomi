@@ -32,5 +32,6 @@ export function speak(text: string, rate = 1, key?: string): void {
 export async function speakAndWait(text: string, key?: string, rate = 1): Promise<void> {
   if (!ctx) throw new Error('Audio is not ready yet. Try again in a moment.');
   await play({ text, key, lang: currentLang, locale: currentLocale, rate }, ctx);
-  await playbackFinished();
+  // Bound for an OS voice that never clears `speaking`: a base plus time per character, scaled by speed.
+  await playbackFinished(10_000 + (text.length * 700) / Math.max(rate, 0.25));
 }
