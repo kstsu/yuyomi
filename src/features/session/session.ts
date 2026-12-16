@@ -57,6 +57,8 @@ export interface SessionState {
   speak: PronTarget | null;
   speakScore: number | null;
   skipped: Partial<Record<StepId, SkipReason>>;
+  /** An extra round after the day's session: cards only, no listening or speaking. */
+  cardsOnly?: boolean;
 }
 
 export type SessionAction =
@@ -78,6 +80,7 @@ export interface SessionInputs {
   sessionWords: readonly string[];
   rng: () => number;
   cap?: number;
+  cardsOnly?: boolean;
 }
 
 export function createSession(i: SessionInputs): SessionState {
@@ -93,6 +96,7 @@ export function createSession(i: SessionInputs): SessionState {
     speak: sentence ? sentenceTarget(sentence) : null,
     speakScore: null,
     skipped: {},
+    ...(i.cardsOnly ? { cardsOnly: true } : {}),
   };
   return settle(s);
 }
@@ -105,6 +109,8 @@ function settle(s: SessionState): SessionState {
       if (cardsLeft(out.run) > 0) break;
       // Cards all done is a normal finish; no cards at all is worth a note.
       out = advance(out, out.run.rated ? undefined : 'noCards');
+    } else if (out.cardsOnly) {
+      out = advance(out);
     } else if (out.step === 'listen' ? !out.listen : !out.speak) {
       out = advance(out, 'noContent');
     } else break;
@@ -149,6 +155,20 @@ export function sessionReducer(s: SessionState, a: SessionAction): SessionState 
     }
   }
 }
+
+/**
+ * After a finished session, whether the next round is cards only. Only when listening and speaking are settled:
+ * done, skipped by the learner, or with nothing to play at their level. A step skipped because something is not set
+ * up (no voice, no speech check) is offered again once it is.
+ */
+export function wantsCardsOnlyRound(s: SessionState): boolean {
+  if (s.cardsOnly) return true;
+  const settled = (done: boolean, reason?: SkipReason) => done || reason === 'byUser' || reason === 'noContent';
+  return settled(!!s.listenAnswer, s.skipped.listen) && settled(s.speakScore !== null, s.skipped.speak);
+}
+
+/** The steps shown in the progress list and counted in the announcement: just the cards in a cards-only round. */
+export const visibleSteps = (s: SessionState): readonly StepId[] => (s.cardsOnly ? STEPS.slice(0, 1) : STEPS);
 
 /** True once the learner has done anything in this session (worth offering "Continue"). */
 export const hasProgress = (s: SessionState): boolean =>

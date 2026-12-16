@@ -9,6 +9,7 @@ import { answerOptions, listeningMistake, listeningPool, type ListenMode } from 
 import { ChoiceOptions, ListenFeedback, PlayButtons, playItem } from './ListenParts';
 import { matchAnswer } from '../../lib/answers';
 import { TypingInput } from '../typing/TypingInput';
+import { useStopAudioOnLeave } from '../../lib/useStopAudioOnLeave';
 
 /** State updater that picks a new random position (called by React, not during render). */
 const randomPick = () => Math.random();
@@ -16,6 +17,7 @@ const randomPick = () => Math.random();
 export function ListeningPage() {
   const { state } = useApp();
   const { lang, logActivity, logMistake } = useLang();
+  useStopAudioOnLeave();
   const [mode, setMode] = useState<ListenMode>('meaning');
   /** Random position in [0, 1) that selects the current item; changed only by user actions, never during render. */
   const [pick, setPick] = useState(Math.random);

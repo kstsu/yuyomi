@@ -67,6 +67,8 @@ export function usePronunciationCheck({ onScored }: { onScored?: (r: PronCheckRe
     .then((s) => { if (alive.current) { setStatus(s); setCheckFailed(false); } })
     .catch((e) => { if (alive.current) { setCheckFailed(true); setError(`The speech engine could not be checked: ${e}`); } }), [model]);
   useEffect(() => { void refresh(); }, [refresh]);
+  /** Checks the speech engine again after a failed check. */
+  const retryCheck = useCallback(() => { setError(null); setCheckFailed(false); void refresh(); }, [refresh]);
 
   const install = async () => {
     setError(null);
@@ -126,7 +128,7 @@ export function usePronunciationCheck({ onScored }: { onScored?: (r: PronCheckRe
   const clearResult = useCallback(() => setResult(null), []);
 
   return {
-    engine: engineState(isTauri(), status, checkFailed), status, model, progress, install,
+    engine: engineState(isTauri(), status, checkFailed), status, model, progress, install, retryCheck,
     recording, busy, error, result, myAudio, toggleRecord, clearResult,
   };
 }

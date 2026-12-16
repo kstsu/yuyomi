@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLang, type PronTarget } from '../../lib/store';
 import { speak } from '../../lib/tts';
-import { DownloadSimple, Info, Microphone, SpeakerHigh, Stop, WarningCircle } from '../../components/icons';
+import { ArrowClockwise, DownloadSimple, Info, Microphone, SpeakerHigh, Stop, WarningCircle } from '../../components/icons';
 import { LineSkeleton, ProgressBar } from '../../components/common';
 import { Blink, MotionButton } from '../../components/motion';
 import { PRON_CLOSE_FROM, PRON_GOOD_FROM, type PronCheck, type PronCheckResult } from './usePronunciationCheck';
@@ -55,11 +55,16 @@ export function PronCheckPanel({ check, target, idleHint, recordingHint, resultA
       {engine === 'web' ? (
         <div className="banner warn"><Info /><span className="banner-body">Checking your pronunciation works in the desktop app. In a web browser you can still listen to the example.</span></div>
       ) : engine === 'checking' ? <div className="card"><LineSkeleton label="Checking the speech engine" /></div>
-        : engine === 'unsupported' ? (
+        : engine === 'failed' ? (
+          <div className="banner error" role="alert">
+            <WarningCircle /><span className="banner-body">{check.error ?? 'The speech engine could not be checked.'}</span>
+            <MotionButton className="btn small" onClick={check.retryCheck}><ArrowClockwise />Try again</MotionButton>
+          </div>
+        ) : engine === 'unsupported' ? (
           <div className="banner warn" role="status"><Info /><span className="banner-body">Checking your pronunciation is only available on Windows (x64).</span></div>
         ) : engine === 'missing' ? <WhisperSetup check={check} />
           : engine === 'ready' ? <RecordPanel check={check} target={target} idleHint={idleHint} recordingHint={recordingHint} /> : null}
-      <PronError error={check.error} />
+      {engine !== 'failed' && <PronError error={check.error} />}
       {check.result && <PronResult result={check.result} myAudio={check.myAudio} actions={resultActions} />}
     </>
   );

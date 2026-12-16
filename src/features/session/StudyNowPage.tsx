@@ -15,13 +15,14 @@ import { useAudioProbe } from '../../components/VoiceCheck';
 import { LineSkeleton, PageHeader } from '../../components/common';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
 import { ArrowRight, SkipForward } from '../../components/icons';
-import { SESSION_CARD_CAP, planCards, sessionReducer, type SessionAction, type SessionState, type SkipReason } from './session';
+import { SESSION_CARD_CAP, STEPS, STEP_LABEL, planCards, visibleSteps, wantsCardsOnlyRound, sessionReducer, type SessionAction, type SessionState, type SkipReason } from './session';
 import { rememberSession, recalledSession, sessionKey } from './sessionMemory';
 import { SessionSteps } from './SessionSteps';
 import { SessionSummary } from './SessionSummary';
 import './session.css';
 import { newSession } from './start';
 import { useStudySource } from '../../lib/useDecks';
+import { useStopAudioOnLeave } from '../../lib/useStopAudioOnLeave';
 import type { StudySource } from '../../lib/customDecks';
 import { ArrowClockwise, WarningCircle } from '../../components/icons';
 
@@ -50,19 +51,22 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   const [keyAtOpen] = useState(() => sessionKey(lang.id, dayKey()));
   const [session, dispatch] = useReducer(sessionReducer, null, (): SessionState => {
     const saved = recalledSession(keyAtOpen);
-    if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study);
+    // "Study a little more" is a round of cards only, as the button promises, unless listening or speaking still waits on setup.
+    if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study, !!saved && wantsCardsOnlyRound(saved));
     if (saved.step !== 'cards') return saved;
     const q = buildQueue(study.decks, 'all', progress, state.settings.level, state.settings.newPerDay);
     // The cards already done count towards the session's size, so coming back does not start a second full round.
     return sessionReducer(saved, { type: 'refreshCards', plan: planCards(q.due, q.newCards, Math.max(0, SESSION_CARD_CAP - saved.run.rated)) });
   });
   useEffect(() => { rememberSession(keyAtOpen, session); }, [keyAtOpen, session]);
+  useStopAudioOnLeave();
   const { probe } = useAudioProbe();
+  const [firstStep] = useState(session.step);
 
   return (
     <section className="session">
       <PageHeader title="Study now"
-        sub={session.step === 'summary' ? undefined : 'One short session: your cards, one listening question and one sentence to say. Everything you do is saved as you go.'}
+        sub={session.step === 'summary' ? undefined : session.cardsOnly ? 'A few more cards. Everything you do is saved as you go.' : 'One short session: your cards, one listening question and one sentence to say. Everything you do is saved as you go.'}
         actions={session.step === 'summary' ? undefined : <MotionButton className="btn ghost" onClick={() => nav('dashboard')}>Finish later</MotionButton>} />
       {study.error && (
         <div className="banner error" role="alert">
@@ -72,8 +76,10 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
         </div>
       )}
       <SessionSteps session={session} />
+      <p className="sr-only" role="status">{session.step === 'summary' ? 'Today\'s session is done' : `${STEP_LABEL[session.step]}, step ${STEPS.indexOf(session.step) + 1} of ${visibleSteps(session).length}`}</p>
       <AnimatePresence mode="wait" initial={false}>
         <Reveal key={session.step} className="session-step">
+          {session.step !== 'summary' && <StepHeading focusOnShow={session.step !== firstStep}>{STEP_LABEL[session.step]}</StepHeading>}
           {session.step === 'cards' ? <CardsStep session={session} dispatch={dispatch} cardView={study.cardView} />
             : session.step === 'listen' ? <ListenStep session={session} dispatch={dispatch} audioOk={probe ? canSpeak(probe) : null} />
               : session.step === 'speak' ? <SpeakStep session={session} dispatch={dispatch} />
@@ -82,6 +88,13 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
       </AnimatePresence>
     </section>
   );
+}
+
+/** Names the step for screen readers. When the step changes, focus moves here, so it is not lost with the old step. */
+function StepHeading({ focusOnShow, children }: { focusOnShow: boolean; children: string }) {
+  const el = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (focusOnShow) el.current?.focus(); }, [focusOnShow]);
+  return <h2 ref={el} tabIndex={-1} className="sr-only">{children}</h2>;
 }
 
 type StepProps = { session: SessionState; dispatch: (a: SessionAction) => void };
@@ -131,7 +144,7 @@ function ListenStep({ session, dispatch, audioOk }: StepProps & { audioOk: boole
   return (
     <div className="card quiz">
       <p className="quiz-meta">Listen, then pick what it means.</p>
-      <PlayButtons item={q.item} autoFocus />
+      <PlayButtons item={q.item} />
       <ChoiceOptions options={q.options} answer={q.item.answer} answered={!!answered} onPick={pickAnswer} />
       <AnimatePresence>
         {answered ? (

@@ -3,7 +3,7 @@ import { Rating, newCard, review } from '../../lib/srs';
 import type { Sentence } from '../../lib/sentences';
 import type { ListenItem } from '../listening/quiz';
 import {
-  SESSION_CARD_CAP, createSession, estimateMinutes, hasProgress, planCards, reviewsDueTomorrow, sessionReducer, skipNote, stepStatus, summarize,
+  SESSION_CARD_CAP, createSession, estimateMinutes, hasProgress, planCards, reviewsDueTomorrow, sessionReducer, skipNote, visibleSteps, wantsCardsOnlyRound, stepStatus, summarize,
   type SessionInputs, type SessionState,
 } from './session';
 
@@ -199,5 +199,49 @@ describe('reviews due tomorrow', () => {
     const later = { ...learned, due: new Date(2026, 11, 11, 23, 59).toISOString() };
     const far = { ...learned, due: new Date(2026, 11, 12, 0, 1).toISOString() };
     expect(reviewsDueTomorrow({ a: learned, b: later, c: far }, now)).toBe(2);
+  });
+});
+
+describe('an extra round', () => {
+  it('is cards only: after the last card it goes straight to the summary with nothing skipped', () => {
+    let s = createSession(inputs({ due: ['d1'], newCards: [], cardsOnly: true }));
+    expect(s.step).toBe('cards');
+    s = rateCard(s);
+    expect(s.step).toBe('summary');
+    expect(s.skipped).toEqual({});
+    expect(summarize(s).done).toEqual(['Reviewed 1 card']);
+  });
+  it('keeps listening and speaking in a normal session', () => {
+    expect(rateCard(createSession(inputs({ due: ['d1'], newCards: [] }))).step).toBe('listen');
+  });
+});
+
+/** A finished session, as the page remembers it. */
+const finished = (over: Partial<SessionState> = {}): SessionState => ({ ...createSession(inputs({ due: [], newCards: [] })), step: 'summary', skipped: {}, ...over });
+
+describe('what comes after a finished session', () => {
+  const listened = { listenAnswer: { ok: true } };
+  it('is a cards-only round when listening and speaking were both done', () => {
+    expect(wantsCardsOnlyRound(finished({ ...listened, speakScore: 80 }))).toBe(true);
+  });
+  it('is a cards-only round when the learner skipped them', () => {
+    expect(wantsCardsOnlyRound(finished({ skipped: { listen: 'byUser', speak: 'byUser' } }))).toBe(true);
+    expect(wantsCardsOnlyRound(finished({ ...listened, skipped: { speak: 'byUser' } }))).toBe(true);
+  });
+  it('is a full session again when a step was skipped because something is not set up', () => {
+    for (const reason of ['noAudio', 'speechMissing', 'speechWeb', 'speechUnsupported', 'speechFailed'] as const) {
+      expect(wantsCardsOnlyRound(finished({ ...listened, skipped: { speak: reason } }))).toBe(false);
+      expect(wantsCardsOnlyRound(finished({ speakScore: 80, skipped: { listen: reason } }))).toBe(false);
+    }
+  });
+  it('stays cards only after a cards-only round', () => {
+    expect(wantsCardsOnlyRound(finished({ cardsOnly: true }))).toBe(true);
+  });
+});
+
+describe('the steps that are shown', () => {
+  it('are all three, or just the cards in a cards-only round', () => {
+    expect(visibleSteps(finished())).toEqual(['cards', 'listen', 'speak']);
+    expect(visibleSteps(finished({ cardsOnly: true }))).toEqual(['cards']);
   });
 });
