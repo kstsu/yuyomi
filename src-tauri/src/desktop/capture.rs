@@ -150,11 +150,15 @@ pub fn restorable(format: u32) -> bool {
 /// Poll interval while waiting for the copy, and the time the source app gets to write its other formats.
 pub const COPY_POLL: Duration = Duration::from_millis(10);
 pub const SETTLE: Duration = Duration::from_millis(40);
+/// Poll interval while watching for a late copy, after look-up has shown its result.
+const LATE_POLL: Duration = Duration::from_millis(25);
 
 /// What the copy wait needs from the clipboard and the clock, so the wait can be tested with a fake.
 pub trait CopyPort {
     /// What was saved from the user's clipboard, to put back.
     type Saved;
+    /// Keeps a newer look-up from starting while held.
+    type Turn;
     /// The clipboard's change counter.
     fn sequence(&self) -> u32;
     /// Time since the copy keys were sent.
@@ -164,6 +168,9 @@ pub trait CopyPort {
     fn read_text(&self) -> Result<Option<String>, CaptureError>;
     /// Puts the saved clipboard back, with retries. False when it was not fully put back.
     fn restore(&self, saved: Self::Saved) -> bool;
+    /// None when a newer look-up has taken over, whose own snapshot now protects the clipboard. Otherwise a turn:
+    /// while it is held no newer look-up can start, so the two never touch the clipboard at the same time.
+    fn take_turn(&self) -> Option<Self::Turn>;
 }
 
 /// Reads the copied text, then puts the user's clipboard back.
@@ -178,22 +185,45 @@ pub fn finish_copy<P: CopyPort>(port: &P, saved: P::Saved) -> Captured {
     Captured { text, from_terminal: false, restore_failed: !restored }
 }
 
+/// Which part of the wait a look-up is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyPhase {
+    /// Right after the copy keys: stops at COPY_TIMEOUT, so look-up can report that nothing was selected.
+    Waiting,
+    /// After look-up has shown its result: watches for a late copy until the grace period ends, unless a newer
+    /// look-up takes over.
+    Grace,
+}
+
 /// How waiting for the copy ended.
 #[derive(Debug, PartialEq, Eq)]
 pub enum CopyOutcome<S> {
     /// The clipboard changed: its text was read and the user's clipboard put back (or not: see `restore_failed`).
     Done(Captured),
-    /// No copy within COPY_TIMEOUT; the snapshot is handed back to be kept for a late copy.
-    TimedOut(S),
+    /// No copy before the phase ended, or a newer look-up took over. The snapshot is handed back: after Waiting it
+    /// is kept for a late copy, after Grace it is dropped.
+    NoCopy(S),
 }
 
-/// Polls until the clipboard's counter moves off `before`, or the copy is late.
-pub fn await_copy<P: CopyPort>(port: &P, before: u32, saved: P::Saved) -> CopyOutcome<P::Saved> {
+/// Polls until the clipboard's counter moves off `before`, or the phase is over. In Grace each check, and the read and
+/// restore after it, runs inside a turn from `take_turn`.
+pub fn await_copy<P: CopyPort>(port: &P, before: u32, saved: P::Saved, phase: CopyPhase) -> CopyOutcome<P::Saved> {
     loop {
-        match copy_wait(port.sequence() != before, port.elapsed()) {
-            CopyWait::Copied => return CopyOutcome::Done(finish_copy(port, saved)),
-            CopyWait::Waiting => port.pause(COPY_POLL),
-            CopyWait::Late | CopyWait::GiveUp => return CopyOutcome::TimedOut(saved),
+        let _turn = match phase {
+            CopyPhase::Waiting => None,
+            CopyPhase::Grace => {
+                port.pause(LATE_POLL);
+                let Some(turn) = port.take_turn() else { return CopyOutcome::NoCopy(saved) };
+                Some(turn)
+            }
+        };
+        match (copy_wait(port.sequence() != before, port.elapsed()), phase) {
+            (CopyWait::Copied, _) => return CopyOutcome::Done(finish_copy(port, saved)),
+            (CopyWait::Waiting, CopyPhase::Waiting) => port.pause(COPY_POLL),
+            (CopyWait::Waiting | CopyWait::Late, CopyPhase::Grace) => {}
+            (CopyWait::Late | CopyWait::GiveUp, CopyPhase::Waiting) | (CopyWait::GiveUp, CopyPhase::Grace) => {
+                return CopyOutcome::NoCopy(saved)
+            }
         }
     }
 }
@@ -217,6 +247,7 @@ pub fn retry<T, R>(tries: u32, mut input: T, mut attempt: impl FnMut(T) -> Resul
 mod tests {
     use super::*;
     use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
 
     const MS: fn(u64) -> Duration = Duration::from_millis;
 
@@ -341,12 +372,42 @@ mod tests {
         copy_at: Option<Duration>,
         text: Result<Option<String>, CaptureError>,
         restore_ok: bool,
+        /// A newer look-up has taken over.
+        superseded: bool,
+        reads: Cell<u32>,
         restored: RefCell<Vec<&'static str>>,
+        /// True while a turn is held; each clipboard read and restore records it.
+        turn_held: Rc<Cell<bool>>,
+        held_during: RefCell<Vec<(&'static str, bool)>>,
+    }
+
+    /// Releases the fake's turn when dropped, as the real `CAPTURES` guard unlocks.
+    struct HeldTurn(Rc<Cell<bool>>);
+    impl Drop for HeldTurn {
+        fn drop(&mut self) {
+            self.0.set(false);
+        }
     }
 
     impl Fake {
         fn new(copy_at: Option<Duration>) -> Self {
-            Self { now: Cell::new(Duration::ZERO), copy_at, text: Ok(Some("食べる".into())), restore_ok: true, restored: RefCell::default() }
+            Self {
+                now: Cell::new(Duration::ZERO),
+                copy_at,
+                text: Ok(Some("食べる".into())),
+                restore_ok: true,
+                superseded: false,
+                reads: Cell::new(0),
+                restored: RefCell::default(),
+                turn_held: Rc::default(),
+                held_during: RefCell::default(),
+            }
+        }
+        /// At the start of the grace period, when look-up has just reported a time-out.
+        fn in_grace(copy_at: Option<Duration>) -> Self {
+            let port = Self::new(copy_at);
+            port.now.set(COPY_TIMEOUT);
+            port
         }
         fn copied(&self) -> bool {
             self.copy_at.is_some_and(|t| self.now.get() >= t)
@@ -355,6 +416,7 @@ mod tests {
 
     impl CopyPort for Fake {
         type Saved = &'static str;
+        type Turn = HeldTurn;
         fn sequence(&self) -> u32 {
             u32::from(self.copied())
         }
@@ -365,18 +427,28 @@ mod tests {
             self.now.set(self.now.get() + d);
         }
         fn read_text(&self) -> Result<Option<String>, CaptureError> {
+            self.reads.set(self.reads.get() + 1);
+            self.held_during.borrow_mut().push(("read", self.turn_held.get()));
             if self.copied() { self.text.clone() } else { Ok(None) }
         }
         fn restore(&self, saved: &'static str) -> bool {
             self.restored.borrow_mut().push(saved);
+            self.held_during.borrow_mut().push(("restore", self.turn_held.get()));
             self.restore_ok
+        }
+        fn take_turn(&self) -> Option<HeldTurn> {
+            if self.superseded {
+                return None;
+            }
+            self.turn_held.set(true);
+            Some(HeldTurn(Rc::clone(&self.turn_held)))
         }
     }
 
     #[test]
     fn a_copy_that_lands_in_time_is_read_and_the_clipboard_put_back() {
         let port = Fake::new(Some(MS(100)));
-        let out = await_copy(&port, 0, "mine");
+        let out = await_copy(&port, 0, "mine", CopyPhase::Waiting);
         assert_eq!(out, CopyOutcome::Done(Captured::plain(Ok(Some("食べる".into())))));
         assert_eq!(*port.restored.borrow(), ["mine"]);
     }
@@ -384,13 +456,13 @@ mod tests {
     #[test]
     fn a_copy_arriving_just_before_the_timeout_still_counts() {
         let port = Fake::new(Some(MS(590)));
-        assert!(matches!(await_copy(&port, 0, "mine"), CopyOutcome::Done(_)));
+        assert!(matches!(await_copy(&port, 0, "mine", CopyPhase::Waiting), CopyOutcome::Done(_)));
     }
 
     #[test]
     fn no_copy_times_out_with_the_snapshot_kept_and_the_clipboard_untouched() {
         let port = Fake::new(None);
-        assert_eq!(await_copy(&port, 0, "mine"), CopyOutcome::TimedOut("mine"));
+        assert_eq!(await_copy(&port, 0, "mine", CopyPhase::Waiting), CopyOutcome::NoCopy("mine"));
         assert!(port.restored.borrow().is_empty());
         assert!(port.elapsed() >= COPY_TIMEOUT);
         assert!(port.elapsed() < COPY_TIMEOUT + COPY_POLL);
@@ -400,7 +472,7 @@ mod tests {
     fn a_failed_restore_is_reported_with_the_text_still_returned() {
         let mut port = Fake::new(Some(MS(0)));
         port.restore_ok = false;
-        let CopyOutcome::Done(c) = await_copy(&port, 0, "mine") else { panic!("expected a copy") };
+        let CopyOutcome::Done(c) = await_copy(&port, 0, "mine", CopyPhase::Waiting) else { panic!("expected a copy") };
         assert!(c.restore_failed);
         assert_eq!(c.text, Ok(Some("食べる".into())));
     }
@@ -409,9 +481,39 @@ mod tests {
     fn a_read_error_is_returned_and_the_clipboard_is_still_put_back() {
         let mut port = Fake::new(Some(MS(0)));
         port.text = Err(CaptureError::Busy);
-        let CopyOutcome::Done(c) = await_copy(&port, 0, "mine") else { panic!("expected a copy") };
+        let CopyOutcome::Done(c) = await_copy(&port, 0, "mine", CopyPhase::Waiting) else { panic!("expected a copy") };
         assert_eq!(c.text, Err(CaptureError::Busy));
         assert!(!c.restore_failed);
         assert_eq!(*port.restored.borrow(), ["mine"]);
+    }
+
+    #[test]
+    fn a_copy_landing_in_the_grace_period_is_read_and_the_clipboard_put_back() {
+        let port = Fake::in_grace(Some(COPY_TIMEOUT + MS(1000)));
+        let out = await_copy(&port, 0, "mine", CopyPhase::Grace);
+        assert_eq!(out, CopyOutcome::Done(Captured::plain(Ok(Some("食べる".into())))));
+        assert_eq!(*port.restored.borrow(), ["mine"]);
+        // The turn covers the read and the restore, so a newer look-up cannot snapshot a half-restored clipboard.
+        assert_eq!(*port.held_during.borrow(), [("read", true), ("restore", true)]);
+        assert!(!port.turn_held.get(), "the turn is released once the copy is finished");
+    }
+
+    #[test]
+    fn a_superseded_grace_period_gives_up_without_touching_the_clipboard() {
+        let mut port = Fake::in_grace(Some(COPY_TIMEOUT + LATE_POLL));
+        port.superseded = true;
+        assert_eq!(await_copy(&port, 0, "mine", CopyPhase::Grace), CopyOutcome::NoCopy("mine"));
+        assert_eq!(port.reads.get(), 0);
+        assert!(port.restored.borrow().is_empty());
+    }
+
+    #[test]
+    fn no_copy_by_the_end_of_the_grace_period_gives_up_with_the_clipboard_untouched() {
+        let port = Fake::in_grace(None);
+        assert_eq!(await_copy(&port, 0, "mine", CopyPhase::Grace), CopyOutcome::NoCopy("mine"));
+        assert_eq!(port.reads.get(), 0);
+        assert!(port.restored.borrow().is_empty());
+        assert!(port.elapsed() >= COPY_TIMEOUT + LATE_GRACE);
+        assert!(port.elapsed() < COPY_TIMEOUT + LATE_GRACE + LATE_POLL);
     }
 }
