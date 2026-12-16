@@ -10,7 +10,7 @@
  */
 import type { LangId, Settings } from './types';
 import { isCardId, isStudyCardId } from '../languages/cardIds';
-import { isRecord } from './isRecord';
+import { isLang, isRecord, MAX_VOICE, MAX_VOLUME } from './guards';
 
 export const MINI_REQUEST = 'mini:request';
 export const MINI_RESPONSE = 'mini:response';
@@ -73,7 +73,6 @@ void kindsMatch;
 export type MiniResponse = { id: string; ok: true; data: unknown } | { id: string; ok: false; error: string };
 
 const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID;
-const isLang = (v: unknown): v is LangId => v === 'ja' || v === 'ko';
 const isGrade = (v: unknown): v is Grade => v === 1 || v === 2 || v === 3 || v === 4;
 
 /** Validates a request from the mini window. Anything unexpected gives null (and is ignored). */
@@ -111,9 +110,6 @@ const isStr = (v: unknown, max = 300): v is string => typeof v === 'string' && v
 const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 type AudioSource = MiniSettings['audioSource'];
 const AUDIO_SOURCES: readonly AudioSource[] = ['auto', 'engine', 'system'];
-/** Same ranges as normalizeSettings in defaults.ts (not imported: the mini window stays small). */
-const MAX_VOICE = 9;
-const MAX_VOLUME = 100;
 
 function isMiniSettings(v: unknown): v is MiniSettings {
   return isRecord(v) && AUDIO_SOURCES.includes(v.audioSource as AudioSource) && typeof v.sounds === 'boolean'

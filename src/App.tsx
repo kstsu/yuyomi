@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { WarningCircle, IconContext } from './components/icons';
-import { AppProvider, useApp, useLang, updateLangProgress, type Page } from './lib/store';
+import { AppProvider, useApp, useLang, updateLangProgress } from './lib/store';
 import { LANGUAGES, loadNativeAudio } from './languages';
 import { setAudioContext } from './lib/tts';
-import { isTauri } from './lib/env';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import { playSound, releaseSounds, setSoundConfig } from './lib/sounds';
@@ -17,6 +16,7 @@ import { MotionButton, PageTransition, Skel } from './components/motion';
 import { TitleBar } from './components/TitleBar';
 import { Rail } from './components/Rail';
 import { useDesktopBridge } from './desktop/useDesktopBridge';
+import { useTauriEvent } from './desktop/useTauriEvent';
 import { SubNav } from './components/SubNav';
 import { useTheme } from './lib/useTheme';
 import { useMilestoneRecorder } from './features/activity/useMilestones';
@@ -90,7 +90,10 @@ function Shell() {
 function Body({ onSearch, searchFailed, onDismissSearchFailed }: { onSearch: () => void; searchFailed: boolean; onDismissSearchFailed: () => void }) {
   const { activeLang, langError, loadProblem, page, nav } = useApp();
   useStudyTimer(page);
-  useNavigateEvent(nav);
+  useTauriEvent<unknown>('navigate', (p) => {
+    const page = navTarget(p, PAGES);
+    if (page) nav(page);
+  });
 
   if (loadProblem) return <Recovery />;
   if (langError && !activeLang) return <div className="content"><div className="banner error" role="alert"><WarningCircle />The language data could not be loaded: {langError}</div></div>;
@@ -198,23 +201,6 @@ function useSectionShortcuts(sections: RailSection[], pick: (s: RailSection) => 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [sections, pick]);
-}
-
-/** Rust emits "navigate" (tray, notifications, quick review); the async listen() may resolve after the component is already gone. */
-function useNavigateEvent(nav: (p: Page) => void) {
-  useEffect(() => {
-    if (!isTauri()) return;
-    let cancelled = false;
-    let unlisten: (() => void) | undefined;
-    import('@tauri-apps/api/event')
-      .then(({ listen }) => listen<unknown>('navigate', (e) => {
-        const page = navTarget(e.payload, PAGES);
-        if (page) nav(page);
-      }))
-      .then((un) => { if (cancelled) un(); else unlisten = un; }) // cleanup already ran: unsubscribe right away
-      .catch((e) => console.error('Could not listen for navigation events', e));
-    return () => { cancelled = true; unlisten?.(); };
-  }, [nav]);
 }
 
 /** Counts study seconds while the window is visible, the user interacted recently, and a study page is open. */

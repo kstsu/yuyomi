@@ -4,7 +4,7 @@ import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './n
 import { MILESTONES_CAP, MILESTONE_ID_RE } from './milestones';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY, parseHotkey } from './hotkeys';
 import { keepSchedule, normalizeCustomDecks } from './customDecks';
-import { isRecord } from './isRecord';
+import { isRecord, MAX_VOICE, MAX_VOLUME } from './guards';
 
 export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
 export const emptyProgress = (): LangProgress => ({ cards: {}, script: {}, grammar: {}, activity: {}, journal: {}, mistakes: [] });
@@ -244,7 +244,7 @@ function normalizeSettings(v: unknown): Settings {
   if (!isRecord(v)) return d;
   const voices: Settings['voices'] = {};
   if (isRecord(v.voices)) {
-    for (const id of LANG_IDS) if (isNum(v.voices[id])) voices[id] = clampNum(Math.round(v.voices[id]), 0, 9, 0);
+    for (const id of LANG_IDS) if (isNum(v.voices[id])) voices[id] = clampNum(Math.round(v.voices[id]), 0, MAX_VOICE, 0);
   }
   return {
     language: oneOf(v.language, LANG_IDS, d.language),
@@ -265,7 +265,7 @@ function normalizeSettings(v: unknown): Settings {
     accent: normalizeHex(v.accent) ?? d.accent,
     heatmapStyle: oneOf(v.heatmapStyle, HEATMAP_STYLES, d.heatmapStyle),
     sounds: typeof v.sounds === 'boolean' ? v.sounds : d.sounds,
-    soundVolume: Math.round(clampNum(v.soundVolume, 0, 100, d.soundVolume)),
+    soundVolume: Math.round(clampNum(v.soundVolume, 0, MAX_VOLUME, d.soundVolume)),
     quickReviewEnabled: bool(v.quickReviewEnabled, d.quickReviewEnabled),
     lookupEnabled: bool(v.lookupEnabled, d.lookupEnabled),
     ...hotkeys(v),

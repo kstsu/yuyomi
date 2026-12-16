@@ -8,7 +8,7 @@ import { kanjiCardId, vocabCardId } from '../languages/cardIds';
 import jaVocabUrl from '../data/ja/vocab.json?url';
 import jaKanjiUrl from '../data/ja/kanji.json?url';
 import koVocabUrl from '../data/ko/vocab.json?url';
-import { isRecord } from '../lib/isRecord';
+import { isRecord } from '../lib/guards';
 
 interface ListUrls { vocab: string; kanji?: string }
 
