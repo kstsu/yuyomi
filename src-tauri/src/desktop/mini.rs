@@ -1,7 +1,8 @@
 //! The one shared mini window (label "mini", page mini.html) used by quick review and look-up.
 //!
 //! It is created when needed and destroyed (not hidden) when closed, so it costs no memory while unused. The window
-//! never reads or writes progress itself: it asks the main webview over events (see src/lib/miniProtocol.ts).
+//! never reads or writes progress itself: it asks the main webview through `mini_send` and listens for the answers
+//! (see src/lib/miniProtocol.ts).
 //! What it should show is kept here, in memory, and handed over by `mini_init`; look-up text never goes into a URL.
 
 use super::selection::Lang;
@@ -25,6 +26,11 @@ const SHOW_FALLBACK: Duration = Duration::from_millis(1500);
 /// Longest wait for a closing window to be gone before a new one is opened.
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
 const CLOSE_POLL: Duration = Duration::from_millis(20);
+/// The event the main window reads mini window requests from (MINI_REQUEST in src/lib/miniProtocol.ts).
+const REQUEST_EVENT: &str = "mini:request";
+const REQUEST_KINDS: [&str; 4] = ["hello", "rate", "add", "has"];
+/// Far above the largest real request (a "has" with 20 card ids is under 1 KB).
+const MAX_REQUEST_BYTES: usize = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -354,6 +360,23 @@ pub fn mini_close(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
+/// A request of a known kind and a sane size. The main window still checks every field (parseMiniRequest).
+fn relayable(request: &serde_json::Value) -> bool {
+    let known = request.get("kind").and_then(|k| k.as_str()).is_some_and(|k| REQUEST_KINDS.contains(&k));
+    known && serde_json::to_string(request).is_ok_and(|s| s.len() <= MAX_REQUEST_BYTES)
+}
+
+/// Passes a quick review or look-up request on to the main window. The mini window may not emit events itself
+/// (capabilities/mini.json), so this is its only way to reach the main window, and only with the kinds above.
+#[tauri::command]
+pub fn mini_send(app: AppHandle, window: WebviewWindow, request: serde_json::Value) -> Result<(), String> {
+    require_mini(&window)?;
+    if !relayable(&request) {
+        return Err("Unknown request.".into());
+    }
+    app.emit_to("main", REQUEST_EVENT, request).map_err(|e| e.to_string())
+}
+
 /// "Open kotoba" from the mini window: show the main window on an allowed page and close the mini window.
 #[tauri::command]
 pub fn mini_open_main(app: AppHandle, window: WebviewWindow, page: String) -> Result<(), String> {
@@ -392,6 +415,31 @@ mod tests {
         assert_eq!((x, y), (100.0, 50.0));
         let (x, y) = place((-1920.0, 0.0, 1920.0, 1080.0), (380.0, 300.0), Some((-10.0, 5.0)), 1.0);
         assert!(x >= -1920.0 && x + 380.0 <= 0.0 && y >= 0.0);
+    }
+
+    #[test]
+    fn relays_only_known_request_kinds() {
+        for kind in REQUEST_KINDS {
+            assert!(relayable(&serde_json::json!({ "id": "a", "kind": kind })), "{kind}");
+        }
+        assert!(relayable(&serde_json::json!({ "id": "a", "kind": "add", "lang": "ko", "cardId": "v:k1-7" })));
+        for bad in [
+            serde_json::json!({ "id": "a", "kind": "delete" }),
+            serde_json::json!({ "id": "a", "kind": "HELLO" }),
+            serde_json::json!({ "id": "a", "kind": 1 }),
+            serde_json::json!({ "id": "a" }),
+            serde_json::json!("hello"),
+            serde_json::json!(["hello"]),
+            serde_json::json!(null),
+        ] {
+            assert!(!relayable(&bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn refuses_an_oversized_request() {
+        let big = serde_json::json!({ "id": "a", "kind": "has", "cardIds": ["x".repeat(MAX_REQUEST_BYTES)] });
+        assert!(!relayable(&big));
     }
 
     #[test]

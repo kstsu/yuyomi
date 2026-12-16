@@ -178,10 +178,11 @@ setting, so it is not part of the progress export.
 
 How it is built: one mini window (`mini.html`, its own small entry that does not load the app bundle) is created when needed
 and destroyed when it closes, so nothing stays in memory. The main window's store is the only writer of progress: the mini
-window asks it for due cards and sends ratings and new cards over Tauri events (`mini:request` and `mini:response`, see
-`src/lib/miniProtocol.ts`), and both sides validate every message. If the main window is still starting, the mini window
+window asks it for due cards and sends ratings and new cards through the `mini_send` command, which Rust relays only for
+known request kinds (`mini:request`), and the main window answers with `mini:response` events (see
+`src/lib/miniProtocol.ts`). Both sides validate every message. If the main window is still starting, the mini window
 retries for a few seconds and then offers Try again or Open kotoba. The mini window has its own capability file
-(`src-tauri/capabilities/mini.json`) with only the permissions it needs.
+(`src-tauri/capabilities/mini.json`) with only the permissions it needs: it can listen for events but not emit them.
 
 ## How it works
 

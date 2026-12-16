@@ -1,10 +1,11 @@
 /**
- * The mini window's link to Rust (mini_* commands) and to the main window (events, see src/lib/miniProtocol.ts).
+ * The mini window's link to Rust (mini_* commands) and to the main window (requests go through mini_send, answers come
+ * back as events, see src/lib/miniProtocol.ts).
  * Everything that arrives is validated: the selection text in particular is untrusted and only ever rendered as text.
  */
 import { invoke } from '@tauri-apps/api/core';
-import { emitTo, listen } from '@tauri-apps/api/event';
-import { createRequester, MINI_REQUEST, MINI_RESPONSE, type Requester } from '../lib/miniProtocol';
+import { listen } from '@tauri-apps/api/event';
+import { createRequester, MINI_RESPONSE, type Requester } from '../lib/miniProtocol';
 import type { LangId } from '../lib/types';
 
 export type Problem = 'no-selection' | 'empty-clipboard' | 'clipboard-busy' | 'clipboard-kept' | 'terminal' | 'unsupported';
@@ -77,7 +78,8 @@ export async function connectToMain(): Promise<Requester> {
   const handlers = new Set<(raw: unknown) => void>();
   await listen<unknown>(MINI_RESPONSE, (e) => { for (const h of handlers) h(e.payload); });
   return createRequester({
-    send: (req) => emitTo('main', MINI_REQUEST, req),
+    // Rust relays it to the main window as MINI_REQUEST: this window may not emit events (capabilities/mini.json).
+    send: (req) => invoke('mini_send', { request: req }),
     subscribe: (on) => { handlers.add(on); return () => { handlers.delete(on); }; },
   });
 }

@@ -162,6 +162,7 @@ pub fn run() {
             desktop::mini::mini_ready,
             desktop::mini::mini_close,
             desktop::mini::mini_open_main,
+            desktop::mini::mini_send,
             quit_ready
         ])
         .setup(|app| {

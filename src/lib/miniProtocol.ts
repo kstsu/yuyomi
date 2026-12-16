@@ -2,8 +2,8 @@
  * The protocol between the mini window (quick review, look up) and the main window.
  *
  * The main window's store is the only writer of progress. The mini window never loads or saves its own copy: it
- * sends requests on MINI_REQUEST (emitted to the "main" window) and the main window answers on MINI_RESPONSE
- * (emitted to "mini"), matching by `id`. Both sides validate what they receive; nothing here trusts the other window.
+ * sends requests through the mini_send command, which Rust relays to the "main" window as MINI_REQUEST, and the main
+ * window answers on MINI_RESPONSE (emitted to "mini"), matching by `id`. Both sides validate what they receive; nothing here trusts the other window.
  *
  * The main window only answers once its saved progress and language data are loaded, so the mini window retries
  * `hello` until it gets an answer or gives up (see waitForMain).
