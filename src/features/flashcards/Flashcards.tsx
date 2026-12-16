@@ -30,8 +30,6 @@ export function Flashcards() {
 
   const mk = useCallback(() => buildQueue(study.decks, deck, progress, state.settings.level, state.settings.newPerDay), [study.decks, deck, progress, state.settings.level, state.settings.newPerDay]);
   const preview = useMemo(() => mk(), [mk]);
-  const waiting = unseenInDeck(study.decks, deck, progress, state.settings.level);
-  const waitingLabel = study.decks.find((d) => d.id === deck)?.label ?? '';
 
   const start = () => {
     const q = mk();
@@ -43,6 +41,8 @@ export function Flashcards() {
 
   if (!session) {
     const nothing = !preview.due.length && !preview.newCards.length;
+    const waiting = nothing ? unseenInDeck(study.decks, deck, progress, state.settings.level) : 0;
+    const waitingLabel = study.decks.find((d) => d.id === deck)?.label ?? '';
     return (
       <section>
         <PageHeader title="Flashcards" sub={<>Each card comes back right before you would forget it. Rate yourself honestly: <b>Again</b> if you forgot, <b>Good</b> if you remembered.</>} />
