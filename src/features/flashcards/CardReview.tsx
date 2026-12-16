@@ -16,8 +16,10 @@ const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
   { g: Rating.Easy, label: 'Easy', key: '4', cls: 'easy' },
 ];
 
-/** Long words get a smaller display size so they stay on one line; long fronts of own cards wrap as text. */
-/** The thresholds differ from the mini window's (src/mini/QuickReview.tsx) on purpose: that window is much smaller. */
+/**
+ * Long words get a smaller display size so they stay on one line; long fronts of own cards wrap as text.
+ * The thresholds differ from the mini window's (src/mini/QuickReview.tsx) on purpose: that window is much smaller.
+ */
 const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' : n <= 7 ? 'len-m' : n <= 16 ? 'len-l' : 'len-xl'; };
 
 /**

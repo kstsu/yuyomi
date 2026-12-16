@@ -48,9 +48,7 @@ export interface RateData { intervals: Intervals; alreadySaved?: boolean }
 export interface AddData { added: boolean; inStudy: boolean | null }
 export interface HasData { ids: string[] }
 
-/** Every request kind, once. The Rust relay's allow-list (REQUEST_KINDS in desktop/mini.rs) must list the same ones; a test compares them. */
-export const MINI_REQUEST_KINDS = ['hello', 'settings', 'rate', 'add', 'has'] as const;
-export type MiniRequestKind = (typeof MINI_REQUEST_KINDS)[number];
+export type MiniRequestKind = MiniRequest['kind'];
 
 export type MiniRequest =
   | { id: string; kind: 'hello' }
@@ -64,11 +62,6 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 export type MiniRequestBody = DistributiveOmit<MiniRequest, 'id'>;
 
 export interface DataFor { hello: HelloData; settings: SettingsData; rate: RateData; add: AddData; has: HasData }
-
-/** Fails to compile when a request kind is missing from MINI_REQUEST_KINDS, or the list has one the union lacks. */
-export type KindsMatch = [MiniRequest['kind']] extends [MiniRequestKind] ? ([MiniRequestKind] extends [MiniRequest['kind']] ? true : false) : false;
-const kindsMatch: KindsMatch extends true ? true : never = true;
-void kindsMatch;
 
 export type MiniResponse = { id: string; ok: true; data: unknown } | { id: string; ok: false; error: string };
 
@@ -126,7 +119,7 @@ function isMiniCard(v: unknown): v is MiniCard {
 
 type DataCheck = (d: Record<string, unknown>) => boolean;
 
-/** One check per request kind; a kind without an entry does not compile. */
+/** One check per request kind; a kind without an entry, or an entry for no kind, does not compile. */
 const DATA_CHECKS: { [K in MiniRequestKind]: DataCheck } = {
   settings: (d) => isLang(d.lang) && isStr(d.ttsLocale, 16) && isMiniSettings(d.settings),
   hello: (d) => isLang(d.lang) && isStr(d.ttsLocale, 16) && isMiniSettings(d.settings) && Array.isArray(d.due)
@@ -135,6 +128,9 @@ const DATA_CHECKS: { [K in MiniRequestKind]: DataCheck } = {
   add: (d) => typeof d.added === 'boolean' && (d.inStudy === null || typeof d.inStudy === 'boolean'),
   has: (d) => Array.isArray(d.ids) && d.ids.every((x) => isId(x)),
 };
+
+/** Every request kind, once. The Rust relay's allow-list (REQUEST_KINDS in desktop/mini.rs) must list the same ones; a test compares them. */
+export const MINI_REQUEST_KINDS = Object.keys(DATA_CHECKS) as MiniRequestKind[];
 
 /** Checks the `data` of a successful response against the shape its request kind expects. */
 export function checkData<K extends keyof DataFor>(kind: K, data: unknown): DataFor[K] | null {

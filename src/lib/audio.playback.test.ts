@@ -44,6 +44,7 @@ const req = (text: string) => ({ text, lang: 'ja', locale: 'ja-JP' });
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const b64 = btoa('RIFF');
 const settle = async (i = 0) => { await tick(); pending[i].resolve(b64); await tick(); };
+const playOne = async () => { const p = play(req('one'), ctx); await settle(); await p; };
 
 beforeEach(() => {
   vi.useRealTimers();
@@ -63,9 +64,7 @@ afterEach(() => { stopPlayback(); vi.useRealTimers(); });
 
 describe('stopPlayback', () => {
   it('pauses and releases the playing audio and cancels speech', async () => {
-    const p = play(req('one'), ctx);
-    await settle();
-    await p;
+    await playOne();
     speech.cancel.mockClear();
     stopPlayback();
     expect(FakeAudio.all[0].paused).toBe(true);
@@ -89,9 +88,7 @@ describe('stopPlayback', () => {
 
 describe('playbackFinished', () => {
   it('resolves when the audio ends and removes its listeners', async () => {
-    const p = play(req('one'), ctx);
-    await settle();
-    await p;
+    await playOne();
     let done = false;
     void playbackFinished().then(() => { done = true; });
     await tick();
@@ -103,18 +100,14 @@ describe('playbackFinished', () => {
   });
 
   it('resolves when the audio is stopped', async () => {
-    const p = play(req('one'), ctx);
-    await settle();
-    await p;
+    await playOne();
     const f = playbackFinished();
     stopPlayback();
     await expect(f).resolves.toBeUndefined();
   });
 
   it('resolves when a newer play() replaces the audio', async () => {
-    const p = play(req('one'), ctx);
-    await settle();
-    await p;
+    await playOne();
     const f = playbackFinished();
     void play(req('two'), ctx).catch(() => {});
     await expect(f).resolves.toBeUndefined();
