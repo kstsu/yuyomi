@@ -53,7 +53,7 @@ pub use other::{capture_selection, idle_secs, local_now, presence, read_clipboar
 #[cfg(windows)]
 mod win {
     use super::{CaptureError, Captured, LocalNow, Presence};
-    use crate::desktop::capture::{self, copy_wait, vk, CopyWait, SnapshotBudget};
+    use crate::desktop::capture::{self, copy_wait, restorable, vk, CopyOutcome, CopyPort, CopyWait, SnapshotBudget};
     use crate::desktop::selection::MAX_READ_UNITS;
     use std::ffi::c_void;
     use std::sync::{Mutex, MutexGuard};
@@ -65,8 +65,7 @@ mod win {
     };
     use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
     use windows_sys::Win32::System::Ole::{
-        CF_BITMAP, CF_DSPBITMAP, CF_DSPENHMETAFILE, CF_DSPMETAFILEPICT, CF_DSPTEXT, CF_ENHMETAFILE, CF_METAFILEPICT,
-        CF_OEMTEXT, CF_OWNERDISPLAY, CF_PALETTE, CF_TEXT, CF_UNICODETEXT,
+        CF_UNICODETEXT,
     };
     use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetTickCount};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
@@ -80,10 +79,7 @@ mod win {
     /// clipboard (Clipboard::open), so this gives up after about 1.3 s.
     const RESTORE_TRIES: u32 = 4;
     const RESTORE_PAUSE: Duration = Duration::from_millis(100);
-    /// Poll interval while waiting for the copy, and the time the source app gets to write its other formats.
-    const COPY_POLL: Duration = Duration::from_millis(10);
     const LATE_POLL: Duration = Duration::from_millis(25);
-    const SETTLE: Duration = Duration::from_millis(40);
 
     pub fn local_now() -> LocalNow {
         // SAFETY: GetLocalTime only writes the struct we pass.
@@ -186,17 +182,6 @@ mod win {
             }
             true
         }
-    }
-
-    /// Formats whose data is a plain memory block we can copy and put back. GDI handles (bitmaps, metafiles,
-    /// palettes), owner-display and private formats are skipped; CF_TEXT/CF_OEMTEXT are rebuilt by Windows from
-    /// CF_UNICODETEXT, and CF_BITMAP from CF_DIB.
-    fn restorable(format: u32) -> bool {
-        let skip = [
-            CF_TEXT, CF_OEMTEXT, CF_BITMAP, CF_METAFILEPICT, CF_PALETTE, CF_ENHMETAFILE, CF_OWNERDISPLAY, CF_DSPTEXT,
-            CF_DSPBITMAP, CF_DSPMETAFILEPICT, CF_DSPENHMETAFILE,
-        ];
-        !skip.iter().any(|&f| u32::from(f) == format) && !(0x0200..=0x03FF).contains(&format)
     }
 
     /// One clipboard format and its data.
@@ -315,7 +300,7 @@ mod win {
     fn send_copy() {
         let start = Instant::now();
         while start.elapsed() < Duration::from_millis(600) && (capture::LIFTED.into_iter().any(key_down) || key_down(vk::CONTROL)) {
-            std::thread::sleep(COPY_POLL);
+            std::thread::sleep(capture::COPY_POLL);
         }
         // One event at a time with a short pause: apps that read the live key state (WinUI apps such as the
         // Windows 11 Notepad, some browsers) miss Ctrl when the whole chord arrives in one batch.
@@ -351,16 +336,29 @@ mod win {
         CAPTURES.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Reads the copied text, then puts the user's clipboard back.
-    fn finish_copy(owner: HWND, saved: Snapshot) -> Captured {
-        // The source app may still be writing its other formats.
-        std::thread::sleep(SETTLE);
-        let text = read_text(owner);
-        let restored = restore_with_retry(owner, saved);
-        if !restored {
-            eprintln!("look-up: the clipboard could not be restored");
+    /// The real clipboard and clock behind the copy wait.
+    struct WinPort {
+        owner: HWND,
+        sent_at: Instant,
+    }
+
+    impl CopyPort for WinPort {
+        type Saved = Snapshot;
+        fn sequence(&self) -> u32 {
+            clipboard_sequence()
         }
-        Captured { text, from_terminal: false, restore_failed: !restored }
+        fn elapsed(&self) -> Duration {
+            self.sent_at.elapsed()
+        }
+        fn pause(&self, d: Duration) {
+            std::thread::sleep(d);
+        }
+        fn read_text(&self) -> Result<Option<String>, CaptureError> {
+            read_text(self.owner)
+        }
+        fn restore(&self, saved: Snapshot) -> bool {
+            restore_with_retry(self.owner, saved)
+        }
     }
 
     /// A copy that had not arrived when look-up gave up waiting. The clipboard snapshot is kept until the grace
@@ -385,7 +383,7 @@ mod win {
                     return None;
                 }
                 match copy_wait(clipboard_sequence() != self.before, self.sent_at.elapsed()) {
-                    CopyWait::Copied => return Some(finish_copy(owner, self.saved)),
+                    CopyWait::Copied => return Some(capture::finish_copy(&WinPort { owner, sent_at: self.sent_at }, self.saved)),
                     CopyWait::Waiting | CopyWait::Late => {}
                     CopyWait::GiveUp => return None,
                 }
@@ -416,14 +414,10 @@ mod win {
         let before = clipboard_sequence();
         send_copy();
         let sent_at = Instant::now();
-        loop {
-            match copy_wait(clipboard_sequence() != before, sent_at.elapsed()) {
-                CopyWait::Copied => return (finish_copy(hwnd, saved), None),
-                CopyWait::Waiting => std::thread::sleep(COPY_POLL),
-                CopyWait::Late | CopyWait::GiveUp => break,
-            }
+        match capture::await_copy(&WinPort { owner: hwnd, sent_at }, before, saved) {
+            CopyOutcome::Done(captured) => (captured, None),
+            CopyOutcome::TimedOut(saved) => (Captured::plain(Ok(None)), Some(LateCopy { owner, saved, before, sent_at, id })),
         }
-        (Captured::plain(Ok(None)), Some(LateCopy { owner, saved, before, sent_at, id }))
     }
 
     /// The clipboard's current text, without changing it (tray: "Look up clipboard").
