@@ -2,6 +2,7 @@
 //! tested on their own: which windows get no keys at all, which keys are sent, how long the copy may take, how
 //! much of the clipboard is held in memory, and how often putting it back is tried.
 
+use super::platform::{CaptureError, Captured};
 use std::time::Duration;
 
 /// How long the copy may take before look-up reports that nothing was selected.
@@ -120,6 +121,83 @@ impl SnapshotBudget {
     }
 }
 
+/// Clipboard format numbers (winuser.h), here so `restorable` can be tested on any platform.
+mod cf {
+    pub const TEXT: u32 = 1;
+    pub const BITMAP: u32 = 2;
+    pub const METAFILEPICT: u32 = 3;
+    pub const OEMTEXT: u32 = 7;
+    pub const PALETTE: u32 = 9;
+    pub const ENHMETAFILE: u32 = 14;
+    pub const OWNERDISPLAY: u32 = 0x80;
+    pub const DSPTEXT: u32 = 0x81;
+    pub const DSPBITMAP: u32 = 0x82;
+    pub const DSPMETAFILEPICT: u32 = 0x83;
+    pub const DSPENHMETAFILE: u32 = 0x8E;
+}
+
+/// Formats whose data is a plain memory block we can copy and put back. GDI handles (bitmaps, metafiles,
+/// palettes), owner-display and private formats are skipped; CF_TEXT/CF_OEMTEXT are rebuilt by Windows from
+/// CF_UNICODETEXT, and CF_BITMAP from CF_DIB.
+pub fn restorable(format: u32) -> bool {
+    let skip = [
+        cf::TEXT, cf::OEMTEXT, cf::BITMAP, cf::METAFILEPICT, cf::PALETTE, cf::ENHMETAFILE, cf::OWNERDISPLAY, cf::DSPTEXT,
+        cf::DSPBITMAP, cf::DSPMETAFILEPICT, cf::DSPENHMETAFILE,
+    ];
+    !skip.contains(&format) && !(0x0200..=0x03FF).contains(&format)
+}
+
+/// Poll interval while waiting for the copy, and the time the source app gets to write its other formats.
+pub const COPY_POLL: Duration = Duration::from_millis(10);
+pub const SETTLE: Duration = Duration::from_millis(40);
+
+/// What the copy wait needs from the clipboard and the clock, so the wait can be tested with a fake.
+pub trait CopyPort {
+    /// What was saved from the user's clipboard, to put back.
+    type Saved;
+    /// The clipboard's change counter.
+    fn sequence(&self) -> u32;
+    /// Time since the copy keys were sent.
+    fn elapsed(&self) -> Duration;
+    fn pause(&self, d: Duration);
+    /// The text on the clipboard now.
+    fn read_text(&self) -> Result<Option<String>, CaptureError>;
+    /// Puts the saved clipboard back, with retries. False when it was not fully put back.
+    fn restore(&self, saved: Self::Saved) -> bool;
+}
+
+/// Reads the copied text, then puts the user's clipboard back.
+pub fn finish_copy<P: CopyPort>(port: &P, saved: P::Saved) -> Captured {
+    // The source app may still be writing its other formats.
+    port.pause(SETTLE);
+    let text = port.read_text();
+    let restored = port.restore(saved);
+    if !restored {
+        eprintln!("look-up: the clipboard could not be restored");
+    }
+    Captured { text, from_terminal: false, restore_failed: !restored }
+}
+
+/// How waiting for the copy ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum CopyOutcome<S> {
+    /// The clipboard changed: its text was read and the user's clipboard put back (or not: see `restore_failed`).
+    Done(Captured),
+    /// No copy within COPY_TIMEOUT; the snapshot is handed back to be kept for a late copy.
+    TimedOut(S),
+}
+
+/// Polls until the clipboard's counter moves off `before`, or the copy is late.
+pub fn await_copy<P: CopyPort>(port: &P, before: u32, saved: P::Saved) -> CopyOutcome<P::Saved> {
+    loop {
+        match copy_wait(port.sequence() != before, port.elapsed()) {
+            CopyWait::Copied => return CopyOutcome::Done(finish_copy(port, saved)),
+            CopyWait::Waiting => port.pause(COPY_POLL),
+            CopyWait::Late | CopyWait::GiveUp => return CopyOutcome::TimedOut(saved),
+        }
+    }
+}
+
 /// Tries `attempt` up to `tries` times. A failed attempt hands its input back, so it can be passed to the next
 /// one; `pause` runs between attempts. Gives the last input back when every attempt failed.
 pub fn retry<T, R>(tries: u32, mut input: T, mut attempt: impl FnMut(T) -> Result<R, T>, mut pause: impl FnMut()) -> Result<R, T> {
@@ -138,6 +216,7 @@ pub fn retry<T, R>(tries: u32, mut input: T, mut attempt: impl FnMut(T) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::{Cell, RefCell};
 
     const MS: fn(u64) -> Duration = Duration::from_millis;
 
@@ -211,5 +290,128 @@ mod tests {
         let r: Result<(), _> = retry(3, "data", |v| { calls += 1; Err(v) }, || pauses += 1);
         assert_eq!(r, Err("data"));
         assert_eq!((calls, pauses), (3, 2));
+    }
+
+    #[test]
+    fn plain_memory_formats_are_restorable() {
+        // CF_UNICODETEXT, CF_DIB, CF_DIBV5, CF_HDROP, CF_LOCALE, and a registered format (HTML, RTF).
+        for format in [13, 8, 17, 15, 16, 0xC0A1] {
+            assert!(restorable(format), "{format}");
+        }
+    }
+
+    #[test]
+    fn gdi_handle_and_rebuilt_formats_are_not_restorable() {
+        for (name, format) in [
+            ("CF_TEXT", 1), ("CF_BITMAP", 2), ("CF_METAFILEPICT", 3), ("CF_OEMTEXT", 7), ("CF_PALETTE", 9),
+            ("CF_ENHMETAFILE", 14), ("CF_OWNERDISPLAY", 0x80), ("CF_DSPTEXT", 0x81), ("CF_DSPBITMAP", 0x82),
+            ("CF_DSPMETAFILEPICT", 0x83), ("CF_DSPENHMETAFILE", 0x8E),
+        ] {
+            assert!(!restorable(format), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_private_format_range_is_skipped_at_both_edges() {
+        assert!(restorable(0x01FF));
+        assert!(!restorable(0x0200));
+        assert!(!restorable(0x03FF));
+        assert!(restorable(0x0400));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_format_numbers_match_windows() {
+        use windows_sys::Win32::System::Ole::*;
+        let pairs = [
+            (cf::TEXT, CF_TEXT), (cf::BITMAP, CF_BITMAP), (cf::METAFILEPICT, CF_METAFILEPICT), (cf::OEMTEXT, CF_OEMTEXT),
+            (cf::PALETTE, CF_PALETTE), (cf::ENHMETAFILE, CF_ENHMETAFILE), (cf::OWNERDISPLAY, CF_OWNERDISPLAY),
+            (cf::DSPTEXT, CF_DSPTEXT), (cf::DSPBITMAP, CF_DSPBITMAP), (cf::DSPMETAFILEPICT, CF_DSPMETAFILEPICT),
+            (cf::DSPENHMETAFILE, CF_DSPENHMETAFILE),
+        ];
+        for (ours, theirs) in pairs {
+            assert_eq!(ours, u32::from(theirs));
+        }
+    }
+
+    /// A clipboard whose clock only moves when the code under test pauses.
+    struct Fake {
+        now: Cell<Duration>,
+        /// The copy lands once this much time has passed (None: never).
+        copy_at: Option<Duration>,
+        text: Result<Option<String>, CaptureError>,
+        restore_ok: bool,
+        restored: RefCell<Vec<&'static str>>,
+    }
+
+    impl Fake {
+        fn new(copy_at: Option<Duration>) -> Self {
+            Self { now: Cell::new(Duration::ZERO), copy_at, text: Ok(Some("食べる".into())), restore_ok: true, restored: RefCell::default() }
+        }
+        fn copied(&self) -> bool {
+            self.copy_at.is_some_and(|t| self.now.get() >= t)
+        }
+    }
+
+    impl CopyPort for Fake {
+        type Saved = &'static str;
+        fn sequence(&self) -> u32 {
+            u32::from(self.copied())
+        }
+        fn elapsed(&self) -> Duration {
+            self.now.get()
+        }
+        fn pause(&self, d: Duration) {
+            self.now.set(self.now.get() + d);
+        }
+        fn read_text(&self) -> Result<Option<String>, CaptureError> {
+            if self.copied() { self.text.clone() } else { Ok(None) }
+        }
+        fn restore(&self, saved: &'static str) -> bool {
+            self.restored.borrow_mut().push(saved);
+            self.restore_ok
+        }
+    }
+
+    #[test]
+    fn a_copy_that_lands_in_time_is_read_and_the_clipboard_put_back() {
+        let port = Fake::new(Some(MS(100)));
+        let out = await_copy(&port, 0, "mine");
+        assert_eq!(out, CopyOutcome::Done(Captured::plain(Ok(Some("食べる".into())))));
+        assert_eq!(*port.restored.borrow(), ["mine"]);
+    }
+
+    #[test]
+    fn a_copy_arriving_just_before_the_timeout_still_counts() {
+        let port = Fake::new(Some(MS(590)));
+        assert!(matches!(await_copy(&port, 0, "mine"), CopyOutcome::Done(_)));
+    }
+
+    #[test]
+    fn no_copy_times_out_with_the_snapshot_kept_and_the_clipboard_untouched() {
+        let port = Fake::new(None);
+        assert_eq!(await_copy(&port, 0, "mine"), CopyOutcome::TimedOut("mine"));
+        assert!(port.restored.borrow().is_empty());
+        assert!(port.elapsed() >= COPY_TIMEOUT);
+        assert!(port.elapsed() < COPY_TIMEOUT + COPY_POLL);
+    }
+
+    #[test]
+    fn a_failed_restore_is_reported_with_the_text_still_returned() {
+        let mut port = Fake::new(Some(MS(0)));
+        port.restore_ok = false;
+        let CopyOutcome::Done(c) = await_copy(&port, 0, "mine") else { panic!("expected a copy") };
+        assert!(c.restore_failed);
+        assert_eq!(c.text, Ok(Some("食べる".into())));
+    }
+
+    #[test]
+    fn a_read_error_is_returned_and_the_clipboard_is_still_put_back() {
+        let mut port = Fake::new(Some(MS(0)));
+        port.text = Err(CaptureError::Busy);
+        let CopyOutcome::Done(c) = await_copy(&port, 0, "mine") else { panic!("expected a copy") };
+        assert_eq!(c.text, Err(CaptureError::Busy));
+        assert!(!c.restore_failed);
+        assert_eq!(*port.restored.borrow(), ["mine"]);
     }
 }

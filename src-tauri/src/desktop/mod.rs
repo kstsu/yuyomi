@@ -775,6 +775,30 @@ mod tests {
     }
 
     #[test]
+    fn a_second_look_up_is_refused_while_the_first_holds_the_guard() {
+        let flag: Arc<AtomicBool> = Arc::default();
+        let first = LookupBusy::acquire(&flag);
+        assert!(first.is_some());
+        assert!(LookupBusy::acquire(&flag).is_none());
+        // A refused try must not free the flag for a third one.
+        assert!(LookupBusy::acquire(&flag).is_none());
+        drop(first);
+        assert!(LookupBusy::acquire(&flag).is_some());
+    }
+
+    #[test]
+    fn the_guard_is_released_when_the_capture_panics() {
+        let flag: Arc<AtomicBool> = Arc::default();
+        let held = Arc::clone(&flag);
+        let result = std::panic::catch_unwind(move || {
+            let _busy = LookupBusy::acquire(&held).unwrap();
+            panic!("capture failed");
+        });
+        assert!(result.is_err());
+        assert!(LookupBusy::acquire(&flag).is_some());
+    }
+
+    #[test]
     fn wakes_for_the_reminder_before_the_next_full_tick() {
         let mut inner = Inner {
             reminder: Some(ReminderSettings { enabled: true, minute: 19 * 60, goal_reviews: 20 }),

@@ -8,8 +8,9 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useApp, useLang } from '../lib/store';
-import { isTauri } from '../lib/env';
 import { MINI_REQUEST, MINI_RESPONSE, parseMiniRequest, type MiniRequest } from '../lib/miniProtocol';
+import { useTauriEvent } from './useTauriEvent';
+import { isTauri } from '../lib/env';
 import { handleMiniRequest } from './miniHandler';
 import { hasBuiltInCard } from './builtInCards';
 import { isDayKey } from '../lib/dates';
@@ -21,22 +22,6 @@ import { ensureDecks, loadedDecks } from '../lib/deckStore';
 import type { MainContext } from './miniHandler';
 
 const STATUS_DELAY_MS = 1000;
-
-/** Subscribes to a Tauri event; the async listen() may resolve after the effect was already cleaned up. */
-function useTauriEvent<T>(name: string, on: (payload: T) => void) {
-  const onRef = useRef(on);
-  useEffect(() => { onRef.current = on; });
-  useEffect(() => {
-    if (!isTauri()) return;
-    let cancelled = false;
-    let unlisten: (() => void) | undefined;
-    import('@tauri-apps/api/event')
-      .then(({ listen }) => listen<T>(name, (e) => onRef.current(e.payload)))
-      .then((un) => { if (cancelled) un(); else unlisten = un; })
-      .catch((e) => console.error(`Could not listen for ${name}`, e));
-    return () => { cancelled = true; unlisten?.(); };
-  }, [name]);
-}
 
 export function useDesktopBridge() {
   const { state, update } = useApp();

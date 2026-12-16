@@ -377,14 +377,18 @@ pub fn mini_send(app: AppHandle, window: WebviewWindow, request: serde_json::Val
     app.emit_to("main", REQUEST_EVENT, request).map_err(|e| e.to_string())
 }
 
+/// The main-window pages the mini window may open.
+fn allowed_page(page: &str) -> bool {
+    matches!(page, "flashcards" | "vocab" | "dashboard" | "settings")
+}
+
 /// "Open kotoba" from the mini window: show the main window on an allowed page and close the mini window.
 #[tauri::command]
 pub fn mini_open_main(app: AppHandle, window: WebviewWindow, page: String) -> Result<(), String> {
     require_mini(&window)?;
-    let page = match page.as_str() {
-        "flashcards" | "vocab" | "dashboard" | "settings" => page,
-        _ => return Err("Unknown page.".into()),
-    };
+    if !allowed_page(&page) {
+        return Err("Unknown page.".into());
+    }
     crate::show_main(&app, Some(&page));
     close(&app);
     Ok(())
@@ -393,6 +397,20 @@ pub fn mini_open_main(app: AppHandle, window: WebviewWindow, page: String) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mini_window_opens_only_the_allowed_pages() {
+        for page in ["flashcards", "vocab", "dashboard", "settings"] {
+            assert!(allowed_page(page), "{page}");
+        }
+    }
+
+    #[test]
+    fn any_other_page_is_refused() {
+        for page in ["", "Settings", " settings", "settings ", "path", "../settings", "settings/x", "https://example.com"] {
+            assert!(!allowed_page(page), "{page:?}");
+        }
+    }
 
     const WORK: (f64, f64, f64, f64) = (0.0, 0.0, 1920.0, 1040.0);
 
