@@ -2,15 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { deckNameFromFile, htmlToText, parseCardText, previewFromPick, splitRows } from './deckImport';
 import { DECK_LIMITS } from './customDecks';
 
+const rowsOf = (text: string, sep: string): string[][] => {
+  const rows: string[][] = [];
+  splitRows(text, sep, (cells) => { rows.push(cells); });
+  return rows;
+};
+
 describe('splitRows', () => {
+  it('hands rows to the callback one at a time and stops when it returns false', () => {
+    const seen: string[][] = [];
+    splitRows('a\nb\nc\nd', ',', (cells, i) => { seen.push(cells); return i < 1; });
+    expect(seen).toEqual([['a'], ['b']]);
+  });
   it('handles quotes, doubled quotes, separators and line breaks inside quotes', () => {
-    expect(splitRows('a,"b,c","say ""hi"""\n"multi\nline",x', ',')).toEqual([['a', 'b,c', 'say "hi"'], ['multi\nline', 'x']]);
+    expect(rowsOf('a,"b,c","say ""hi"""\n"multi\nline",x', ',')).toEqual([['a', 'b,c', 'say "hi"'], ['multi\nline', 'x']]);
   });
   it('accepts \\r\\n and \\r line ends and keeps empty fields', () => {
-    expect(splitRows('a\tb\r\nc\t\rd', '\t')).toEqual([['a', 'b'], ['c', ''], ['d']]);
+    expect(rowsOf('a\tb\r\nc\t\rd', '\t')).toEqual([['a', 'b'], ['c', ''], ['d']]);
   });
   it('treats a quote in the middle of a field as text', () => {
-    expect(splitRows('5" screen,big', ',')).toEqual([['5" screen', 'big']]);
+    expect(rowsOf('5" screen,big', ',')).toEqual([['5" screen', 'big']]);
   });
 });
 
@@ -54,6 +65,15 @@ describe('parseCardText', () => {
     const p = parseCardText(`${'x'.repeat(DECK_LIMITS.front + 1)},b`, 'x.csv');
     expect(p.shortened).toBe(1);
     expect(p.cards[0].front).toHaveLength(DECK_LIMITS.front);
+  });
+  it('does not read on once the card limit is passed', () => {
+    const lines = Array.from({ length: DECK_LIMITS.cards + 1 }, (_, i) => `w${i},m`).join('\n');
+    const seen: number[] = [];
+    splitRows(`${lines}\nafter,x\nmore,y`, ',', (_, i) => { seen.push(i); });
+    expect(seen).toHaveLength(DECK_LIMITS.cards + 3);
+    const p = parseCardText(`${lines}\nafter,x\nmore,y`, 'x.csv');
+    expect(p.truncated).toBe(true);
+    expect(p.total).toBe(DECK_LIMITS.cards + 1);
   });
   it('stops at the card limit', () => {
     const lines = Array.from({ length: DECK_LIMITS.cards + 3 }, (_, i) => `w${i},m`).join('\n');
