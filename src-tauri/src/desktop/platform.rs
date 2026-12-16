@@ -53,7 +53,7 @@ pub use other::{capture_selection, idle_secs, local_now, presence, read_clipboar
 #[cfg(windows)]
 mod win {
     use super::{CaptureError, Captured, LocalNow, Presence};
-    use crate::desktop::capture::{self, copy_wait, restorable, vk, CopyOutcome, CopyPort, CopyWait, SnapshotBudget};
+    use crate::desktop::capture::{self, restorable, vk, CopyOutcome, CopyPhase, CopyPort, SnapshotBudget};
     use crate::desktop::selection::MAX_READ_UNITS;
     use std::ffi::c_void;
     use std::sync::{Mutex, MutexGuard};
@@ -79,7 +79,6 @@ mod win {
     /// clipboard (Clipboard::open), so this gives up after about 1.3 s.
     const RESTORE_TRIES: u32 = 4;
     const RESTORE_PAUSE: Duration = Duration::from_millis(100);
-    const LATE_POLL: Duration = Duration::from_millis(25);
 
     pub fn local_now() -> LocalNow {
         // SAFETY: GetLocalTime only writes the struct we pass.
@@ -340,10 +339,13 @@ mod win {
     struct WinPort {
         owner: HWND,
         sent_at: Instant,
+        /// This look-up's number in CAPTURES.
+        id: u64,
     }
 
     impl CopyPort for WinPort {
         type Saved = Snapshot;
+        type Turn = MutexGuard<'static, u64>;
         fn sequence(&self) -> u32 {
             clipboard_sequence()
         }
@@ -359,34 +361,27 @@ mod win {
         fn restore(&self, saved: Snapshot) -> bool {
             restore_with_retry(self.owner, saved)
         }
+        fn take_turn(&self) -> Option<Self::Turn> {
+            let current = captures();
+            (*current == self.id).then_some(current)
+        }
     }
 
     /// A copy that had not arrived when look-up gave up waiting. The clipboard snapshot is kept until the grace
     /// period ends, so a late copy can still be undone.
     pub struct LateCopy {
-        owner: isize,
+        port: WinPort,
         saved: Snapshot,
         before: u32,
-        sent_at: Instant,
-        id: u64,
     }
 
     impl LateCopy {
         /// Watches the clipboard until the grace period ends (blocking). If the copy arrives, its text is read and
         /// the user's clipboard put back. None: nothing arrived, or a newer look-up took over.
         pub fn wait(self) -> Option<Captured> {
-            let owner = self.owner as HWND;
-            loop {
-                std::thread::sleep(LATE_POLL);
-                let current = captures();
-                if *current != self.id {
-                    return None;
-                }
-                match copy_wait(clipboard_sequence() != self.before, self.sent_at.elapsed()) {
-                    CopyWait::Copied => return Some(capture::finish_copy(&WinPort { owner, sent_at: self.sent_at }, self.saved)),
-                    CopyWait::Waiting | CopyWait::Late => {}
-                    CopyWait::GiveUp => return None,
-                }
+            match capture::await_copy(&self.port, self.before, self.saved, CopyPhase::Grace) {
+                CopyOutcome::Done(captured) => Some(captured),
+                CopyOutcome::NoCopy(_) => None,
             }
         }
     }
@@ -413,10 +408,10 @@ mod win {
         };
         let before = clipboard_sequence();
         send_copy();
-        let sent_at = Instant::now();
-        match capture::await_copy(&WinPort { owner: hwnd, sent_at }, before, saved) {
+        let port = WinPort { owner: hwnd, sent_at: Instant::now(), id };
+        match capture::await_copy(&port, before, saved, CopyPhase::Waiting) {
             CopyOutcome::Done(captured) => (captured, None),
-            CopyOutcome::TimedOut(saved) => (Captured::plain(Ok(None)), Some(LateCopy { owner, saved, before, sent_at, id })),
+            CopyOutcome::NoCopy(saved) => (Captured::plain(Ok(None)), Some(LateCopy { port, saved, before })),
         }
     }
 
