@@ -116,6 +116,7 @@ const JA_RULES: &[Rule] = &[
     ("げば", "ぐ", ANY, V5),
     ("せば", "す", ANY, V5),
     ("てば", "つ", ANY, V5),
+    ("ねば", "ぬ", ANY, V5),
     ("べば", "ぶ", ANY, V5),
     ("めば", "む", ANY, V5),
     ("すれば", "する", ANY, VS),
@@ -125,6 +126,7 @@ const JA_RULES: &[Rule] = &[
     ("ごう", "ぐ", ANY, V5),
     ("そう", "す", ANY, V5),
     ("とう", "つ", ANY, V5),
+    ("のう", "ぬ", ANY, V5),
     ("ぼう", "ぶ", ANY, V5),
     ("もう", "む", ANY, V5),
     ("ろう", "る", ANY, V5),
@@ -148,9 +150,15 @@ const JA_RULES: &[Rule] = &[
     ("られる", "る", V1, V1),
     ("させる", "る", V1, V1),
     ("させる", "する", V1, VS),
-    ("かれる", "く", V1, V5),
-    ("まれる", "む", V1, V5),
     ("われる", "う", V1, V5),
+    ("かれる", "く", V1, V5),
+    ("がれる", "ぐ", V1, V5),
+    ("される", "す", V1, V5),
+    ("たれる", "つ", V1, V5),
+    ("なれる", "ぬ", V1, V5),
+    ("ばれる", "ぶ", V1, V5),
+    ("まれる", "む", V1, V5),
+    ("される", "する", V1, VS),
     ("ける", "く", V1, V5),
     ("げる", "ぐ", V1, V5),
     ("める", "む", V1, V5),
@@ -646,6 +654,38 @@ mod tests {
         assert!(has(&japanese("話せる"), "話す"));
         assert!(has(&japanese("待てる"), "待つ"));
         assert!(has(&japanese("死ねる"), "死ぬ"));
+    }
+
+    #[test]
+    fn japanese_godan_passive() {
+        for (passive, dict) in [
+            ("言われる", "言う"),
+            ("書かれる", "書く"),
+            ("泳がれる", "泳ぐ"),
+            ("話される", "話す"),
+            ("待たれる", "待つ"),
+            ("死なれる", "死ぬ"),
+            ("呼ばれる", "呼ぶ"),
+            ("読まれる", "読む"),
+            ("取られる", "取る"),
+            ("呼ばれました", "呼ぶ"),
+        ] {
+            assert!(has(&japanese(passive), dict), "{passive} should give {dict}");
+        }
+    }
+
+    #[test]
+    fn japanese_sareru_gives_the_su_verb_and_suru() {
+        assert!(has(&japanese("話される"), "話す"));
+        let c = japanese("勉強される");
+        assert!(has(&c, "勉強する"));
+        assert!(has(&c, "勉強"));
+    }
+
+    #[test]
+    fn japanese_nu_verb_volitional_and_conditional() {
+        assert!(has(&japanese("死のう"), "死ぬ"));
+        assert!(has(&japanese("死ねば"), "死ぬ"));
     }
 
     #[test]
