@@ -20,3 +20,10 @@ export function addDays(d: Date, n: number): Date {
 export function formatLong(d: Date): string {
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
+
+const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True for a "YYYY-MM-DD" key of a day that exists (input from outside the window is checked with this). */
+export function isDayKey(v: unknown): v is string {
+  return typeof v === 'string' && DAY_KEY_RE.test(v) && dayKey(parseDayKey(v)) === v;
+}

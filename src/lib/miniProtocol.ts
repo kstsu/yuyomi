@@ -94,6 +94,19 @@ export function parseMiniResponse(raw: unknown): MiniResponse | null {
 }
 
 const isStr = (v: unknown, max = 300): v is string => typeof v === 'string' && v.length <= max;
+const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+type AudioSource = MiniSettings['audioSource'];
+const AUDIO_SOURCES: readonly AudioSource[] = ['auto', 'engine', 'system'];
+/** Same ranges as normalizeSettings in defaults.ts (not imported: the mini window stays small). */
+const MAX_VOICE = 9;
+const MAX_VOLUME = 100;
+
+function isMiniSettings(v: unknown): v is MiniSettings {
+  return isRecord(v) && AUDIO_SOURCES.includes(v.audioSource as AudioSource) && typeof v.sounds === 'boolean'
+    && typeof v.soundVolume === 'number' && v.soundVolume >= 0 && v.soundVolume <= MAX_VOLUME
+    && isRecord(v.voices) && Object.entries(v.voices).every(([k, n]) => isLang(k) && isCount(n) && n <= MAX_VOICE);
+}
+
 const isIntervals = (v: unknown): v is Intervals => isRecord(v) && [1, 2, 3, 4].every((g) => isStr(v[g], 12));
 
 function isMiniCard(v: unknown): v is MiniCard {
@@ -107,8 +120,8 @@ export function checkData<K extends keyof DataFor>(kind: K, data: unknown): Data
   const ok = (() => {
     switch (kind) {
       case 'hello':
-        return isLang(data.lang) && isStr(data.ttsLocale, 16) && isRecord(data.settings) && Array.isArray(data.due)
-          && data.due.length <= MINI_REVIEW_LIMIT && data.due.every(isMiniCard) && typeof data.dueTotal === 'number';
+        return isLang(data.lang) && isStr(data.ttsLocale, 16) && isMiniSettings(data.settings) && Array.isArray(data.due)
+          && data.due.length <= MINI_REVIEW_LIMIT && data.due.every(isMiniCard) && isCount(data.dueTotal);
       case 'rate':
         return isIntervals(data.intervals) && (data.alreadySaved === undefined || typeof data.alreadySaved === 'boolean');
       case 'add':

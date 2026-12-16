@@ -2,7 +2,7 @@
  * The main window's side of the mini window protocol (src/lib/miniProtocol.ts): answers requests from the state it
  * owns and applies ratings and new cards through the same store updates as the rest of the app.
  */
-import type { AppState } from '../lib/types';
+import type { AppState, LangId } from '../lib/types';
 import type { LanguageConfig } from '../languages/types';
 import type { StudySource } from '../lib/customDecks';
 import { getProgress } from '../lib/defaults';
@@ -12,6 +12,7 @@ import { isInStudy, withNewCard } from '../lib/cards';
 import { applyRating } from '../lib/rating';
 import { buildQueue } from '../features/flashcards/queue';
 import { MINI_REVIEW_LIMIT, type Intervals, type MiniCard, type MiniRequest, type MiniResponse, type MiniSettings } from '../lib/miniProtocol';
+import type { CardSet } from './builtInCards';
 
 export interface MainContext {
   /** The latest state (read through a ref, so a listener registered once never sees an old copy). */
@@ -21,10 +22,18 @@ export interface MainContext {
   update: (fn: (s: AppState) => AppState) => void;
   /** Built-in plus own decks with their card views; the language's built-in decks when absent. */
   study?: StudySource;
+  /** The other language's built-in cards, loaded before an add for that language; without it such an add is refused. */
+  otherCards?: CardSet;
   now?: Date;
 }
 
 const sourceOf = (ctx: MainContext): StudySource => ctx.study ?? { decks: ctx.lang.decks, cardView: ctx.lang.cardView };
+
+/** Look-up only offers built-in cards, so an add must name one of them. */
+function isBuiltInCard(ctx: MainContext, lang: LangId, id: string): boolean {
+  if (lang === ctx.lang.id) return ctx.lang.cardView(id) !== null;
+  return ctx.otherCards?.lang === lang && ctx.otherCards.has(id);
+}
 
 const toIntervals = (r: Record<number, string>): Intervals => ({ 1: r[1] ?? '', 2: r[2] ?? '', 3: r[3] ?? '', 4: r[4] ?? '' });
 const ok = (id: string, data: unknown): MiniResponse => ({ id, ok: true, data });
@@ -74,7 +83,7 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
       return ok(req.id, { intervals: toIntervals(previewIntervals(review(stored, grade, now), now)) });
     }
     case 'add': {
-      if (req.lang === lang.id && !lang.cardView(req.cardId)) return fail(req.id, 'kotoba does not know this word.');
+      if (!isBuiltInCard(ctx, req.lang, req.cardId)) return fail(req.id, 'kotoba does not know this word.');
       const exists = Object.hasOwn(getProgress(state, req.lang).cards, req.cardId);
       if (!exists) update((s) => updateLangProgress(s, req.lang, (p) => withNewCard(p, req.cardId, now)));
       const inStudy = req.lang === lang.id ? isInStudy(lang.decks, state.settings.level, req.cardId) : null;

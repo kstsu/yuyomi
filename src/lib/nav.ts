@@ -67,3 +67,11 @@ export function landingPage(section: RailSection, lastVisited: Partial<Record<Se
   const last = lastVisited[section.id];
   return last && section.pages.some((p) => p.id === last) ? last : section.pages[0].id;
 }
+
+/**
+ * A page id sent from outside the window (tray, notifications, quick review): one of `pages`, or null. Own keys
+ * only, so names such as "constructor" never count as pages.
+ */
+export function navTarget(raw: unknown, pages: Readonly<Record<string, unknown>>): string | null {
+  return typeof raw === 'string' && Object.hasOwn(pages, raw) ? raw : null;
+}
