@@ -13,7 +13,7 @@ export interface ImportPreview {
   name: string;
   kind: 'anki' | 'text';
   cards: CardInput[];
-  /** Rows or notes found (cards plus skipped). */
+  /** Rows or notes read (cards plus skipped). A text file is read only up to the card limit. */
   total: number;
   /** Rows or notes without a front or a back. */
   skipped: number;
@@ -142,10 +142,11 @@ function sniffSeparator(text: string, fileName: string): string {
 
 /**
  * Splits delimited text into rows of fields: a field that starts with a double quote may hold separators and line
- * breaks, and "" inside it is one quote. Lines end with \n, \r\n or \r. One linear pass.
+ * breaks, and "" inside it is one quote. Lines end with \n, \r\n or \r. One linear pass. Each row goes to
+ * `onRow` (with its index) as soon as it is read, so no row is kept; `onRow` returns false to stop reading.
  */
-export function splitRows(text: string, sep: string): string[][] {
-  const rows: string[][] = [];
+export function splitRows(text: string, sep: string, onRow: (cells: string[], index: number) => boolean | void): void {
+  let index = 0;
   let row: string[] = [];
   let field = '';
   let quoted = false;
@@ -163,15 +164,14 @@ export function splitRows(text: string, sep: string): string[][] {
     if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(field);
-      rows.push(row);
+      if (onRow(row, index++) === false) return;
       row = []; field = ''; atFieldStart = true;
       continue;
     }
     field += c;
     atFieldStart = false;
   }
-  if (field || row.length || quoted) { row.push(field); rows.push(row); }
-  return rows;
+  if (field || row.length || quoted) { row.push(field); onRow(row, index); }
 }
 
 const isHeaderRow = (cells: string[]) => cells[0]?.trim().toLowerCase() === 'front' && cells[1]?.trim().toLowerCase() === 'back';
@@ -183,14 +183,14 @@ export function parseCardText(raw: string, name: string): ImportPreview {
   const body = text.slice(start);
   const sep = header.separator ?? sniffSeparator(body, name);
   const preview: ImportPreview = { name, kind: 'text', cards: [], total: 0, skipped: 0, shortened: 0, truncated: false, hasMedia: false };
-  const rows = splitRows(body, sep);
-  rows.forEach((cells, i) => {
+  splitRows(body, sep, (cells, i) => {
     const fields = cells.filter((_, col) => !header.skipColumns.has(col));
     if (fields.every((f) => !f.trim())) return;
     if (i === 0 && isHeaderRow(fields)) return;
     preview.total++;
     const plain = header.html ? fields.map(htmlToText) : fields;
     addCard(preview, { front: plain[0] ?? '', back: plain[1] ?? '', reading: plain[2] ?? '', notes: plain[3] ?? '' });
+    return !preview.truncated;
   });
   return preview;
 }

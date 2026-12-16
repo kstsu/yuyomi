@@ -10,7 +10,7 @@ import { DECK_FILE_MISSING_MESSAGE, deckFileMissing, reconcile, studySource, typ
 import { getProgress } from './defaults';
 
 /** The deck file of the active language; loaded when `needed` (nothing is read otherwise). */
-export function useDeckFile(needed: boolean): DecksSnapshot & { retry: () => void } {
+export function useDeckFile(needed: boolean): DecksSnapshot & { retry: () => void; missing: boolean } {
   const { update } = useApp();
   const { lang, progress } = useLang();
   const snap = useSyncExternalStore(subscribeDecks, decksSnapshot);
@@ -28,7 +28,7 @@ export function useDeckFile(needed: boolean): DecksSnapshot & { retry: () => voi
   }, [content, lang.id, update]);
 
   const retry = useCallback(() => { void retryDecks(lang.id); }, [lang.id]);
-  return { ...mine, retry };
+  return { ...mine, retry, missing };
 }
 
 function reconcileState(s: AppState, lang: LangId, content: DeckContent): AppState {

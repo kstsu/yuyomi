@@ -35,6 +35,13 @@ describe('Decks forms while characters are typed with a system keyboard', () => 
     expect(rename.disabled).toBe(false);
   });
 
+  it('turns the Study checkbox off while a save is running', () => {
+    const actions: DeckViewActions = { addCard: vi.fn(), updateCard: vi.fn(), deleteCard: vi.fn(), rename: vi.fn(), setEnabled: vi.fn(), deleteDeck: vi.fn(), importFile: vi.fn() };
+    const deck = { id: 'abcd1234', name: 'Verbs', enabled: true, size: 0 };
+    show(<DeckView deck={deck} cards={[]} langId="ja" busy actions={actions} onBack={vi.fn()} />);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /study this deck/i }).disabled).toBe(true);
+  });
+
   it('does not start the import on Enter', () => {
     const onImport = vi.fn();
     const preview = { name: 'words.csv', kind: 'text' as const, cards: [{ front: '水', back: 'water' }], total: 1, skipped: 0, shortened: 0, truncated: false, hasMedia: false };

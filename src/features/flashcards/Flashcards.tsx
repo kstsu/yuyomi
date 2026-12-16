@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { buildQueue } from './queue';
+import { buildQueue, unseenInDeck } from './queue';
 import { ArrowClockwise, ArrowLeft, BookOpenText, CheckCircle, Confetti, GearSix, WarningCircle } from '../../components/icons';
 import { EmptyState, LineSkeleton, PageHeader } from '../../components/common';
 import { MotionButton } from '../../components/motion';
@@ -41,6 +41,8 @@ export function Flashcards() {
 
   if (!session) {
     const nothing = !preview.due.length && !preview.newCards.length;
+    const waiting = nothing ? unseenInDeck(study.decks, deck, progress, state.settings.level) : 0;
+    const waitingLabel = study.decks.find((d) => d.id === deck)?.label ?? '';
     return (
       <section>
         <PageHeader title="Flashcards" sub={<>Each card comes back right before you would forget it. Rate yourself honestly: <b>Again</b> if you forgot, <b>Good</b> if you remembered.</>} />
@@ -64,12 +66,14 @@ export function Flashcards() {
           {study.loading ? (
             <LineSkeleton lines={3} label="Loading your decks" />
           ) : nothing ? (
-            <EmptyState icon={<CheckCircle />} title="You are all caught up"
+            <EmptyState icon={<CheckCircle />} title={waiting ? "Today's new card limit is used up" : 'You are all caught up'}
               actions={<>
                 <MotionButton className="btn" onClick={() => nav('vocab')}><BookOpenText />Add words</MotionButton>
                 <MotionButton className="btn ghost" onClick={() => nav('settings')}><GearSix />New cards per day</MotionButton>
               </>}>
-              No reviews are due and today's new cards are used up. Come back tomorrow, add words from Vocabulary, or allow more new cards per day in Settings.
+              {waiting
+                ? `${waitingLabel} has ${waiting.toLocaleString('en-US')} new ${waiting === 1 ? 'card' : 'cards'} waiting. Today's limit is used up. Come back tomorrow, or allow more new cards per day in Settings.`
+                : "No reviews are due and today's new cards are used up. Come back tomorrow, add words from Vocabulary, or allow more new cards per day in Settings."}
             </EmptyState>
           ) : (
             <>

@@ -141,6 +141,8 @@ pub enum ImportError {
     TimedOut,
     /// Unreadable or malicious content; the detail is logged, not shown.
     Damaged(String),
+    /// Writing the unpacked collection to the temp folder failed (a full disk, for example).
+    TempWrite(io::Error),
     Io(io::Error),
 }
 
@@ -160,6 +162,7 @@ impl ImportError {
             Self::NotUtf8 => "This text file is not saved as UTF-8. Save it again as UTF-8 (in Excel: \"CSV UTF-8\") and import that file.".into(),
             Self::TimedOut => "Reading this file took longer than a minute, so it was stopped. Try a smaller deck.".into(),
             Self::Damaged(_) => "The deck could not be read. The file may be damaged; export it from Anki again.".into(),
+            Self::TempWrite(e) => format!("kotoba could not unpack this package: {e}. Free some disk space and try again."),
             Self::Io(e) => format!("The file could not be read: {e}"),
         }
     }
@@ -255,9 +258,11 @@ pub fn read_text_file(path: &Path, max: u64) -> Result<String, ImportError> {
 /// UTF-8 (a BOM is left for the parser to drop), or UTF-16 with a BOM (Excel's "Unicode text").
 pub fn decode_text(bytes: Vec<u8>) -> Result<String, ImportError> {
     let utf16 = |be: bool| -> Result<String, ImportError> {
-        let units: Vec<u16> = bytes[2..]
-            .as_chunks::<2>()
-            .0
+        let (pairs, rest) = bytes[2..].as_chunks::<2>();
+        if !rest.is_empty() {
+            return Err(ImportError::NotUtf8);
+        }
+        let units: Vec<u16> = pairs
             .iter()
             .map(|&c| if be { u16::from_be_bytes(c) } else { u16::from_le_bytes(c) })
             .collect();
@@ -297,9 +302,9 @@ fn read_package<R: Read + Seek>(
     let dir = tempfile::Builder::new().prefix("kotoba-import-").tempdir_in(temp_parent)?;
     let db_path = dir.path().join("collection.db");
     {
-        let mut out = io::BufWriter::new(std::fs::File::create(&db_path)?);
+        let mut out = io::BufWriter::new(std::fs::File::create(&db_path).map_err(ImportError::TempWrite)?);
         unpack(r, (format, collection), directory.start, &mut out, limits, deadline)?;
-        out.flush()?;
+        out.flush().map_err(ImportError::TempWrite)?;
     }
     let mut deck = read_collection(&db_path, limits.max_cards, deadline)?;
     deck.has_media = directory.has_media;
@@ -338,8 +343,8 @@ fn unpack<R: Read + Seek, W: Write>(
 }
 
 /// Copies at most `limit` bytes; more than that (whatever the zip header claimed) is an error. Checks the deadline.
-/// Data that fails to read because it is broken (see `read_failure`) is reported as damaged; a failed write stays an
-/// I/O error.
+/// Data that fails to read because it is broken (see `read_failure`) is reported as damaged; a failed write is a
+/// `TempWrite` error.
 pub fn copy_limited<R: Read, W: Write>(r: &mut R, w: &mut W, limit: u64, deadline: Instant) -> Result<u64, ImportError> {
     let mut buf = vec![0u8; 64 * 1024];
     let mut total: u64 = 0;
@@ -357,7 +362,7 @@ pub fn copy_limited<R: Read, W: Write>(r: &mut R, w: &mut W, limit: u64, deadlin
         if total > limit {
             return Err(ImportError::CollectionTooLarge);
         }
-        w.write_all(&buf[..n])?;
+        w.write_all(&buf[..n]).map_err(ImportError::TempWrite)?;
     }
 }
 
@@ -1078,6 +1083,12 @@ mod tests {
     }
 
     #[test]
+    fn utf16_with_a_stray_byte_is_refused() {
+        assert!(matches!(decode_text(vec![0xFF, 0xFE, b'a', 0, b'b']), Err(ImportError::NotUtf8)));
+        assert!(matches!(decode_text(vec![0xFE, 0xFF, 0, b'a', 0]), Err(ImportError::NotUtf8)));
+    }
+
+    #[test]
     fn large_text_files_are_refused() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("big.csv");
@@ -1087,6 +1098,21 @@ mod tests {
     }
 
     // ---- limits
+
+    #[test]
+    fn a_failed_write_is_not_blamed_on_the_package() {
+        struct Full;
+        impl Write for Full {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::other("no space left on device"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let r = copy_limited(&mut Cursor::new(vec![0u8; 10]), &mut Full, 100, far());
+        assert!(matches!(r, Err(ImportError::TempWrite(_))));
+    }
 
     #[test]
     fn copying_stops_at_the_limit_whatever_the_header_says() {

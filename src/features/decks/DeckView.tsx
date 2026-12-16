@@ -65,7 +65,7 @@ export function DeckView({ deck, cards, langId, busy, actions, onBack, notice }:
 
       <div className="deck-settings">
         <label className="check">
-          <input type="checkbox" checked={deck.enabled} onChange={(e) => actions.setEnabled(e.target.checked)} />
+          <input type="checkbox" checked={deck.enabled} disabled={busy} onChange={(e) => actions.setEnabled(e.target.checked)} />
           Study this deck in Flashcards
         </label>
         <MotionButton className="btn small ghost" onClick={() => setRenaming(true)} disabled={renaming}><PencilSimpleLine />Rename</MotionButton>

@@ -42,6 +42,12 @@ fn file_for(app: &AppHandle, lang: &str) -> Result<PathBuf, String> {
 #[tauri::command]
 pub async fn decks_read(app: AppHandle, lang: String) -> Result<Response, String> {
     let path = file_for(&app, &lang)?;
+    match tokio::fs::metadata(&path).await {
+        Ok(meta) if meta.len() > MAX_BYTES as u64 => return Err("the decks file is too large".into()),
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Response::new(Vec::new())),
+        Err(e) => return Err(format!("could not read your decks: {e}")),
+    }
     match tokio::fs::read(&path).await {
         Ok(bytes) if bytes.len() > MAX_BYTES => Err("the decks file is too large".into()),
         Ok(bytes) => Ok(Response::new(bytes)),
