@@ -22,6 +22,7 @@ import { SubNav } from './components/SubNav';
 import { mirrorForBoot } from './lib/themeBoot';
 import { useMilestoneRecorder } from './features/activity/useMilestones';
 import { useFindShortcut } from './features/search/useFindShortcut';
+import { SearchHost } from './features/search/SearchHost';
 
 // Everything except the home page is split into its own chunk and fetched when first opened.
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -41,8 +42,6 @@ const ActivityPage = lazyPage(() => import('./features/activity/ActivityPage'), 
 const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 'SettingsPage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 const AboutPage = lazyPage(() => import('./features/about/AboutPage'), 'AboutPage');
-// Search (Ctrl+F) loads the first time it is opened.
-const SearchOverlay = lazy(() => import('./features/search/SearchOverlay').then((m) => ({ default: m.SearchOverlay })));
 const StudyNowPage = lazyPage(() => import('./features/session/StudyNowPage'), 'StudyNowPage');
 const ShadowingPage = lazyPage(() => import('./features/shadowing/ShadowingPage'), 'ShadowingPage');
 
@@ -75,20 +74,21 @@ function Shell() {
   const { ready, activeLang, loadProblem } = useApp();
   useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const canSearch = ready && !!activeLang && !loadProblem;
   const closeSearch = useCallback(() => setSearchOpen(false), []);
-  const openSearch = useCallback(() => { if (canSearch) setSearchOpen(true); }, [canSearch]);
+  const openSearch = useCallback(() => { if (canSearch) { setSearchFailed(false); setSearchOpen(true); } }, [canSearch]);
   useFindShortcut(openSearch);
   return (
     <div className="window">
       <TitleBar title="kotoba" />
-      {ready ? <Body onSearch={openSearch} /> : <ShellSkeleton />}
-      {searchOpen && canSearch && <Suspense fallback={null}><SearchOverlay onClose={closeSearch} /></Suspense>}
+      {ready ? <Body onSearch={openSearch} searchFailed={searchFailed} onDismissSearchFailed={() => setSearchFailed(false)} /> : <ShellSkeleton />}
+      <SearchHost open={searchOpen && canSearch} onClose={closeSearch} onFailed={() => setSearchFailed(true)} />
     </div>
   );
 }
 
-function Body({ onSearch }: { onSearch: () => void }) {
+function Body({ onSearch, searchFailed, onDismissSearchFailed }: { onSearch: () => void; searchFailed: boolean; onDismissSearchFailed: () => void }) {
   const { activeLang, langError, loadProblem, page, nav } = useApp();
   useStudyTimer(page);
   useNavigateEvent(nav);
@@ -96,11 +96,11 @@ function Body({ onSearch }: { onSearch: () => void }) {
   if (loadProblem) return <Recovery />;
   if (langError && !activeLang) return <div className="content"><div className="banner error" role="alert"><WarningCircle />The language data could not be loaded: {langError}</div></div>;
   if (!activeLang) return <ShellSkeleton />;
-  return <Loaded onSearch={onSearch} />;
+  return <Loaded onSearch={onSearch} searchFailed={searchFailed} onDismissSearchFailed={onDismissSearchFailed} />;
 }
 
 /** The app proper: only rendered once settings and the active language's data are available. */
-function Loaded({ onSearch }: { onSearch: () => void }) {
+function Loaded({ onSearch, searchFailed, onDismissSearchFailed }: { onSearch: () => void; searchFailed: boolean; onDismissSearchFailed: () => void }) {
   const { state, page, nav, update } = useApp();
   const { lang } = useLang();
   useEffect(() => setAudioContext(lang.id, lang.ttsLocale, { settings: state.settings, native: () => loadNativeAudio(lang.id) }), [lang, state.settings]);
@@ -140,6 +140,13 @@ function Loaded({ onSearch }: { onSearch: () => void }) {
               <span className="banner-body">The audio could not be played: {audioErr}</span>
               <MotionButton className="btn small" onClick={() => { setAudioErr(null); nav('settings'); }}>Audio settings</MotionButton>
               <MotionButton className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</MotionButton>
+            </div>
+          )}
+          {searchFailed && (
+            <div className="banner error" role="alert">
+              <WarningCircle />
+              <span className="banner-body">Search could not open. Try again.</span>
+              <MotionButton className="btn small ghost" onClick={onDismissSearchFailed}>Dismiss</MotionButton>
             </div>
           )}
           <SubNav section={section} page={page} onPick={(id) => nav(id)} />

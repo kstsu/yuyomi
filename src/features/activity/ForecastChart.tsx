@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { useLang } from '../../lib/store';
+import { useApp, useLang } from '../../lib/store';
+import { enabledDeckIds, studiedCards } from '../../lib/customDecks';
 import { dayLabel, forecastLine, reviewForecast, todayLine } from '../../lib/forecast';
 
 const W = 420, BASE = 92, TOP = 20, BAR = 26;
@@ -11,8 +12,10 @@ const PITCH = W / 7;
  * every day is in the hidden table for screen readers and in each bar's tooltip.
  */
 export function ForecastChart() {
-  const { progress } = useLang();
-  const forecast = useMemo(() => reviewForecast(progress.cards), [progress.cards]);
+  const { state } = useApp();
+  const { lang, progress } = useLang();
+  const level = state.settings.level;
+  const forecast = useMemo(() => reviewForecast(progress.cards, new Date(), undefined, studiedCards(lang.decks, level, enabledDeckIds(progress.decks))), [progress.cards, progress.decks, lang, level]);
   const empty = Object.keys(progress.cards).length === 0;
   const peak = forecast.days.findIndex((d) => d.count === forecast.max && d.count > 0);
 

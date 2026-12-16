@@ -5,7 +5,7 @@
 import type { AppState, Level, Settings, StoredCard } from '../lib/types';
 import type { Deck } from '../languages/types';
 import { dayKey } from '../lib/dates';
-import { parseCustomCardId } from '../lib/customIds';
+import { studiedCards } from '../lib/customDecks';
 
 /** Same cap as MAX_DUE_TIMES in src-tauri/src/desktop/mod.rs. */
 export const MAX_DUE_TIMES = 5000;
@@ -43,8 +43,7 @@ export function desktopConfig(s: Settings): DesktopConfig {
  * the learner's own decks in `ownDecks` (those turned on), told apart by the deck in the card id.
  */
 export function dueTimes(cards: Record<string, StoredCard>, decks: Deck[], level: Level, ownDecks: ReadonlySet<string> = new Set()): number[] {
-  const inDeck = new Set(decks.flatMap((d) => d.cardIds(level)));
-  const studied = (id: string) => inDeck.has(id) || ownDecks.has(parseCustomCardId(id)?.deck ?? '');
+  const studied = studiedCards(decks, level, ownDecks);
   const out: number[] = [];
   for (const [id, c] of Object.entries(cards)) {
     if (!studied(id)) continue;

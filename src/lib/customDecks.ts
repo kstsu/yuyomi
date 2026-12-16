@@ -8,7 +8,7 @@
  * - <app data>/decks/<lang>.json: the cards' text, `{ version: 1, decks: { <deck id>: CustomCard[] } }`.
  *   Loaded only when a page needs it, written only when a deck changes.
  */
-import type { CustomDeck, LangProgress, StoredCard } from './types';
+import type { CustomDeck, LangProgress, Level, StoredCard } from './types';
 import type { CardView, Deck } from '../languages/types';
 import { customCardId, hasCustomPrefix, isCustomCardId, isIdPart, newIdPart, parseCustomCardId } from './customIds';
 
@@ -353,6 +353,16 @@ export function reconcile(decks: readonly CustomDeck[] | undefined, content: Dec
 
 /** The Flashcards deck id of an own deck (values of the deck picker). */
 export const studyDeckId = (deckId: string): string => `custom:${deckId}`;
+
+/**
+ * Which card ids Flashcards can ask: cards of the built-in decks at this level, and cards of own decks that are on
+ * (`ownDecks`). Cards of decks that are off, or above the level, are left out. Quick review, the desktop nudges
+ * and the forecast all use it, so their counts match the queue.
+ */
+export function studiedCards(decks: readonly Deck[], level: Level, ownDecks: ReadonlySet<string>): (id: string) => boolean {
+  const inDeck = new Set(decks.flatMap((d) => d.cardIds(level)));
+  return (id) => inDeck.has(id) || ownDecks.has(parseCustomCardId(id)?.deck ?? '');
+}
 
 export const enabledDeckIds = (decks: readonly CustomDeck[] | undefined): Set<string> => new Set((decks ?? []).filter((d) => d.enabled).map((d) => d.id));
 

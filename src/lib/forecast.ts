@@ -24,8 +24,9 @@ export const FORECAST_DAYS = 7;
  * How many cards fall due on each of the next `span` local days, starting with today.
  * Days run from local midnight to local midnight (the same boundary as the study record). Cards that are
  * already overdue count toward today, since that is when they will be asked. Cards due after the window are left out.
+ * `include` picks the cards that count (see `studiedCards`); without it every card does.
  */
-export function reviewForecast(cards: Record<string, StoredCard>, now: Date = new Date(), span: number = FORECAST_DAYS): Forecast {
+export function reviewForecast(cards: Record<string, StoredCard>, now: Date = new Date(), span: number = FORECAST_DAYS, include?: (id: string) => boolean): Forecast {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const days: ForecastDay[] = Array.from({ length: span }, (_, i) => {
     const date = addDays(today, i);
@@ -33,7 +34,8 @@ export function reviewForecast(cards: Record<string, StoredCard>, now: Date = ne
   });
   const index = new Map(days.map((d, i) => [d.key, i]));
   const startOfTomorrow = addDays(today, 1).getTime();
-  for (const card of Object.values(cards)) {
+  for (const [id, card] of Object.entries(cards)) {
+    if (include && !include(id)) continue;
     const due = new Date(card.due);
     const t = due.getTime();
     if (!Number.isFinite(t)) continue;
