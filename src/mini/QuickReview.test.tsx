@@ -102,6 +102,7 @@ describe('Quick review done screen focus', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Show answer/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
-    expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'Keep going in kotoba' }));
+    const keepGoing = await screen.findByRole('button', { name: 'Keep going in kotoba' });
+    expect(document.activeElement).toBe(keepGoing);
   });
 });

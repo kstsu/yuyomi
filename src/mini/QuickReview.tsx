@@ -131,7 +131,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
           <p className="mini-done-title">{view.reviewed === 0 ? 'All caught up' : `${view.reviewed} ${view.reviewed === 1 ? 'card' : 'cards'} reviewed`}</p>
           <p className="muted small">{view.reviewed === 0 ? 'Nothing is due right now.' : more > 0 ? `${more} more due in kotoba.` : 'That was everything due.'}</p>
         </Reveal>
-        {more > 0 && view.reviewed > 0 && <MotionButton className="btn small" onClick={() => openMain('flashcards')}>Keep going in kotoba</MotionButton>}
+        {more > 0 && view.reviewed > 0 && <MotionButton className="btn small" autoFocus onClick={() => openMain('flashcards')}>Keep going in kotoba</MotionButton>}
       </div>
     );
   }
