@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { miniClose } from './native';
 import type { HelloData, MiniCard, Requester } from '../lib/miniProtocol';
 
 vi.mock('../lib/sounds', () => ({ playSound: vi.fn(), setSoundConfig: vi.fn() }));
@@ -19,16 +20,16 @@ const hello: HelloData = {
   settings: { audioSource: 'system', voices: {}, sounds: false, soundVolume: 0.5 },
 };
 
-function open(failing: Record<string, Error> = {}) {
+function open(failing: Record<string, Error> = {}, greeting: HelloData = hello) {
   const requester: Requester = {
-    request: vi.fn((body: { kind: string }) => (failing[body.kind] ? Promise.reject(failing[body.kind]) : Promise.resolve(body.kind === 'hello' ? hello : { intervals: hello.due[0].intervals }))) as unknown as Requester['request'],
+    request: vi.fn((body: { kind: string }) => (failing[body.kind] ? Promise.reject(failing[body.kind]) : Promise.resolve(body.kind === 'hello' ? greeting : { intervals: hello.due[0].intervals }))) as unknown as Requester['request'],
     dispose: vi.fn(),
   };
   render(<QuickReview connect={() => Promise.resolve(requester)} />);
   return screen.findByRole('button', { name: /Show answer/ });
 }
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Quick review keyboard focus', () => {
   it('focuses Show answer when the window opens', async () => {
@@ -75,5 +76,35 @@ describe('Quick review keyboard focus', () => {
     const again = await screen.findByRole('button', { name: /Again/ });
     expect(fireEvent.keyDown(again, { key: 'Enter', repeat: true })).toBe(false);
     expect(fireEvent.keyDown(again, { key: 'Enter' })).toBe(true);
+  });
+});
+
+describe('Quick review done screen', () => {
+  it('stays open until the user acts or the window closes itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      for (let i = 0; i < 2; i++) {
+        fireEvent.click(await (i === 0 ? open() : screen.findByRole('button', { name: /Show answer/ })));
+        fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
+      }
+      await screen.findByText('2 cards reviewed');
+      vi.advanceTimersByTime(60_000);
+      expect(miniClose).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Quick review done screen focus', () => {
+  it('focuses Keep going in kotoba when more cards are due', async () => {
+    fireEvent.click(await open({}, { ...hello, dueTotal: 5 }));
+    fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Show answer/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
+    const keepGoing = await screen.findByRole('button', { name: 'Keep going in kotoba' });
+    expect(document.activeElement).toBe(keepGoing);
+    const described = (keepGoing.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
+    expect(described).toEqual(['2 cards reviewed', '3 more due in kotoba.']);
   });
 });
