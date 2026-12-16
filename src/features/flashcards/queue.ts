@@ -27,6 +27,13 @@ export function buildQueue(decks: Deck[], deckId: string, p: LangProgress, level
   return { due, newCards: out };
 }
 
+/** New cards of one picked deck that were never studied, whatever today's limit is. 0 for 'all'. */
+export function unseenInDeck(decks: Deck[], deckId: string, p: LangProgress, level: Level): number {
+  if (deckId === 'all') return 0;
+  const chosen = decks.find((d) => d.id === deckId);
+  return chosen ? chosen.cardIds(level).filter((id) => !p.cards[id]).length : 0;
+}
+
 /**
  * How many cards Flashcards has today in deck 'all': the built-in decks' queue plus the learner's own decks that
  * are on. Own decks are counted from their card count and schedules, so Today never loads the deck file.

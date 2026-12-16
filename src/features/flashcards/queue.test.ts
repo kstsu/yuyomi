@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildQueue, studyCounts } from './queue';
+import { buildQueue, studyCounts, unseenInDeck } from './queue';
 import { emptyProgress } from '../../lib/defaults';
 import { newCard } from '../../lib/srs';
 
@@ -26,6 +26,17 @@ describe('study queue', () => {
     const q = buildQueue(decks, 'kanji', p, 'beginner', 5, now);
     expect(q.due).toEqual(['k1']);
     expect(q.newCards).toEqual(['k2']);
+  });
+});
+
+describe('new cards the daily limit holds back', () => {
+  it('counts the unseen cards of the picked deck only', () => {
+    const p = emptyProgress();
+    p.cards.v1 = newCard(new Date('2026-12-01'));
+    expect(unseenInDeck(decks, 'vocab', p, 'beginner')).toBe(4);
+    expect(unseenInDeck(decks, 'kanji', p, 'beginner')).toBe(2);
+    expect(unseenInDeck(decks, 'all', p, 'beginner')).toBe(0);
+    expect(unseenInDeck(decks, 'gone', p, 'beginner')).toBe(0);
   });
 });
 
