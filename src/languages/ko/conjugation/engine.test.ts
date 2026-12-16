@@ -120,6 +120,16 @@ describe('Korean conjugation: 하다', () => {
     expect(word('피곤하다').group).toBe('하다 adjective');
     expect(word('피곤하다').kind).toBe('adjective');
   });
+
+  it.each(['입원하다', '당황하다', '만족하다', '염려하다', '위치하다'])('%s is a verb even though its gloss starts with "to be"', (dict) => {
+    expect(word(dict).kind).toBe('verb');
+    expect(word(dict).group).toBe('하다 verb');
+  });
+
+  it('puts 안 after the noun of 입원하다 and gives it a want form', () => {
+    expect(engine.conjugate(word('입원하다'), 'negative')?.written).toBe('입원 안 해요');
+    expect(engine.conjugate(word('입원하다'), 'want')?.written).toBe('입원하고 싶어요');
+  });
 });
 
 describe('Korean conjugation: irregular stems', () => {

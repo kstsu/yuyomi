@@ -42,7 +42,7 @@ const last = (s: string): Syllable => {
   return syl;
 };
 const setLast = (s: string, change: Partial<Syllable>): string => s.slice(0, -1) + compose({ ...last(s), ...change });
-/** Bright vowels (ㅏ ㅗ ㅑ) take 아; all others take 어. */
+/** Bright vowels (ㅏ ㅗ ㅑ) take 아; all others take 어. ㅑ is kept for 얇다 → 얇아요; no other word has it. */
 const BRIGHT = new Set(['ㅏ', 'ㅗ', 'ㅑ']);
 const harmony = (vowel: string) => (BRIGHT.has(vowel) ? '아' : '어');
 
@@ -217,7 +217,7 @@ function classOf(word: string, stem: string): KoClass | { reason: string } {
 }
 
 function wantsWantForm(word: string, kind: WordKind, gloss: string): boolean {
-  if (kind !== 'verb' || NO_WANT.has(word) || /^to be /.test(gloss) || HAPPENS_GLOSS.test(gloss)) return false;
+  if (kind !== 'verb' || NO_WANT.has(word) || (/^to be /.test(gloss) && !VERBS_GLOSSED_AS_BE.has(word)) || HAPPENS_GLOSS.test(gloss)) return false;
   if (word.endsWith('되다') && word !== '되다') return false;
   // -어지다 / -아지다: "to become", "to get".
   if (word.endsWith('지다') && word.length >= 3 && !WANT_OK_EOJIDA.has(word)) {
