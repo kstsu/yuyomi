@@ -11,7 +11,7 @@ import { useApp, useLang } from '../lib/store';
 import { isTauri } from '../lib/env';
 import { MINI_REQUEST, MINI_RESPONSE, parseMiniRequest, type MiniRequest } from '../lib/miniProtocol';
 import { handleMiniRequest } from './miniHandler';
-import { loadCardSet, type CardSet } from './builtInCards';
+import { hasBuiltInCard } from './builtInCards';
 import { isDayKey } from '../lib/dates';
 import type { LangId } from '../lib/types';
 import { desktopConfig, dueTimes, studyStatus } from './desktopSync';
@@ -78,8 +78,8 @@ export function useDesktopBridge() {
   useTauriEvent<unknown>(MINI_REQUEST, (raw) => {
     const req = parseMiniRequest(raw);
     if (!req) return;
-    Promise.all([loadOwnDecks(latest.current), otherCardsFor(req, latest.current.lang.id), import('@tauri-apps/api/event')])
-      .then(([, otherCards, { emitTo }]) => emitTo('mini', MINI_RESPONSE, handleMiniRequest(req, { ...withOwnDecks(latest.current), otherCards })))
+    Promise.all([loadOwnDecks(latest.current), checkOtherLangCard(req, latest.current.lang.id), import('@tauri-apps/api/event')])
+      .then(([, otherLangCard, { emitTo }]) => emitTo('mini', MINI_RESPONSE, handleMiniRequest(req, { ...withOwnDecks(latest.current), otherLangCard })))
       .catch((e) => console.error('Could not answer the mini window', e));
   });
 
@@ -98,13 +98,17 @@ function loadOwnDecks(ctx: MainContext): Promise<void> {
   return decks?.some((d) => d.enabled) ? ensureDecks(ctx.lang.id) : Promise.resolve();
 }
 
-/** An add from look-up for the language that is not active is checked against that language's lists, loaded only then. */
-function otherCardsFor(req: MiniRequest, active: LangId): Promise<CardSet | undefined> {
+/** An add from look-up for the language that is not active is checked against that language's lists, read only then. */
+function checkOtherLangCard(req: MiniRequest, active: LangId): Promise<MainContext['otherLangCard']> {
   if (req.kind !== 'add' || req.lang === active) return Promise.resolve(undefined);
-  return loadCardSet(req.lang).catch((e: unknown) => {
-    console.error('Could not load the word list for the mini window', e);
-    return undefined;
-  });
+  const { lang, cardId } = req;
+  return hasBuiltInCard(lang, cardId).then(
+    (known) => ({ lang, cardId, known }),
+    (e: unknown) => {
+      console.error('Could not read the word list for the mini window', e);
+      return { lang, cardId, known: null };
+    },
+  );
 }
 
 function withOwnDecks(ctx: MainContext): MainContext {

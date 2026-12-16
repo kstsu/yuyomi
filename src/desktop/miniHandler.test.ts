@@ -127,23 +127,32 @@ describe('add and has', () => {
 
   it('adds a card of the other language only when that language has it', () => {
     const t = setup();
-    const otherCards = { lang: 'ko' as const, has: (id: string) => id === 'v:k1-7' };
-    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherCards })).toEqual({ id: 'a', ok: true, data: { added: true, inStudy: null } });
+    const otherLangCard = { lang: 'ko' as const, cardId: 'v:k1-7', known: true };
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: true, data: { added: true, inStudy: null } });
     expect(t.state.progress.ko?.cards['v:k1-7']).toEqual(newCard(now));
   });
 
   it('refuses a well-formed card id the other language does not have', () => {
     const t = setup();
-    const otherCards = { lang: 'ko' as const, has: (id: string) => id === 'v:k1-7' };
-    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k9-99999' }, { ...t.ctx(), otherCards }).ok).toBe(false);
+    const otherLangCard = { lang: 'ko' as const, cardId: 'v:k9-99999', known: false };
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k9-99999' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: false, error: 'kotoba does not know this word.' });
     expect(t.updates).toHaveLength(0);
   });
 
-  it('refuses an add for the other language when its card list is not loaded', () => {
+  it('refuses an add for the other language without a check for that card', () => {
     const t = setup();
     expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, t.ctx()).ok).toBe(false);
-    const wrongList = { lang: 'ja' as const, has: () => true };
-    expect(handleMiniRequest({ id: 'b', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherCards: wrongList }).ok).toBe(false);
+    const otherCard = { lang: 'ko' as const, cardId: 'v:k1-8', known: true };
+    expect(handleMiniRequest({ id: 'b', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard: otherCard }).ok).toBe(false);
+    const otherLang = { lang: 'ja' as const, cardId: 'v:k1-7', known: true };
+    expect(handleMiniRequest({ id: 'c', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard: otherLang }).ok).toBe(false);
+    expect(t.updates).toHaveLength(0);
+  });
+
+  it('says so when the other language\'s lists could not be read', () => {
+    const t = setup();
+    const otherLangCard = { lang: 'ko' as const, cardId: 'v:k1-7', known: null };
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: false, error: 'kotoba could not check this word. Try again.' });
     expect(t.updates).toHaveLength(0);
   });
 
