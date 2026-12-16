@@ -27,6 +27,7 @@ const intervalInWords = (s: string) => {
   return m ? `${m[1]} ${UNIT_WORDS[m[2]]}${m[1] === '1' ? '' : 's'}` : s;
 };
 
+/** Not shared with CardReview.tsx on purpose: the 380x300 window has less room, so it steps down sooner and needs fewer sizes. */
 const frontSize = (s: string) => { const n = [...s].length; return n <= 3 ? '' : n <= 6 ? 'len-m' : 'len-l'; };
 
 export function QuickReview({ connect }: { connect: () => Promise<Requester> }) {

@@ -1,4 +1,4 @@
-import { isTauri } from './storage';
+import { isTauri } from './env';
 
 /** Only https links are ever opened from the app. */
 export function isHttpsUrl(url: string): boolean {

@@ -7,6 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { createRequester, MINI_RESPONSE, type Requester } from '../lib/miniProtocol';
 import type { LangId } from '../lib/types';
+import { isRecord } from '../lib/isRecord';
 
 export type Problem = 'no-selection' | 'empty-clipboard' | 'clipboard-busy' | 'clipboard-kept' | 'terminal' | 'unsupported';
 /** Something to tell the user besides the result (see Notice in src-tauri/src/desktop/mini.rs). */
@@ -24,7 +25,6 @@ const NOTICES: readonly Notice[] = ['from-terminal', 'clipboard-not-restored'];
 const MAX_TEXT = 64;
 const MAX_CANDIDATES = 40;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isLang = (v: unknown): v is LangId => v === 'ja' || v === 'ko';
 const isProblem = (v: unknown): v is Problem => PROBLEMS.includes(v as Problem);
 /** An unknown notice is dropped rather than failing the whole request. */

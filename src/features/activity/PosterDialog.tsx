@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, useLang } from '../../lib/store';
-import { isTauri } from '../../lib/storage';
+import { isTauri } from '../../lib/env';
 import { FloppyDisk, X } from '../../components/icons';
 import { Select } from '../../components/Select';
 import { ModalBackdrop, ModalPanel, MotionButton } from '../../components/motion';

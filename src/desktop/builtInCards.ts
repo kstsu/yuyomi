@@ -8,6 +8,7 @@ import { kanjiCardId, vocabCardId } from '../languages/cardIds';
 import jaVocabUrl from '../data/ja/vocab.json?url';
 import jaKanjiUrl from '../data/ja/kanji.json?url';
 import koVocabUrl from '../data/ko/vocab.json?url';
+import { isRecord } from '../lib/isRecord';
 
 interface ListUrls { vocab: string; kanji?: string }
 
@@ -18,7 +19,6 @@ const URLS: Record<LangId, ListUrls> = {
 
 export type FetchJson = (url: string) => Promise<unknown>;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** True when `vocab` has a word with this card id, or `kanji` a kanji with it. Unexpected entries never match. */
 export function listsHave(vocab: unknown, kanji: unknown, id: string): boolean {
