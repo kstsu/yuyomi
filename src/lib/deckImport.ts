@@ -7,7 +7,7 @@
  * Everything ends up as plain text, cut to the card limits; nothing is ever shown as HTML.
  */
 import { type CardInput, DECK_LIMITS, cleanText } from './customDecks';
-import { isRecord } from './isRecord';
+import { isRecord } from './guards';
 
 export interface ImportPreview {
   /** The file name, for display. */

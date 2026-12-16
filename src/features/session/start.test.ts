@@ -15,10 +15,10 @@ describe('newSession with own decks', () => {
     const content = { decks: { deckaaaa: [{ id: 'card0001', front: 'お疲れ様', back: 'good work' }], deckbbbb: [{ id: 'card0001', front: '猫', back: 'cat' }] } };
     const rng = () => 0.5;
 
-    const withOwn = newSession(ja, progress, settings, rng, studySource(ja.decks, ja.cardView, decks, content));
+    const withOwn = newSession(ja, progress, settings, { rng, study: studySource(ja.decks, ja.cardView, decks, content) });
     expect(withOwn.run.queue).toEqual(['c:deckaaaa:card0001']);
 
     // Before the deck file is loaded (or without own decks), only built-in cards are planned.
-    expect(newSession(ja, progress, settings, rng).run.queue).toEqual([]);
+    expect(newSession(ja, progress, settings, { rng }).run.queue).toEqual([]);
   });
 });

@@ -11,7 +11,7 @@
 import type { CustomDeck, LangProgress, Level, StoredCard } from './types';
 import type { CardView, Deck } from '../languages/types';
 import { customCardId, hasCustomPrefix, isCustomCardId, isIdPart, newIdPart, parseCustomCardId } from './customIds';
-import { isRecord } from './isRecord';
+import { isRecord } from './guards';
 
 /** Limits per language. They keep RAM and the deck file small on low-spec PCs (worst case a few MB). */
 export const DECK_LIMITS = {

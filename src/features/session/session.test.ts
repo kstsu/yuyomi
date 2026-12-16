@@ -3,7 +3,7 @@ import { Rating, newCard, review } from '../../lib/srs';
 import type { Sentence } from '../../lib/sentences';
 import type { ListenItem } from '../listening/quiz';
 import {
-  SESSION_CARD_CAP, createSession, estimateMinutes, hasProgress, planCards, reviewsDueTomorrow, sessionReducer, skipNote, visibleSteps, wantsCardsOnlyRound, stepStatus, summarize,
+  SESSION_CARD_CAP, createSession, estimateMinutes, hasProgress, planCards, reviewsDueTomorrow, sessionReducer, skipNote, stepsOf, wantsCardsOnlyRound, stepStatus, summarize,
   type SessionInputs, type SessionState,
 } from './session';
 
@@ -239,9 +239,9 @@ describe('what comes after a finished session', () => {
   });
 });
 
-describe('the steps that are shown', () => {
+describe('the steps of a session', () => {
   it('are all three, or just the cards in a cards-only round', () => {
-    expect(visibleSteps(finished())).toEqual(['cards', 'listen', 'speak']);
-    expect(visibleSteps(finished({ cardsOnly: true }))).toEqual(['cards']);
+    expect(stepsOf(finished())).toEqual(['cards', 'listen', 'speak']);
+    expect(stepsOf(finished({ cardsOnly: true }))).toEqual(['cards']);
   });
 });

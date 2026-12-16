@@ -10,7 +10,7 @@
  */
 import type { LangId, Settings } from './types';
 import { isCardId, isStudyCardId } from '../languages/cardIds';
-import { isRecord } from './isRecord';
+import { isLang, isRecord, MAX_VOICE, MAX_VOLUME } from './guards';
 
 export const MINI_REQUEST = 'mini:request';
 export const MINI_RESPONSE = 'mini:response';
@@ -48,6 +48,10 @@ export interface RateData { intervals: Intervals; alreadySaved?: boolean }
 export interface AddData { added: boolean; inStudy: boolean | null }
 export interface HasData { ids: string[] }
 
+/** Every request kind, once. The Rust relay's allow-list (REQUEST_KINDS in desktop/mini.rs) must list the same ones; a test compares them. */
+export const MINI_REQUEST_KINDS = ['hello', 'settings', 'rate', 'add', 'has'] as const;
+export type MiniRequestKind = (typeof MINI_REQUEST_KINDS)[number];
+
 export type MiniRequest =
   | { id: string; kind: 'hello' }
   | { id: string; kind: 'settings' }
@@ -61,10 +65,14 @@ export type MiniRequestBody = DistributiveOmit<MiniRequest, 'id'>;
 
 export interface DataFor { hello: HelloData; settings: SettingsData; rate: RateData; add: AddData; has: HasData }
 
+/** Fails to compile when a request kind is missing from MINI_REQUEST_KINDS, or the list has one the union lacks. */
+export type KindsMatch = [MiniRequest['kind']] extends [MiniRequestKind] ? ([MiniRequestKind] extends [MiniRequest['kind']] ? true : false) : false;
+const kindsMatch: KindsMatch extends true ? true : never = true;
+void kindsMatch;
+
 export type MiniResponse = { id: string; ok: true; data: unknown } | { id: string; ok: false; error: string };
 
 const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID;
-const isLang = (v: unknown): v is LangId => v === 'ja' || v === 'ko';
 const isGrade = (v: unknown): v is Grade => v === 1 || v === 2 || v === 3 || v === 4;
 
 /** Validates a request from the mini window. Anything unexpected gives null (and is ignored). */
@@ -102,9 +110,6 @@ const isStr = (v: unknown, max = 300): v is string => typeof v === 'string' && v
 const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 type AudioSource = MiniSettings['audioSource'];
 const AUDIO_SOURCES: readonly AudioSource[] = ['auto', 'engine', 'system'];
-/** Same ranges as normalizeSettings in defaults.ts (not imported: the mini window stays small). */
-const MAX_VOICE = 9;
-const MAX_VOLUME = 100;
 
 function isMiniSettings(v: unknown): v is MiniSettings {
   return isRecord(v) && AUDIO_SOURCES.includes(v.audioSource as AudioSource) && typeof v.sounds === 'boolean'
@@ -119,27 +124,21 @@ function isMiniCard(v: unknown): v is MiniCard {
     && (v.speakKey === undefined || isStr(v.speakKey)) && (v.frontLarge === undefined || typeof v.frontLarge === 'boolean') && isIntervals(v.intervals);
 }
 
+type DataCheck = (d: Record<string, unknown>) => boolean;
+
+/** One check per request kind; a kind without an entry does not compile. */
+const DATA_CHECKS: { [K in MiniRequestKind]: DataCheck } = {
+  settings: (d) => isLang(d.lang) && isStr(d.ttsLocale, 16) && isMiniSettings(d.settings),
+  hello: (d) => isLang(d.lang) && isStr(d.ttsLocale, 16) && isMiniSettings(d.settings) && Array.isArray(d.due)
+    && d.due.length <= MINI_REVIEW_LIMIT && d.due.every(isMiniCard) && isCount(d.dueTotal),
+  rate: (d) => isIntervals(d.intervals) && (d.alreadySaved === undefined || typeof d.alreadySaved === 'boolean'),
+  add: (d) => typeof d.added === 'boolean' && (d.inStudy === null || typeof d.inStudy === 'boolean'),
+  has: (d) => Array.isArray(d.ids) && d.ids.every((x) => isId(x)),
+};
+
 /** Checks the `data` of a successful response against the shape its request kind expects. */
 export function checkData<K extends keyof DataFor>(kind: K, data: unknown): DataFor[K] | null {
-  if (!isRecord(data)) return null;
-  const ok = (() => {
-    switch (kind) {
-      case 'settings':
-        return isLang(data.lang) && isStr(data.ttsLocale, 16) && isMiniSettings(data.settings);
-      case 'hello':
-        return isLang(data.lang) && isStr(data.ttsLocale, 16) && isMiniSettings(data.settings) && Array.isArray(data.due)
-          && data.due.length <= MINI_REVIEW_LIMIT && data.due.every(isMiniCard) && isCount(data.dueTotal);
-      case 'rate':
-        return isIntervals(data.intervals) && (data.alreadySaved === undefined || typeof data.alreadySaved === 'boolean');
-      case 'add':
-        return typeof data.added === 'boolean' && (data.inStudy === null || typeof data.inStudy === 'boolean');
-      case 'has':
-        return Array.isArray(data.ids) && data.ids.every((x) => isId(x));
-      default:
-        return false;
-    }
-  })();
-  return ok ? (data as unknown as DataFor[K]) : null;
+  return isRecord(data) && DATA_CHECKS[kind](data) ? (data as unknown as DataFor[K]) : null;
 }
 
 /** Thrown when the main window did not answer in time (not started yet, or busy). */

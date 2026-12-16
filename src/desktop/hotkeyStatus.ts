@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { isTauri } from '../lib/env';
+import { isRecord } from '../lib/guards';
 
 /** null = registered (or turned off); otherwise a sentence for the user. */
 export interface HotkeyReport { quickReview: string | null; lookup: string | null }
@@ -15,7 +16,7 @@ const listeners = new Set<() => void>();
 const asMessage = (v: unknown): string | null => (typeof v === 'string' && v ? v.slice(0, 300) : null);
 
 export function setHotkeyReport(raw: unknown): void {
-  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const r = isRecord(raw) ? raw : {};
   const next = { quickReview: asMessage(r.quickReview), lookup: asMessage(r.lookup) };
   if (next.quickReview === report.quickReview && next.lookup === report.lookup) return;
   report = next;
