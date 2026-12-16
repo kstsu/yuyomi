@@ -18,7 +18,7 @@ use mini::{Notice, Placement, Problem, Request};
 use nudge::{NudgeSettings, ReminderDecision, ReminderSettings};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -183,8 +183,24 @@ pub struct Desktop {
     /// Serializes hotkey (un)registration; never held by code that runs on the main thread.
     registering: Mutex<()>,
     wake: tokio::sync::Notify,
-    lookup_busy: AtomicBool,
+    lookup_busy: Arc<AtomicBool>,
     started_at: i64,
+}
+
+/// Held while a look-up captures the selection. Dropping it (also when the capture panics) allows the next look-up.
+struct LookupBusy(Arc<AtomicBool>);
+
+impl LookupBusy {
+    /// None when a look-up is already running.
+    fn acquire(flag: &Arc<AtomicBool>) -> Option<Self> {
+        (!flag.swap(true, Ordering::SeqCst)).then(|| Self(Arc::clone(flag)))
+    }
+}
+
+impl Drop for LookupBusy {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 impl Default for Desktop {
@@ -193,7 +209,7 @@ impl Default for Desktop {
             inner: Mutex::default(),
             registering: Mutex::default(),
             wake: tokio::sync::Notify::new(),
-            lookup_busy: AtomicBool::new(false),
+            lookup_busy: Arc::default(),
             started_at: now_secs(),
         }
     }
@@ -371,9 +387,9 @@ pub fn lookup_request(captured: platform::Captured, from_selection: bool) -> Req
 /// Look-up: copy the selection (hotkey) or read the clipboard (tray), then show the result near the cursor.
 pub fn lookup(app: &AppHandle, from_selection: bool) {
     let desktop = app.state::<Desktop>();
-    if desktop.lookup_busy.swap(true, Ordering::SeqCst) {
+    let Some(busy) = LookupBusy::acquire(&desktop.lookup_busy) else {
         return; // a capture is already running
-    }
+    };
     let cursor = app.cursor_position().ok();
     #[cfg(windows)]
     let owner = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map_or(0, |h| h.0 as isize);
@@ -388,7 +404,7 @@ pub fn lookup(app: &AppHandle, from_selection: bool) {
             (platform::Captured::plain(platform::read_clipboard_text(owner)), None)
         };
         // A newer look-up may start while this one still watches for a late copy (platform.rs coordinates them).
-        app.state::<Desktop>().lookup_busy.store(false, Ordering::SeqCst);
+        drop(busy);
         mini::open(&app, lookup_request(captured, from_selection), placement);
         // The copy came after all (a slow app): show it, now that the user's clipboard is back.
         if let Some(captured) = late.and_then(platform::LateCopy::wait) {
@@ -430,11 +446,16 @@ fn apply_config(inner: &mut Inner, config: DesktopConfig) {
     inner.reminder_check_soon = true;
 }
 
+/// Earliest first, then cut: the cap must drop the latest times, whatever order they arrived in.
+fn sort_and_cap(due_at: &mut Vec<i64>) {
+    due_at.sort_unstable();
+    due_at.truncate(MAX_DUE_TIMES);
+}
+
 /// Due times and today's reviews from the main webview, sent when they change.
 #[tauri::command]
 pub fn desktop_status(state: tauri::State<'_, Desktop>, mut status: StudyStatus) {
-    status.due_at.truncate(MAX_DUE_TIMES);
-    status.due_at.sort_unstable();
+    sort_and_cap(&mut status.due_at);
     {
         let mut inner = state.lock();
         inner.due_at = status.due_at;
@@ -612,6 +633,14 @@ mod tests {
 
     fn cfg(enabled: bool, hotkey: &str) -> HotkeyConfig {
         HotkeyConfig { enabled, hotkey: hotkey.into() }
+    }
+
+    #[test]
+    fn keeps_the_earliest_due_times_when_over_the_cap() {
+        let mut due: Vec<i64> = (0..MAX_DUE_TIMES as i64 + 3).rev().collect();
+        sort_and_cap(&mut due);
+        assert_eq!(due.len(), MAX_DUE_TIMES);
+        assert_eq!((due[0], due[MAX_DUE_TIMES - 1]), (0, MAX_DUE_TIMES as i64 - 1));
     }
 
     #[test]

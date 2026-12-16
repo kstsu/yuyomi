@@ -28,7 +28,7 @@ const CLOSE_WAIT: Duration = Duration::from_secs(2);
 const CLOSE_POLL: Duration = Duration::from_millis(20);
 /// The event the main window reads mini window requests from (MINI_REQUEST in src/lib/miniProtocol.ts).
 const REQUEST_EVENT: &str = "mini:request";
-const REQUEST_KINDS: [&str; 4] = ["hello", "rate", "add", "has"];
+const REQUEST_KINDS: [&str; 5] = ["hello", "settings", "rate", "add", "has"];
 /// Far above the largest real request (a "has" with 20 card ids is under 1 KB).
 const MAX_REQUEST_BYTES: usize = 4096;
 
@@ -422,6 +422,7 @@ mod tests {
         for kind in REQUEST_KINDS {
             assert!(relayable(&serde_json::json!({ "id": "a", "kind": kind })), "{kind}");
         }
+        assert!(relayable(&serde_json::json!({ "id": "a", "kind": "settings" })));
         assert!(relayable(&serde_json::json!({ "id": "a", "kind": "add", "lang": "ko", "cardId": "v:k1-7" })));
         for bad in [
             serde_json::json!({ "id": "a", "kind": "delete" }),
