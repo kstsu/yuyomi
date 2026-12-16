@@ -61,7 +61,7 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   useEffect(() => { rememberSession(keyAtOpen, session); }, [keyAtOpen, session]);
   useStopAudioOnLeave();
   const { probe } = useAudioProbe();
-  const firstStep = useRef(session.step);
+  const [firstStep] = useState(session.step);
 
   return (
     <section className="session">
@@ -79,7 +79,7 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
       <p className="sr-only" role="status">{session.step === 'summary' ? 'Today\'s session is done' : `Now: ${STEP_LABEL[session.step]}`}</p>
       <AnimatePresence mode="wait" initial={false}>
         <Reveal key={session.step} className="session-step">
-          {session.step !== 'summary' && <StepHeading focusOnShow={session.step !== firstStep.current}>{STEP_LABEL[session.step]}</StepHeading>}
+          {session.step !== 'summary' && <StepHeading focusOnShow={session.step !== firstStep}>{STEP_LABEL[session.step]}</StepHeading>}
           {session.step === 'cards' ? <CardsStep session={session} dispatch={dispatch} cardView={study.cardView} />
             : session.step === 'listen' ? <ListenStep session={session} dispatch={dispatch} audioOk={probe ? canSpeak(probe) : null} />
               : session.step === 'speak' ? <SpeakStep session={session} dispatch={dispatch} />
