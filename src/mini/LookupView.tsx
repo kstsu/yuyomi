@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Kanji, LangId, Vocab } from '../lib/types';
-import { waitForMain, type Requester } from '../lib/miniProtocol';
+import { waitForSettings, type Requester } from '../lib/miniProtocol';
 import { MotionButton, Reveal } from '../components/motion';
 import { Check, Plus, SpeakerHigh, WarningCircle } from '../components/icons';
 import { buildDictionary, lookUp, type Entry } from './lookup';
@@ -66,6 +66,8 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
   const [adds, setAdds] = useState<Record<string, AddState>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const requester = useRef<Requester | null>(null);
+  // Adding needs the link to the main window: the button waits for it (or for the attempt to fail, then it says so).
+  const [link, setLink] = useState<'connecting' | 'ready' | 'failed'>('connecting');
 
   useEffect(() => {
     let cancelled = false;
@@ -75,15 +77,19 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
         const found = lookUp(buildDictionary(lang, vocab, kanji), mode.text, mode.candidates);
         setEntries(found);
         if (found.length === 0) return;
-        // Ask the main window which of these are already flashcards (and get the audio settings). Optional.
+        // Ask the main window for the audio settings and which of these are already flashcards. Optional.
         return connect().then(async (r) => {
           requester.current = r;
-          const hello = await waitForMain(r, 4000, 1500);
+          if (!cancelled) setLink('ready');
+          const { settings, lang: appLang, ttsLocale } = await waitForSettings(r, 4000, 1500);
           if (cancelled) return;
-          configureSpeech(hello.settings, hello.lang, hello.ttsLocale);
+          configureSpeech(settings, appLang, ttsLocale);
           const { ids } = await r.request({ kind: 'has', lang, cardIds: found.map((e) => e.cardId) });
           if (!cancelled) setAdds(Object.fromEntries(ids.map((id) => [id, 'have' as const])));
-        }).catch((e: unknown) => console.warn('mini: could not reach kotoba', e));
+        }).catch((e: unknown) => {
+          if (!cancelled) setLink((l) => (l === 'connecting' ? 'failed' : l));
+          console.warn('mini: could not reach kotoba', e);
+        });
       })
       .catch((e: unknown) => { if (!cancelled) setLoadError(String((e as Error)?.message ?? e)); });
     return () => { cancelled = true; };
@@ -131,7 +137,7 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
                   ) : st === 'added' ? (
                     <span className="small mini-have"><Check />Added to your cards</span>
                   ) : (
-                    <MotionButton className="btn small" disabled={st === 'saving'} onClick={() => void add(e)}><Plus />Add to my cards</MotionButton>
+                    <MotionButton className="btn small" disabled={st === 'saving' || link === 'connecting'} onClick={() => void add(e)}><Plus />Add to my cards</MotionButton>
                   )}
                 </div>
                 {typeof st === 'object' && <p className="mini-problem small" role="alert"><WarningCircle />{st.error}</p>}

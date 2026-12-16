@@ -9,6 +9,7 @@ const hello = { lang: 'ja', ttsLocale: 'ja-JP', settings, due: [card], dueTotal:
 describe('parseMiniRequest', () => {
   it('accepts each well-formed request', () => {
     expect(parseMiniRequest({ id: 'a', kind: 'hello' })).toEqual({ id: 'a', kind: 'hello' });
+    expect(parseMiniRequest({ id: 'a', kind: 'settings', extra: 1 })).toEqual({ id: 'a', kind: 'settings' });
     expect(parseMiniRequest({ id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-12', due: 'd', grade: 3 })).toEqual({ id: 'a', kind: 'rate', lang: 'ja', cardId: 'v:v5-12', due: 'd', grade: 3 });
     expect(parseMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' })).toEqual({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' });
     expect(parseMiniRequest({ id: 'a', kind: 'has', lang: 'ja', cardIds: ['k:水', 'v:v4-3'] })).toEqual({ id: 'a', kind: 'has', lang: 'ja', cardIds: ['k:水', 'v:v4-3'] });
@@ -54,6 +55,10 @@ describe('parseMiniResponse and checkData', () => {
     expect(checkData('hello', hello)).toEqual(hello);
     expect(checkData('hello', { ...hello, lang: 'fr' })).toBeNull();
     expect(checkData('hello', { ...hello, due: [{ ...card, intervals: { 1: '1m' } }] })).toBeNull();
+    const { due: _due, dueTotal: _total, ...settingsData } = hello;
+    expect(checkData('settings', settingsData)).toEqual(settingsData);
+    expect(checkData('settings', { ...settingsData, settings: { ...settingsData.settings, sounds: 'yes' } })).toBeNull();
+    expect(checkData('settings', { ...settingsData, lang: 'fr' })).toBeNull();
     expect(checkData('rate', { intervals })).toEqual({ intervals });
     expect(checkData('add', { added: true, inStudy: null })).toEqual({ added: true, inStudy: null });
     expect(checkData('add', { added: 'yes' })).toBeNull();
