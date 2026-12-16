@@ -129,6 +129,21 @@ const JA_RULES: &[Rule] = &[
     ("もう", "む", ANY, V5),
     ("ろう", "る", ANY, V5),
     ("しよう", "する", ANY, VS),
+    // たら / だら: back to the past form
+    ("たら", "た", ANY, ANY),
+    ("だら", "だ", ANY, ANY),
+    // imperative
+    ("ろ", "る", ANY, V1),
+    ("しろ", "する", ANY, VS),
+    ("え", "う", ANY, V5),
+    ("け", "く", ANY, V5),
+    ("げ", "ぐ", ANY, V5),
+    ("せ", "す", ANY, V5),
+    ("て", "つ", ANY | TE, V5),
+    ("ね", "ぬ", ANY, V5),
+    ("べ", "ぶ", ANY, V5),
+    ("め", "む", ANY, V5),
+    ("れ", "る", ANY, V5),
     // passive / potential / causative (all conjugate like ichidan verbs)
     ("られる", "る", V1, V1),
     ("させる", "る", V1, V1),
@@ -142,6 +157,18 @@ const JA_RULES: &[Rule] = &[
     ("べる", "ぶ", V1, V5),
     ("れる", "る", V1, V5),
     ("える", "う", V1, V5),
+    ("せる", "す", V1, V5),
+    ("てる", "つ", V1, V5),
+    ("ねる", "ぬ", V1, V5),
+    ("かせる", "く", V1, V5),
+    ("がせる", "ぐ", V1, V5),
+    ("たせる", "つ", V1, V5),
+    ("なせる", "ぬ", V1, V5),
+    ("ばせる", "ぶ", V1, V5),
+    ("ませる", "む", V1, V5),
+    ("らせる", "る", V1, V5),
+    ("わせる", "う", V1, V5),
+    ("させる", "す", V1, V5),
     ("できる", "する", V1, VS),
     // suru-nouns and na-adjectives, copula
     ("する", "", VS, STEM),
@@ -220,7 +247,9 @@ const TCOUNT: u32 = 28;
 // Medial vowel indices.
 const V_A: u32 = 0; // ㅏ
 const V_AE: u32 = 1; // ㅐ
+const V_YAE: u32 = 3; // ㅒ
 const V_EO: u32 = 4; // ㅓ
+const V_YA: u32 = 2; // ㅑ
 const V_YEO: u32 = 6; // ㅕ
 const V_O: u32 = 8; // ㅗ
 const V_WA: u32 = 9; // ㅘ
@@ -236,7 +265,9 @@ const T_N: u32 = 4; // ㄴ
 const T_D: u32 = 7; // ㄷ
 const T_L: u32 = 8; // ㄹ
 const T_B: u32 = 17; // ㅂ
+const T_S: u32 = 19; // ㅅ
 const T_SS: u32 = 20; // ㅆ
+const T_H: u32 = 27; // ㅎ
 // Initial consonant indices.
 const L_IEUNG: u32 = 11; // ㅇ
 const L_H: u32 = 18; // ㅎ
@@ -301,6 +332,30 @@ fn unmerge(stem: &str) -> Vec<String> {
             out.push(s);
         }
     }
+    // ㅡ dropped before 아: 아파 → 아프, 바빠 → 바쁘 (the vowel of the syllable before picks 아 or 어).
+    if last.v == V_A && stem.chars().rev().nth(1).and_then(split).is_some_and(|p| p.v == V_A || p.v == V_O) {
+        if let Some(s) = with_last(stem, |s| Some(Syl { v: V_EU, ..s })) {
+            out.push(s);
+        }
+    }
+    // ㅅ-irregular: 지어 → 짓, 나아 → 낫 (the ㅅ vanishes before a vowel).
+    if last.l == L_IEUNG && (last.v == V_A || last.v == V_EO) {
+        let mut chars: Vec<char> = stem.chars().collect();
+        chars.pop();
+        let rest: String = chars.into_iter().collect();
+        if let Some(s) = with_last(&rest, |s| (s.t == T_NONE).then_some(Syl { t: T_S, ..s })) {
+            out.push(s);
+        }
+    }
+    // ㅎ-irregular, merged: 그래 → 그렇, 파래 → 파랗, 하얘 → 하얗.
+    if matches!(last.v, V_AE | V_YAE) {
+        let backs: &[u32] = if last.v == V_AE { &[V_EO, V_A] } else { &[V_YA] };
+        for &v in backs {
+            if let Some(s) = with_last(stem, |s| Some(Syl { v, t: T_H, ..s })) {
+                out.push(s);
+            }
+        }
+    }
     // ㅂ-irregular: 더워 → 덥, 추워 → 춥 (워/와 after a syllable without a final).
     if last.l == L_IEUNG && (last.v == V_WO || last.v == V_WA) {
         let mut chars: Vec<char> = stem.chars().collect();
@@ -323,33 +378,50 @@ fn unmerge(stem: &str) -> Vec<String> {
     out
 }
 
+// Which endings a stem was found before; they decide which dropped final consonant is worth guessing.
+const DROP_L: u8 = 1; // ㄹ vanishes before ㄴ, ㅂ, ㅅ and the ㄹ adnominal: 사는, 삽니다, 사세요
+const DROP_S: u8 = 2; // ㅅ vanishes before 으 and 아/어: 지으면
+const DROP_H: u8 = 4; // ㅎ vanishes before ㄴ, ㄹ, 면, 니까: 파란, 파라면
+
+/// Endings that make a stem worth a ㄹ / ㅅ / ㅎ guess.
+const KO_DROP_ENDINGS: &[(&str, u8)] = &[
+    ("는데", DROP_L), ("는", DROP_L), ("셨어요", DROP_L), ("세요", DROP_L),
+    ("으세요", DROP_S), ("으면서", DROP_S), ("으니까", DROP_S), ("으면", DROP_S), ("은데", DROP_S), ("은", DROP_S), ("을", DROP_S),
+    ("니까", DROP_H), ("면", DROP_H),
+];
+
 /// Stems for one word: endings stripped, past/merged vowels undone, ㅂ니다 and adnominal ㄴ/ㄹ removed.
 fn ko_stems(word: &str) -> Vec<String> {
-    let mut stems: Vec<String> = Vec::new();
-    let push = |s: String, stems: &mut Vec<String>| {
-        if !s.is_empty() && !stems.contains(&s) {
-            stems.push(s);
+    let mut stems: Vec<(String, u8)> = Vec::new();
+    let push = |s: String, tag: u8, stems: &mut Vec<(String, u8)>| {
+        if s.is_empty() {
+            return;
+        }
+        match stems.iter_mut().find(|(x, _)| *x == s) {
+            Some((_, t)) => *t |= tag,
+            None => stems.push((s, tag)),
         }
     };
     for e in KO_ENDINGS {
         if let Some(stem) = word.strip_suffix(e) {
-            push(stem.to_string(), &mut stems);
+            let tag = KO_DROP_ENDINGS.iter().filter(|(d, _)| d == e).fold(0, |t, (_, x)| t | x);
+            push(stem.to_string(), tag, &mut stems);
         }
     }
     // 갑니다 / 갑니까 → 가 (ㅂ니다 is written into the last syllable).
     for e in ["니다", "니까"] {
         if let Some(stem) = word.strip_suffix(e) {
             if let Some(s) = with_last(stem, |s| (s.t == T_B).then_some(Syl { t: T_NONE, ..s })) {
-                push(s, &mut stems);
+                push(s, DROP_L, &mut stems);
             }
         }
     }
     // Adnominal 간 / 갈 → 가, and ㄷ-irregular 들어 → 듣 handled via ㄹ → ㄷ below.
     if let Some(s) = with_last(word, |s| matches!(s.t, T_N | T_L).then_some(Syl { t: T_NONE, ..s })) {
-        push(s, &mut stems);
+        push(s, DROP_L | DROP_H, &mut stems);
     }
-    let mut out: Vec<String> = Vec::new();
-    for stem in stems {
+    let mut out: Vec<(String, u8)> = Vec::new();
+    for (stem, tag) in stems {
         let mut variants = vec![stem.clone()];
         // Past ㅆ: 갔 → 가, 봤 → 봐 → 보, 했 → 해 → 하, 먹었 → 먹 (었 is its own syllable).
         if let Some(s) = with_last(&stem, |s| (s.t == T_SS).then_some(Syl { t: T_NONE, ..s })) {
@@ -368,10 +440,27 @@ fn ko_stems(word: &str) -> Vec<String> {
         }
         for v in variants {
             for u in unmerge(&v) {
-                if !out.contains(&u) {
-                    out.push(u);
-                }
+                push(u, tag, &mut out);
             }
+        }
+    }
+    // Stems whose final consonant disappears before the ending: ㄹ (사는 → 살), ㅅ (지으면 → 짓), ㅎ (파란 → 파랗).
+    // Last, and only for the endings that cause it, since they are guesses on top of every stem.
+    let mut guesses: Vec<String> = Vec::new();
+    for (flag, fin) in [(DROP_L, T_L), (DROP_S, T_S), (DROP_H, T_H)] {
+        for (stem, tag) in &out {
+            if tag & flag == 0 {
+                continue;
+            }
+            if let Some(s) = with_last(stem, |s| (s.t == T_NONE).then_some(Syl { t: fin, ..s })) {
+                guesses.push(s);
+            }
+        }
+    }
+    let mut out: Vec<String> = out.into_iter().map(|(s, _)| s).collect();
+    for g in guesses {
+        if !out.contains(&g) {
+            out.push(g);
         }
     }
     out
@@ -529,5 +618,105 @@ mod tests {
         assert!(has(&c, "먹어요"));
         assert!(has(&c, "먹다"));
         assert!(korean("").is_empty());
+    }
+
+    #[test]
+    fn japanese_tara_conditional() {
+        assert!(has(&japanese("食べたら"), "食べる"));
+        assert!(has(&japanese("書いたら"), "書く"));
+        assert!(has(&japanese("読んだら"), "読む"));
+        assert!(has(&japanese("高かったら"), "高い"));
+        assert!(has(&japanese("行ったら"), "行く"));
+    }
+
+    #[test]
+    fn japanese_godan_causative() {
+        assert!(has(&japanese("書かせる"), "書く"));
+        assert!(has(&japanese("飲ませる"), "飲む"));
+        assert!(has(&japanese("泳がせる"), "泳ぐ"));
+        assert!(has(&japanese("買わせる"), "買う"));
+    }
+
+    #[test]
+    fn japanese_godan_potential() {
+        assert!(has(&japanese("話せる"), "話す"));
+        assert!(has(&japanese("待てる"), "待つ"));
+        assert!(has(&japanese("死ねる"), "死ぬ"));
+    }
+
+    #[test]
+    fn japanese_imperative() {
+        assert!(has(&japanese("食べろ"), "食べる"));
+        assert!(has(&japanese("書け"), "書く"));
+        assert!(has(&japanese("読め"), "読む"));
+        assert!(has(&japanese("待て"), "待つ"));
+        assert!(has(&japanese("勉強しろ"), "勉強する"));
+    }
+
+    #[test]
+    fn japanese_new_rules_keep_the_cap_and_real_forms() {
+        for w in ["食べさせられたら", "書かせてしまったら", "待てろ"] {
+            assert!(japanese(w).len() <= MAX_CANDIDATES, "{w}");
+        }
+        assert!(has(&japanese("食べさせられたら"), "食べる"));
+    }
+
+    #[test]
+    fn korean_eu_dropped_after_a_or_eo() {
+        assert!(has(&korean("아파요"), "아프다"));
+        assert!(has(&korean("바빠요"), "바쁘다"));
+        assert!(has(&korean("배고파요"), "배고프다"));
+    }
+
+    #[test]
+    fn korean_eu_dropped_regression() {
+        assert!(has(&korean("예뻐요"), "예쁘다"));
+        assert!(has(&korean("슬퍼요"), "슬프다"));
+    }
+
+    #[test]
+    fn korean_common_verbs_do_not_get_irregular_guesses() {
+        for (word, wrong) in [
+            ("사요", "살다"),
+            ("사다", "살다"),
+            ("가요", "갈다"),
+            ("가다", "갈다"),
+            ("주다", "줄다"),
+            ("나다", "날다"),
+            ("나다", "낫다"),
+            ("나다", "낳다"),
+            ("지다", "짓다"),
+            ("끄다", "끌다"),
+        ] {
+            assert!(!has(&korean(word), wrong), "{word} should not give {wrong}");
+        }
+        assert!(has(&korean("가세요"), "갈다"));
+    }
+
+    #[test]
+    fn korean_rieul_dropping() {
+        assert!(has(&korean("사는"), "살다"));
+        assert!(has(&korean("압니다"), "알다"));
+        assert!(has(&korean("만드는"), "만들다"));
+        assert!(has(&korean("사세요"), "살다"));
+    }
+
+    #[test]
+    fn korean_siot_and_hieut_irregulars() {
+        assert!(has(&korean("지어요"), "짓다"));
+        assert!(has(&korean("나아요"), "낫다"));
+        assert!(has(&korean("지으면"), "짓다"));
+        assert!(has(&korean("그래요"), "그렇다"));
+        assert!(has(&korean("파란"), "파랗다"));
+        assert!(has(&korean("빨개요"), "빨갛다"));
+    }
+
+    #[test]
+    fn korean_extra_candidates_stay_capped_and_real_forms_come_first() {
+        let c = korean("공부했었습니다");
+        assert!(c.len() <= MAX_CANDIDATES);
+        assert!(has(&c, "공부하다"));
+        let pos = |w: &str| korean("먹었어요").iter().position(|x| x == w);
+        assert!(pos("먹다").unwrap() < 5);
     }
 }
