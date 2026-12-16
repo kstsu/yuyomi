@@ -138,6 +138,8 @@ pub enum ImportError {
     TooManyFiles,
     NewFormatUnreadable,
     NotUtf8,
+    /// UTF-16 with a BOM, but cut off mid-character or holding an unpaired surrogate.
+    BrokenUtf16,
     TimedOut,
     /// Unreadable or malicious content; the detail is logged, not shown.
     Damaged(String),
@@ -160,6 +162,7 @@ impl ImportError {
             Self::TooManyFiles => "This package holds too many files. In Anki, export the deck again without media (uncheck \"Include media\").".into(),
             Self::NewFormatUnreadable => "This package uses a newer Anki format that could not be read. In Anki, export it again with \"Support older Anki versions\" checked.".into(),
             Self::NotUtf8 => "This text file is not saved as UTF-8. Save it again as UTF-8 (in Excel: \"CSV UTF-8\") and import that file.".into(),
+            Self::BrokenUtf16 => "This UTF-16 text file is damaged or cut off. Save it again as UTF-8 (in Excel: \"CSV UTF-8\") and import that file.".into(),
             Self::TimedOut => "Reading this file took longer than a minute, so it was stopped. Try a smaller deck.".into(),
             Self::Damaged(_) => "The deck could not be read. The file may be damaged; export it from Anki again.".into(),
             Self::TempWrite(e) => format!("kotoba could not unpack this package: {e}. Free some disk space and try again."),
@@ -260,13 +263,13 @@ pub fn decode_text(bytes: Vec<u8>) -> Result<String, ImportError> {
     let utf16 = |be: bool| -> Result<String, ImportError> {
         let (pairs, rest) = bytes[2..].as_chunks::<2>();
         if !rest.is_empty() {
-            return Err(ImportError::NotUtf8);
+            return Err(ImportError::BrokenUtf16);
         }
         let units: Vec<u16> = pairs
             .iter()
             .map(|&c| if be { u16::from_be_bytes(c) } else { u16::from_le_bytes(c) })
             .collect();
-        String::from_utf16(&units).map_err(|_| ImportError::NotUtf8)
+        String::from_utf16(&units).map_err(|_| ImportError::BrokenUtf16)
     };
     match bytes.get(..2) {
         Some([0xFF, 0xFE]) => utf16(false),
@@ -1083,9 +1086,15 @@ mod tests {
     }
 
     #[test]
-    fn utf16_with_a_stray_byte_is_refused() {
-        assert!(matches!(decode_text(vec![0xFF, 0xFE, b'a', 0, b'b']), Err(ImportError::NotUtf8)));
-        assert!(matches!(decode_text(vec![0xFE, 0xFF, 0, b'a', 0]), Err(ImportError::NotUtf8)));
+    fn utf16_with_a_stray_byte_is_refused_as_broken_utf16() {
+        assert!(matches!(decode_text(vec![0xFF, 0xFE, b'a', 0, b'b']), Err(ImportError::BrokenUtf16)));
+        assert!(matches!(decode_text(vec![0xFE, 0xFF, 0, b'a', 0]), Err(ImportError::BrokenUtf16)));
+        assert!(ImportError::BrokenUtf16.message().contains("UTF-16 text file is damaged"));
+    }
+
+    #[test]
+    fn utf16_with_an_unpaired_surrogate_is_refused_as_broken_utf16() {
+        assert!(matches!(decode_text(vec![0xFF, 0xFE, b'a', 0, 0x00, 0xD8]), Err(ImportError::BrokenUtf16)));
     }
 
     #[test]
