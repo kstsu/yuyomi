@@ -15,7 +15,7 @@ import { useAudioProbe } from '../../components/VoiceCheck';
 import { LineSkeleton, PageHeader } from '../../components/common';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
 import { ArrowRight, SkipForward } from '../../components/icons';
-import { SESSION_CARD_CAP, STEPS, STEP_LABEL, planCards, visibleSteps, wantsCardsOnlyRound, sessionReducer, type SessionAction, type SessionState, type SkipReason } from './session';
+import { SESSION_CARD_CAP, STEP_LABEL, planCards, stepsOf, wantsCardsOnlyRound, sessionReducer, type SessionAction, type SessionState, type SkipReason } from './session';
 import { rememberSession, recalledSession, sessionKey } from './sessionMemory';
 import { SessionSteps } from './SessionSteps';
 import { SessionSummary } from './SessionSummary';
@@ -52,7 +52,7 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   const [session, dispatch] = useReducer(sessionReducer, null, (): SessionState => {
     const saved = recalledSession(keyAtOpen);
     // "Study a little more" is a round of cards only, as the button promises, unless listening or speaking still waits on setup.
-    if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study, !!saved && wantsCardsOnlyRound(saved));
+    if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, { study, cardsOnly: !!saved && wantsCardsOnlyRound(saved) });
     if (saved.step !== 'cards') return saved;
     const q = buildQueue(study.decks, 'all', progress, state.settings.level, state.settings.newPerDay);
     // The cards already done count towards the session's size, so coming back does not start a second full round.
@@ -76,7 +76,7 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
         </div>
       )}
       <SessionSteps session={session} />
-      <p className="sr-only" role="status">{session.step === 'summary' ? 'Today\'s session is done' : `${STEP_LABEL[session.step]}, step ${STEPS.indexOf(session.step) + 1} of ${visibleSteps(session).length}`}</p>
+      <p className="sr-only" role="status">{session.step === 'summary' ? 'Today\'s session is done' : `${STEP_LABEL[session.step]}, step ${stepsOf(session).indexOf(session.step) + 1} of ${stepsOf(session).length}`}</p>
       <AnimatePresence mode="wait" initial={false}>
         <Reveal key={session.step} className="session-step">
           {session.step !== 'summary' && <StepHeading focusOnShow={session.step !== firstStep}>{STEP_LABEL[session.step]}</StepHeading>}

@@ -109,8 +109,6 @@ function settle(s: SessionState): SessionState {
       if (cardsLeft(out.run) > 0) break;
       // Cards all done is a normal finish; no cards at all is worth a note.
       out = advance(out, out.run.rated ? undefined : 'noCards');
-    } else if (out.cardsOnly) {
-      out = advance(out);
     } else if (out.step === 'listen' ? !out.listen : !out.speak) {
       out = advance(out, 'noContent');
     } else break;
@@ -118,16 +116,18 @@ function settle(s: SessionState): SessionState {
   return out;
 }
 
-function nextStep(step: StepId): StepId | 'summary' {
-  const i = STEPS.indexOf(step);
-  return STEPS[i + 1] ?? 'summary';
+/** The steps this session runs: just the cards in a cards-only round. Progress, status and announcements all read this. */
+export const stepsOf = (s: Pick<SessionState, 'cardsOnly'>): readonly StepId[] => (s.cardsOnly ? ['cards'] : STEPS);
+
+function nextStep(s: SessionState, step: StepId): StepId | 'summary' {
+  return stepsOf(s).find((x) => STEPS.indexOf(x) > STEPS.indexOf(step)) ?? 'summary';
 }
 
 /** Moves on from the current step; `reason` marks it as skipped. */
 function advance(s: SessionState, reason?: SkipReason): SessionState {
   if (s.step === 'summary') return s;
   const skipped = reason ? { ...s.skipped, [s.step]: reason } : s.skipped;
-  return { ...s, step: nextStep(s.step), skipped };
+  return { ...s, step: nextStep(s, s.step), skipped };
 }
 
 export function sessionReducer(s: SessionState, a: SessionAction): SessionState {
@@ -167,9 +167,6 @@ export function wantsCardsOnlyRound(s: SessionState): boolean {
   return settled(!!s.listenAnswer, s.skipped.listen) && settled(s.speakScore !== null, s.skipped.speak);
 }
 
-/** The steps shown in the progress list and counted in the announcement: just the cards in a cards-only round. */
-export const visibleSteps = (s: SessionState): readonly StepId[] => (s.cardsOnly ? STEPS.slice(0, 1) : STEPS);
-
 /** True once the learner has done anything in this session (worth offering "Continue"). */
 export const hasProgress = (s: SessionState): boolean =>
   s.run.rated > 0 || !!s.listenAnswer || s.speakScore !== null || Object.values(s.skipped).includes('byUser');
@@ -179,7 +176,8 @@ export type StepStatus = 'done' | 'skipped' | 'current' | 'todo';
 export function stepStatus(s: SessionState, step: StepId): StepStatus {
   if (s.skipped[step]) return 'skipped';
   if (s.step === step) return 'current';
-  if (s.step === 'summary' || STEPS.indexOf(step) < STEPS.indexOf(s.step)) return 'done';
+  const steps = stepsOf(s);
+  if (s.step === 'summary' || steps.indexOf(step) < steps.indexOf(s.step)) return 'done';
   return 'todo';
 }
 

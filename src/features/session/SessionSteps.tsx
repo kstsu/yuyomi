@@ -1,5 +1,5 @@
 import { Check } from '../../components/icons';
-import { STEP_LABEL, stepStatus, visibleSteps, type SessionState, type StepStatus } from './session';
+import { STEP_LABEL, stepStatus, stepsOf, type SessionState, type StepStatus } from './session';
 import { cardsLeft } from '../flashcards/review';
 
 const STATUS_TEXT: Record<StepStatus, string> = { done: 'done', skipped: 'skipped', current: 'now', todo: 'next' };
@@ -8,7 +8,7 @@ const STATUS_TEXT: Record<StepStatus, string> = { done: 'done', skipped: 'skippe
 export function SessionSteps({ session }: { session: SessionState }) {
   return (
     <ol className="session-steps" aria-label="Session progress">
-      {visibleSteps(session).map((step) => {
+      {stepsOf(session).map((step) => {
         const status = stepStatus(session, step);
         const extra = step === 'cards' && status === 'current' ? `, ${cardsLeft(session.run)} left` : '';
         return (
