@@ -13,6 +13,7 @@ import type { LangId, Theme } from './lib/types';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { Onboarding } from './features/onboarding/Onboarding';
 import { Recovery } from './components/Recovery';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageSkeleton } from './components/common';
 import { MotionButton, PageTransition, Skel } from './components/motion';
 import { TitleBar } from './components/TitleBar';
@@ -83,7 +84,7 @@ function Shell() {
     <div className="window">
       <TitleBar title="kotoba" />
       {ready ? <Body onSearch={openSearch} /> : <ShellSkeleton />}
-      {searchOpen && canSearch && <Suspense fallback={null}><SearchOverlay onClose={closeSearch} /></Suspense>}
+      {searchOpen && canSearch && <ErrorBoundary onError={closeSearch}><Suspense fallback={null}><SearchOverlay onClose={closeSearch} /></Suspense></ErrorBoundary>}
     </div>
   );
 }

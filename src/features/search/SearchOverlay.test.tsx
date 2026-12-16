@@ -172,6 +172,19 @@ describe('useFindShortcut', () => {
     press({ key: 'f', ctrlKey: true, repeat: true });
     expect(open).not.toHaveBeenCalled();
   });
+  it('does not open over another dialog, but still stops the browser find bar', () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    const open = vi.fn();
+    renderHook(() => useFindShortcut(open));
+    expect(press({ key: 'f', ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    dialog.remove();
+    press({ key: 'f', ctrlKey: true });
+    expect(open).toHaveBeenCalledTimes(1);
+  });
   it('stops listening when removed', () => {
     const open = vi.fn();
     renderHook(() => useFindShortcut(open)).unmount();
