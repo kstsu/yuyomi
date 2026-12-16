@@ -440,7 +440,6 @@ mod tests {
         for kind in REQUEST_KINDS {
             assert!(relayable(&serde_json::json!({ "id": "a", "kind": kind })), "{kind}");
         }
-        assert!(relayable(&serde_json::json!({ "id": "a", "kind": "settings" })));
         assert!(relayable(&serde_json::json!({ "id": "a", "kind": "add", "lang": "ko", "cardId": "v:k1-7" })));
         for bad in [
             serde_json::json!({ "id": "a", "kind": "delete" }),
