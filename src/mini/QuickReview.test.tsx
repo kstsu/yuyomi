@@ -20,9 +20,9 @@ const hello: HelloData = {
   settings: { audioSource: 'system', voices: {}, sounds: false, soundVolume: 0.5 },
 };
 
-function open(failing: Record<string, Error> = {}) {
+function open(failing: Record<string, Error> = {}, greeting: HelloData = hello) {
   const requester: Requester = {
-    request: vi.fn((body: { kind: string }) => (failing[body.kind] ? Promise.reject(failing[body.kind]) : Promise.resolve(body.kind === 'hello' ? hello : { intervals: hello.due[0].intervals }))) as unknown as Requester['request'],
+    request: vi.fn((body: { kind: string }) => (failing[body.kind] ? Promise.reject(failing[body.kind]) : Promise.resolve(body.kind === 'hello' ? greeting : { intervals: hello.due[0].intervals }))) as unknown as Requester['request'],
     dispose: vi.fn(),
   };
   render(<QuickReview connect={() => Promise.resolve(requester)} />);
@@ -93,5 +93,15 @@ describe('Quick review done screen', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Quick review done screen focus', () => {
+  it('focuses Keep going in kotoba when more cards are due', async () => {
+    fireEvent.click(await open({}, { ...hello, dueTotal: 5 }));
+    fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Show answer/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
+    expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'Keep going in kotoba' }));
   });
 });
