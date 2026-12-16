@@ -83,12 +83,15 @@ export function stopPlayback(): void {
 
 /** How often an OS voice is checked for having finished (speechSynthesis has no promise). */
 const SPEECH_POLL_MS = 150;
+/** Longest an OS voice is waited on when the caller gives no estimate; some engines never clear `speaking`. */
+const SPEECH_MAX_WAIT_MS = 60_000;
 
 /**
  * Resolves once the sound that the last play() started has finished, or was stopped or replaced. play() itself
  * resolves as soon as playback starts, so this is what a caller awaits to play several things one after another.
+ * An OS voice is waited on for at most `maxSpeechMs`, then this resolves anyway.
  */
-export function playbackFinished(): Promise<void> {
+export function playbackFinished(maxSpeechMs = SPEECH_MAX_WAIT_MS): Promise<void> {
   const c = current;
   if (c && !c.audio.paused && !c.audio.ended) {
     return new Promise((resolve) => {
@@ -101,9 +104,12 @@ export function playbackFinished(): Promise<void> {
   }
   if (!ttsSupported()) return Promise.resolve();
   return new Promise((resolve) => {
+    let waited = 0;
     const check = () => {
-      if (speechSynthesis.speaking || speechSynthesis.pending) window.setTimeout(check, SPEECH_POLL_MS);
-      else resolve();
+      if ((speechSynthesis.speaking || speechSynthesis.pending) && waited < maxSpeechMs) {
+        waited += SPEECH_POLL_MS;
+        window.setTimeout(check, SPEECH_POLL_MS);
+      } else resolve();
     };
     check();
   });
