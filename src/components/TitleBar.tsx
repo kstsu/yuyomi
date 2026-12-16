@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CopySimple, Minus, Square, X } from './icons';
-import { isTauri } from '../lib/storage';
+import { isTauri } from '../lib/env';
 
 type Win = Awaited<ReturnType<typeof loadWindow>>;
 const loadWindow = () => import('@tauri-apps/api/window').then((m) => m.getCurrentWindow());
