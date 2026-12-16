@@ -562,7 +562,11 @@ mod tests {
         for c in japanese("見た") {
             assert!(c.chars().count() >= 2 || c.chars().any(is_kanji), "{c}");
         }
-        assert!(japanese(&"ませんでした".repeat(4)).len() <= MAX_CANDIDATES);
+        let repeated = "ませんでした".repeat(4);
+        // The first rule that matches comes first; the input itself is never a candidate.
+        let c = japanese(&repeated);
+        assert_eq!(c.first().map(String::as_str), Some("ませんでしたませんでしたませんでしたます"));
+        assert!(!has(&c, &repeated));
         assert!(japanese("").is_empty());
     }
 
