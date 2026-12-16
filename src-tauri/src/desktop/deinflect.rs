@@ -291,12 +291,20 @@ fn with_last(stem: &str, f: impl Fn(Syl) -> Option<Syl>) -> Option<String> {
     Some(chars.into_iter().collect())
 }
 
-/// Ending strings, longest first; what remains is a verb stem or a noun.
-const KO_ENDINGS: &[&str] = &[
-    "었습니다", "았습니다", "였습니다", "겠습니다", "었어요", "았어요", "였어요", "습니까", "습니다", "으세요", "으면서",
-    "으니까", "었어", "았어", "였어", "었다", "았다", "였다", "어요", "아요", "여요", "세요", "셨어요", "니까", "면서", "지만",
-    "는데", "은데", "어서", "아서", "으면", "지요", "네요", "거든요", "고요", "어", "아", "요", "죠", "고", "면", "서", "는", "은", "을",
-    "기", "지", "게", "다",
+// Which endings a stem was found before; they decide which dropped final consonant is worth guessing.
+const DROP_L: u8 = 1; // ㄹ vanishes before ㄴ, ㅂ, ㅅ and the ㄹ adnominal: 사는, 삽니다, 사세요
+const DROP_S: u8 = 2; // ㅅ vanishes before 으 and 아/어: 지으면
+const DROP_H: u8 = 4; // ㅎ vanishes before ㄴ, ㄹ, 면, 니까: 파란, 파라면
+
+/// Ending strings, longest first, with the dropped final consonants worth guessing before them; what remains is a
+/// verb stem or a noun.
+const KO_ENDINGS: &[(&str, u8)] = &[
+    ("었습니다", 0), ("았습니다", 0), ("였습니다", 0), ("겠습니다", 0), ("었어요", 0), ("았어요", 0), ("였어요", 0), ("습니까", 0),
+    ("습니다", 0), ("으세요", DROP_S), ("으면서", DROP_S), ("으니까", DROP_S), ("었어", 0), ("았어", 0), ("였어", 0), ("었다", 0),
+    ("았다", 0), ("였다", 0), ("어요", 0), ("아요", 0), ("여요", 0), ("세요", DROP_L), ("셨어요", DROP_L), ("니까", DROP_H),
+    ("면서", 0), ("지만", 0), ("는데", DROP_L), ("은데", DROP_S), ("어서", 0), ("아서", 0), ("으면", DROP_S), ("지요", 0), ("네요", 0),
+    ("거든요", 0), ("고요", 0), ("어", 0), ("아", 0), ("요", 0), ("죠", 0), ("고", 0), ("면", DROP_H), ("서", 0), ("는", DROP_L),
+    ("은", DROP_S), ("을", DROP_S), ("기", 0), ("지", 0), ("게", 0), ("다", 0),
 ];
 
 /// Particles and the copula after a noun (학교에서, 학생이에요).
@@ -304,6 +312,10 @@ const KO_PARTICLES: &[&str] = &[
     "이에요", "예요", "입니다", "이었어요", "였어요", "이다", "에서는", "에서", "에게", "한테", "께서", "부터", "까지", "처럼", "보다",
     "하고", "이랑", "으로", "은", "는", "이", "가", "을", "를", "에", "의", "도", "로", "와", "과", "만", "랑", "나",
 ];
+
+fn drop_last(s: &str) -> &str {
+    s.char_indices().next_back().map_or(s, |(i, _)| &s[..i])
+}
 
 /// Stems behind a vowel-merged syllable: 봐 → 보, 줘 → 주, 마셔 → 마시, 해 → 하, 써 → 쓰, 돼 → 되.
 fn unmerge(stem: &str) -> Vec<String> {
@@ -332,13 +344,13 @@ fn unmerge(stem: &str) -> Vec<String> {
             out.push(s);
         }
     }
-    // ㅅ-irregular: 지어 → 짓, 나아 → 낫 (the ㅅ vanishes before a vowel).
-    if last.l == L_IEUNG && (last.v == V_A || last.v == V_EO) {
-        let mut chars: Vec<char> = stem.chars().collect();
-        chars.pop();
-        let rest: String = chars.into_iter().collect();
-        if let Some(s) = with_last(&rest, |s| (s.t == T_NONE).then_some(Syl { t: T_S, ..s })) {
-            out.push(s);
+    // ㅅ-irregular: 지어 → 짓, 나아 → 낫 (the ㅅ vanishes before a vowel). ㅂ-irregular: 더워 → 덥, 추워 → 춥 (워/와
+    // after a syllable without a final).
+    for (vowels, fin) in [([V_A, V_EO], T_S), ([V_WO, V_WA], T_B)] {
+        if last.l == L_IEUNG && vowels.contains(&last.v) {
+            if let Some(s) = with_last(drop_last(stem), |s| (s.t == T_NONE).then_some(Syl { t: fin, ..s })) {
+                out.push(s);
+            }
         }
     }
     // ㅎ-irregular, merged: 그래 → 그렇, 파래 → 파랗, 하얘 → 하얗.
@@ -350,39 +362,15 @@ fn unmerge(stem: &str) -> Vec<String> {
             }
         }
     }
-    // ㅂ-irregular: 더워 → 덥, 추워 → 춥 (워/와 after a syllable without a final).
-    if last.l == L_IEUNG && (last.v == V_WO || last.v == V_WA) {
-        let mut chars: Vec<char> = stem.chars().collect();
-        chars.pop();
-        let rest: String = chars.into_iter().collect();
-        if let Some(s) = with_last(&rest, |s| (s.t == T_NONE).then_some(Syl { t: T_B, ..s })) {
-            out.push(s);
-        }
-    }
     // 르-irregular: 몰라 → 모르, 불러 → 부르.
     if last.l == L_R && (last.v == V_A || last.v == V_EO) {
-        let mut chars: Vec<char> = stem.chars().collect();
-        chars.pop();
-        let rest: String = chars.into_iter().collect();
-        if let Some(mut s) = with_last(&rest, |s| (s.t == T_L).then_some(Syl { t: T_NONE, ..s })) {
+        if let Some(mut s) = with_last(drop_last(stem), |s| (s.t == T_L).then_some(Syl { t: T_NONE, ..s })) {
             s.push('르');
             out.push(s);
         }
     }
     out
 }
-
-// Which endings a stem was found before; they decide which dropped final consonant is worth guessing.
-const DROP_L: u8 = 1; // ㄹ vanishes before ㄴ, ㅂ, ㅅ and the ㄹ adnominal: 사는, 삽니다, 사세요
-const DROP_S: u8 = 2; // ㅅ vanishes before 으 and 아/어: 지으면
-const DROP_H: u8 = 4; // ㅎ vanishes before ㄴ, ㄹ, 면, 니까: 파란, 파라면
-
-/// Endings that make a stem worth a ㄹ / ㅅ / ㅎ guess.
-const KO_DROP_ENDINGS: &[(&str, u8)] = &[
-    ("는데", DROP_L), ("는", DROP_L), ("셨어요", DROP_L), ("세요", DROP_L),
-    ("으세요", DROP_S), ("으면서", DROP_S), ("으니까", DROP_S), ("으면", DROP_S), ("은데", DROP_S), ("은", DROP_S), ("을", DROP_S),
-    ("니까", DROP_H), ("면", DROP_H),
-];
 
 /// Stems for one word: endings stripped, past/merged vowels undone, ㅂ니다 and adnominal ㄴ/ㄹ removed.
 fn ko_stems(word: &str) -> Vec<String> {
@@ -396,9 +384,8 @@ fn ko_stems(word: &str) -> Vec<String> {
             None => stems.push((s, tag)),
         }
     };
-    for e in KO_ENDINGS {
-        if let Some(stem) = word.strip_suffix(e) {
-            let tag = KO_DROP_ENDINGS.iter().filter(|(d, _)| d == e).fold(0, |t, (_, x)| t | x);
+    for &(ending, tag) in KO_ENDINGS {
+        if let Some(stem) = word.strip_suffix(ending) {
             push(stem.to_string(), tag, &mut stems);
         }
     }
