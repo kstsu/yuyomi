@@ -52,11 +52,14 @@ export function WordPopover({ anchor, heading, onClose, children }: {
     const el = panel.current;
     if (!el) return;
     // A word scrolled out of sight takes its popover with it.
-    const update = () => { const p = placeNear(anchor, el); if (p.offscreen) onClose(false); else setPlace(p); };
+    const update = () => { const p = placeNear(anchor, el); if (p.offscreen) onClose(false); else setPlace((old) => (old && old.left === p.left && old.top === p.top && old.above === p.above ? old : p)); };
     update();
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
-    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
+    // The panel grows or shrinks when its content changes (a slower lookup, a longer meaning): place it again.
+    const sizeWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    sizeWatch?.observe(el);
+    return () => { sizeWatch?.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
   }, [anchor, onClose]);
 
   useEffect(() => {
