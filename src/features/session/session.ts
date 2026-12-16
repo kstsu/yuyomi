@@ -156,6 +156,20 @@ export function sessionReducer(s: SessionState, a: SessionAction): SessionState 
   }
 }
 
+/**
+ * After a finished session, whether the next round is cards only. Only when listening and speaking are settled:
+ * done, skipped by the learner, or with nothing to play at their level. A step skipped because something is not set
+ * up (no voice, no speech check) is offered again once it is.
+ */
+export function wantsCardsOnlyRound(s: SessionState): boolean {
+  if (s.cardsOnly) return true;
+  const settled = (done: boolean, reason?: SkipReason) => done || reason === 'byUser' || reason === 'noContent';
+  return settled(!!s.listenAnswer, s.skipped.listen) && settled(s.speakScore !== null, s.skipped.speak);
+}
+
+/** The steps shown in the progress list and counted in the announcement: just the cards in a cards-only round. */
+export const visibleSteps = (s: SessionState): readonly StepId[] => (s.cardsOnly ? STEPS.slice(0, 1) : STEPS);
+
 /** True once the learner has done anything in this session (worth offering "Continue"). */
 export const hasProgress = (s: SessionState): boolean =>
   s.run.rated > 0 || !!s.listenAnswer || s.speakScore !== null || Object.values(s.skipped).includes('byUser');
