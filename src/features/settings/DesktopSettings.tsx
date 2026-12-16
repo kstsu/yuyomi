@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../lib/store';
 import type { Settings } from '../../lib/types';
 import { isTauri } from '../../lib/env';
+import { TIME_RE } from '../../lib/defaults';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY } from '../../lib/hotkeys';
 import { useHotkeyReport } from '../../desktop/hotkeyStatus';
 import { HotkeyInput } from '../../components/HotkeyInput';
 import { NumberInput } from '../../components/NumberInput';
 import { WarningCircle } from '../../components/icons';
-
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Settings > Desktop: global hotkeys (quick review, look up), gentle nudges and starting with Windows. */
 export function DesktopSettings() {

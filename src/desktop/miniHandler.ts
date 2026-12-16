@@ -63,13 +63,18 @@ export function dueCards(ctx: MainContext): { cards: MiniCard[]; total: number }
   return { cards, total: due.length };
 }
 
+function miniSettings({ settings: s }: AppState): MiniSettings {
+  return { audioSource: s.audioSource, voices: s.voices, sounds: s.sounds, soundVolume: s.soundVolume };
+}
+
 export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniResponse {
   const { state, lang, update } = ctx;
   const now = ctx.now ?? new Date();
   switch (req.kind) {
+    case 'settings':
+      return ok(req.id, { lang: lang.id, ttsLocale: lang.ttsLocale, settings: miniSettings(state) });
     case 'hello': {
-      const s = state.settings;
-      const settings: MiniSettings = { audioSource: s.audioSource, voices: s.voices, sounds: s.sounds, soundVolume: s.soundVolume };
+      const settings = miniSettings(state);
       const { cards, total } = dueCards(ctx);
       return ok(req.id, { lang: lang.id, ttsLocale: lang.ttsLocale, settings, due: cards, dueTotal: total });
     }

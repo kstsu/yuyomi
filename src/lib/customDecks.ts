@@ -11,6 +11,7 @@
 import type { CustomDeck, LangProgress, Level, StoredCard } from './types';
 import type { CardView, Deck } from '../languages/types';
 import { customCardId, hasCustomPrefix, isCustomCardId, isIdPart, newIdPart, parseCustomCardId } from './customIds';
+import { isRecord } from './isRecord';
 
 /** Limits per language. They keep RAM and the deck file small on low-spec PCs (worst case a few MB). */
 export const DECK_LIMITS = {
@@ -53,7 +54,6 @@ export interface CardInput {
 
 export const emptyContent = (): DeckContent => ({ decks: {} });
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // ---- text fields -------------------------------------------------------------------------------
 

@@ -10,6 +10,7 @@
  */
 import type { LangId, Settings } from './types';
 import { isCardId, isStudyCardId } from '../languages/cardIds';
+import { isRecord } from './isRecord';
 
 export const MINI_REQUEST = 'mini:request';
 export const MINI_RESPONSE = 'mini:response';
@@ -39,6 +40,8 @@ export interface MiniCard {
 }
 
 export interface HelloData { lang: LangId; ttsLocale: string; settings: MiniSettings; due: MiniCard[]; dueTotal: number }
+/** What look-up needs from the main window: the audio settings, without building the review queue. */
+export type SettingsData = Pick<HelloData, 'lang' | 'ttsLocale' | 'settings'>;
 /** `alreadySaved`: the card had already been rated (this request was a repeat), so nothing was changed. */
 export interface RateData { intervals: Intervals; alreadySaved?: boolean }
 /** `inStudy`: whether Flashcards will show the card at the chosen level (null: another language, not known here). */
@@ -47,6 +50,7 @@ export interface HasData { ids: string[] }
 
 export type MiniRequest =
   | { id: string; kind: 'hello' }
+  | { id: string; kind: 'settings' }
   | { id: string; kind: 'rate'; lang: LangId; cardId: string; due: string; grade: Grade }
   | { id: string; kind: 'add'; lang: LangId; cardId: string }
   | { id: string; kind: 'has'; lang: LangId; cardIds: string[] };
@@ -55,11 +59,10 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 /** A request without its id (the requester adds one). */
 export type MiniRequestBody = DistributiveOmit<MiniRequest, 'id'>;
 
-export interface DataFor { hello: HelloData; rate: RateData; add: AddData; has: HasData }
+export interface DataFor { hello: HelloData; settings: SettingsData; rate: RateData; add: AddData; has: HasData }
 
 export type MiniResponse = { id: string; ok: true; data: unknown } | { id: string; ok: false; error: string };
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID;
 const isLang = (v: unknown): v is LangId => v === 'ja' || v === 'ko';
 const isGrade = (v: unknown): v is Grade => v === 1 || v === 2 || v === 3 || v === 4;
@@ -71,6 +74,8 @@ export function parseMiniRequest(raw: unknown): MiniRequest | null {
   switch (raw.kind) {
     case 'hello':
       return { id, kind: 'hello' };
+    case 'settings':
+      return { id, kind: 'settings' };
     case 'rate':
       return isLang(raw.lang) && isStudyCardId(raw.lang, raw.cardId) && isStr(raw.due, 40) && isGrade(raw.grade) ? { id, kind: 'rate', lang: raw.lang, cardId: raw.cardId, due: raw.due, grade: raw.grade } : null;
     case 'add':
@@ -119,6 +124,8 @@ export function checkData<K extends keyof DataFor>(kind: K, data: unknown): Data
   if (!isRecord(data)) return null;
   const ok = (() => {
     switch (kind) {
+      case 'settings':
+        return isLang(data.lang) && isStr(data.ttsLocale, 16) && isMiniSettings(data.settings);
       case 'hello':
         return isLang(data.lang) && isStr(data.ttsLocale, 16) && isMiniSettings(data.settings) && Array.isArray(data.due)
           && data.due.length <= MINI_REVIEW_LIMIT && data.due.every(isMiniCard) && isCount(data.dueTotal);
@@ -194,11 +201,16 @@ export function createRequester(transport: Transport, defaultTimeoutMs = 1500): 
  * Says hello until the main window answers: it may still be starting (e.g. right after signing in to Windows).
  * Gives up with MainNotReady after `totalMs`.
  */
-export async function waitForMain(r: Requester, totalMs = 12_000, attemptMs = 1500): Promise<HelloData> {
+export const waitForMain = (r: Requester, totalMs = 12_000, attemptMs = 1500): Promise<HelloData> => askUntilAnswered(r, 'hello', totalMs, attemptMs);
+
+/** Like waitForMain, for look-up: asks only for the settings, so the main window builds no review queue. */
+export const waitForSettings = (r: Requester, totalMs = 12_000, attemptMs = 1500): Promise<SettingsData> => askUntilAnswered(r, 'settings', totalMs, attemptMs);
+
+async function askUntilAnswered<K extends 'hello' | 'settings'>(r: Requester, kind: K, totalMs: number, attemptMs: number): Promise<DataFor[K]> {
   const start = Date.now();
   for (;;) {
     try {
-      return await r.request({ kind: 'hello' }, attemptMs);
+      return await r.request({ kind } as Extract<MiniRequestBody, { kind: K }>, attemptMs);
     } catch (e) {
       if (!(e instanceof MainNotReady) || Date.now() - start + attemptMs > totalMs) throw e;
     }

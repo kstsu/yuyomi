@@ -54,7 +54,7 @@ export function dueTimes(cards: Record<string, StoredCard>, decks: Deck[], level
   return out.length > MAX_DUE_TIMES ? out.slice(0, MAX_DUE_TIMES) : out;
 }
 
-export function reviewsOn(state: AppState, day: string): number {
+function reviewsOn(state: AppState, day: string): number {
   return Object.values(state.progress).reduce((n, p) => n + (p?.activity[day]?.reviews ?? 0), 0);
 }
 

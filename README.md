@@ -360,6 +360,11 @@ Pronunciation checking (Whisper) and the offline voice (Supertonic) run locally.
 Look up reads your selection through the clipboard, puts your clipboard back afterwards and never saves or sends what
 you looked up.
 
+Because Look up copies the selection with a simulated `Ctrl+C`, the selected text can also show up in Windows clipboard
+history (`Win+V`) and, if you turned it on, in the cloud clipboard that syncs between your devices. kotoba puts your
+clipboard back, but it cannot remove an entry Windows has already recorded. If that matters to you, turn those Windows
+features off or clear the history after looking up something private.
+
 ## Known limitations
 
 - Look up copies with a simulated `Ctrl+C`. Apps running as administrator ignore it when kotoba is not elevated, and a

@@ -7,6 +7,7 @@
  * Everything ends up as plain text, cut to the card limits; nothing is ever shown as HTML.
  */
 import { type CardInput, DECK_LIMITS, cleanText } from './customDecks';
+import { isRecord } from './isRecord';
 
 export interface ImportPreview {
   /** The file name, for display. */
@@ -211,7 +212,6 @@ function addCard(preview: ImportPreview, input: CardInput): void {
 
 // ---- what Rust sends back ----------------------------------------------------------------------
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
 const fileName = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 80).text : '') || 'the file';
 

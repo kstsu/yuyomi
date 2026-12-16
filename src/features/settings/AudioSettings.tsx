@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { cacheNative, clearNativeCache, deleteEngine, play, PlayCancelled, ttsStatus, type TtsStatus } from '../../lib/audio';
-import { isTauri } from '../../lib/storage';
+import { isTauri } from '../../lib/env';
 import { EngineSetup } from '../../components/VoiceCheck';
 import { DownloadSimple, Play, Trash, WarningCircle, ArrowClockwise } from '../../components/icons';
 import { LineSkeleton, ProgressBar } from '../../components/common';

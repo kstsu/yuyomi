@@ -1,4 +1,4 @@
-import { isTauri } from './storage';
+import { isTauri } from './env';
 
 export interface WhisperStatus { supported: boolean; binary: boolean; model: boolean; model_name: string; dir: string }
 export interface WhisperProgress { stage: 'engine' | 'model'; downloaded: number; total: number }

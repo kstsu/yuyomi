@@ -4,6 +4,7 @@ import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './n
 import { MILESTONES_CAP, MILESTONE_ID_RE } from './milestones';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY, parseHotkey } from './hotkeys';
 import { keepSchedule, normalizeCustomDecks } from './customDecks';
+import { isRecord } from './isRecord';
 
 export const emptyDay = (): DayActivity => ({ reviews: 0, lessons: 0, pron: 0, seconds: 0, newCards: 0, writing: 0 });
 export const emptyProgress = (): LangProgress => ({ cards: {}, script: {}, grammar: {}, activity: {}, journal: {}, mistakes: [] });
@@ -63,7 +64,6 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Highest save-file version this build understands. */
 export const STATE_VERSION = 2;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const nonNeg = (v: unknown): number => (isNum(v) && v >= 0 ? v : 0);
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
@@ -225,7 +225,8 @@ function normalizeProgress(v: unknown): LangProgress {
   return p;
 }
 
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** A time of day as "HH:MM" (24 hours): quiet hours and the daily reminder. */
+export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const time = (v: unknown, fallback: string): string => (typeof v === 'string' && TIME_RE.test(v) ? v : fallback);
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 const hotkey = (v: unknown, fallback: string): string => { const r = parseHotkey(v); return r.ok ? r.hotkey : fallback; };

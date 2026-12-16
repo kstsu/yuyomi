@@ -156,6 +156,14 @@ describe('add and has', () => {
     expect(t.updates).toHaveLength(0);
   });
 
+  it('answers settings with the audio settings and no cards', () => {
+    const t = setup({ 'v:v5-1': newCard(past) });
+    const res = handleMiniRequest({ id: 's', kind: 'settings' }, t.ctx());
+    expect(res).toMatchObject({ id: 's', ok: true, data: { lang: 'ja', ttsLocale: 'ja-JP' } });
+    expect(res.ok && res.data).not.toHaveProperty('due');
+    expect(res.ok && res.data).toHaveProperty('settings.soundVolume');
+  });
+
   it('lists which of the given cards are already in the flashcards', () => {
     const t = setup({ 'v:v5-1': newCard(past) });
     expect(handleMiniRequest({ id: 'h', kind: 'has', lang: 'ja', cardIds: ['v:v5-1', 'v:v5-2'] }, t.ctx())).toEqual({ id: 'h', ok: true, data: { ids: ['v:v5-1'] } });

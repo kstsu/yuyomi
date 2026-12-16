@@ -3,7 +3,7 @@ import { WarningCircle, IconContext } from './components/icons';
 import { AppProvider, useApp, useLang, updateLangProgress, type Page } from './lib/store';
 import { LANGUAGES, loadNativeAudio } from './languages';
 import { setAudioContext } from './lib/tts';
-import { isTauri } from './lib/storage';
+import { isTauri } from './lib/env';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import { accentVars } from './lib/color';

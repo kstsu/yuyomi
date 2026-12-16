@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const openUrl = vi.fn(() => Promise.resolve());
 let tauri = false;
-vi.mock('./storage', () => ({ isTauri: () => tauri }));
+vi.mock('./env', () => ({ isTauri: () => tauri }));
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl }));
 const { isHttpsUrl, openExternal } = await import('./openExternal');
 
