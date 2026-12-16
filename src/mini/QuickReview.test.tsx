@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { miniClose } from './native';
 import type { HelloData, MiniCard, Requester } from '../lib/miniProtocol';
 
 vi.mock('../lib/sounds', () => ({ playSound: vi.fn(), setSoundConfig: vi.fn() }));
@@ -75,5 +76,22 @@ describe('Quick review keyboard focus', () => {
     const again = await screen.findByRole('button', { name: /Again/ });
     expect(fireEvent.keyDown(again, { key: 'Enter', repeat: true })).toBe(false);
     expect(fireEvent.keyDown(again, { key: 'Enter' })).toBe(true);
+  });
+});
+
+describe('Quick review done screen', () => {
+  it('stays open until the user acts or the window closes itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      for (let i = 0; i < 2; i++) {
+        fireEvent.click(await (i === 0 ? open() : screen.findByRole('button', { name: /Show answer/ })));
+        fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
+      }
+      await screen.findByText('2 cards reviewed');
+      vi.advanceTimersByTime(60_000);
+      expect(miniClose).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
