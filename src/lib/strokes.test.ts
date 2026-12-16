@@ -228,6 +228,65 @@ describe('every bundled stroke (all kana, 16 kanji, all Hangul)', () => {
   });
 });
 
+describe('held-out kanji (not used to tune the tolerances)', () => {
+  // The tolerances were tuned on all kana, all Hangul and the 16 kanji of the block above. Every other bundled kanji
+  // is new to them, and the seeds differ from every seed used above.
+  const TUNED = new Set([...'日人水口九十木手力目山川女子金雨']);
+  const held = Object.keys(JA_STROKES).filter((c) => /[一-鿿]/.test(c) && !TUNED.has(c));
+  const strokes = allStrokes(held);
+  const SEEDS = [101, 102, 103];
+  const rate = (keep: (c: string, n: number) => boolean, redraw: Redraw, seed: number) => {
+    const rnd = F.seeded(seed);
+    const used = strokes.filter(([c, n]) => keep(c, n));
+    return used.filter(([c, n]) => checkStroke(strokeOf(c, n), redraw(strokeOf(c, n), rnd)).ok).length / used.length;
+  };
+  const all = () => true;
+
+  it('is a real held-out set of over a thousand strokes', () => {
+    expect(held.length).toBeGreaterThan(200);
+    expect(strokes.length).toBeGreaterThan(1000);
+  });
+
+  it.each<[string, Redraw]>([
+    ['jitter', (m, rnd) => F.jitter(m, rnd, 3.5)],
+    ['offset', (m, rnd) => F.shift(m, rnd() < 0.5 ? 6 : -6, rnd() < 0.5 ? 6 : -6)],
+    ['scale', (m, rnd) => F.scale(m, rnd() < 0.5 ? 0.85 : 1.15)],
+    ['rotation', (m, rnd) => F.rotate(m, rnd() < 0.5 ? -8 : 8)],
+    ['wobble', (m, rnd) => F.wobble(m, rnd, 3.5)],
+  ])('honest %s passes at least 99.5%% of strokes', (_name, redraw) => {
+    for (const seed of SEEDS) expect(rate(all, redraw, seed)).toBeGreaterThanOrEqual(0.995);
+  });
+
+  it.each<[string, Redraw]>([
+    ['reversed', F.reverse],
+    ['moved far', (m) => F.shift(m, 35, 20)],
+    ['scribble', (_m, rnd) => F.scribble(rnd)],
+  ])('%s fails every stroke', (_name, redraw) => {
+    for (const seed of SEEDS) expect(rate(all, redraw, seed)).toBe(0);
+  });
+
+  it('half of a long stroke fails', () => {
+    const long = (c: string, n: number) => F.pathLength(strokeOf(c, n)) >= 30;
+    for (const seed of SEEDS) expect(rate(long, (m) => F.truncate(m, 0.5), seed)).toBe(0);
+  });
+});
+
+describe('what passes by design (the claims in the calibration notes of strokes.ts)', () => {
+  it.each([['こ', 2], ['さ', 3]] as const)('a straight line for the gentle curve %s stroke %i is "good", not "perfect"', (c, n) => {
+    const m = strokeOf(c, n);
+    expect(checkStroke(m, F.straight(m[0], m[m.length - 1]))).toMatchObject({ ok: true, grade: 'good' });
+  });
+
+  it('half of a small dot (ㅎ stroke 1) passes: dots are judged on length, place and direction only', () => {
+    expect(checkStroke(strokeOf('ㅎ', 1), F.truncate(strokeOf('ㅎ', 1), 0.5)).ok).toBe(true);
+  });
+
+  it('one of the two long parallel strokes of the squeezed vowel ㅞ drawn for the other passes', () => {
+    expect(checkStroke(strokeOf('ㅞ', 5), strokeOf('ㅞ', 4)).ok).toBe(true);
+    expect(checkStroke(strokeOf('ㅞ', 4), strokeOf('ㅞ', 5)).ok).toBe(true);
+  });
+});
+
 describe('performance', () => {
   it('checks 400 strokes in well under a 16 ms frame each', () => {
     const rnd = F.seeded(3);
@@ -242,7 +301,7 @@ describe('performance', () => {
       slowest = Math.max(slowest, performance.now() - t);
     }
     const total = performance.now() - t0;
-    expect(total).toBeLessThan(400); // about 1 ms each on average; a busy machine running the whole suite in parallel needs the headroom
+    expect(total).toBeLessThan(400); // about 0.16 ms each on average; the limit is 1 ms each, so a busy machine running the whole suite in parallel has headroom
     expect(slowest).toBeLessThan(16); // never a whole frame for one stroke
   });
 });

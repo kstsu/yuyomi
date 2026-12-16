@@ -77,7 +77,9 @@ export interface StrokeCheck {
  *
  * Measured with these values: every honest jitter, offset, scale and rotation passes, and 1 stroke in about 660
  * fails under heavy wobble (a 20-unit hook). Every reversed, moved, scribbled or dabbed stroke fails, and so do
- * all mirrored, cut-corner and straight-line strokes with a clear corner. What still passes, by design:
+ * all mirrored, cut-corner and straight-line strokes with a clear corner. The other kanji (about 230, never used to
+ * tune anything) check the same numbers with new seeds: describe('held-out kanji'). What still passes, by design
+ * (each one has a test):
  * - a straight line for a gentle curve (the bottom of こ, さ, せ): graded "good", not "perfect";
  * - half of a dot, or one dakuten tick drawn for the other: dots are judged only on length, place and direction;
  * - one of two long parallel strokes 16 units apart in a squeezed vowel (ㅞ) drawn for the other.
@@ -284,8 +286,10 @@ function measure(reverse: boolean): StrokeMetrics {
 }
 
 /**
- * Procrustes comparison: center both strokes, scale each to unit RMS radius, rotate the drawn one onto the
- * model (the best-fit 2D rotation has a closed form), and return the RMS gap that is left plus the rotation.
+ * Procrustes comparison: center both strokes, scale each to unit RMS radius (the same as a unit sum of squares
+ * up to a factor of N), rotate the drawn one onto the model (the best-fit 2D rotation has a closed form), and
+ * return the RMS gap per point that is left plus the rotation. Nothing is scaled explicitly: the value comes from
+ * the correlation of the two centered strokes.
  */
 function procrustes(cax: number, cay: number, cbx: number, cby: number, at: (i: number) => number): { shape: number; angle: number } {
   let ra = 0, rb = 0, dot = 0, cross = 0;
@@ -296,7 +300,8 @@ function procrustes(cax: number, cay: number, cbx: number, cby: number, at: (i: 
     dot += px * qx + py * qy; cross += qx * py - qy * px;
   }
   if (ra === 0 || rb === 0) return { shape: ra === rb ? 0 : 2, angle: 0 };
-  // With both strokes at unit RMS radius, the residual after the best rotation is 2 - 2·|correlation|.
+  // With both strokes at unit RMS radius, the mean squared gap left after the best rotation is 2 - 2·|correlation|,
+  // so its square root is the RMS gap. (At unit sum of squares, the same number is the plain distance between them.)
   const corr = Math.hypot(dot, cross) / Math.sqrt(ra * rb);
   return { shape: Math.sqrt(Math.max(0, 2 - 2 * corr)), angle: Math.abs(Math.atan2(cross, dot)) * (180 / Math.PI) };
 }
