@@ -8,7 +8,7 @@ const STATUS_TEXT: Record<StepStatus, string> = { done: 'done', skipped: 'skippe
 export function SessionSteps({ session }: { session: SessionState }) {
   return (
     <ol className="session-steps" aria-label="Session progress">
-      {STEPS.map((step) => {
+      {(session.cardsOnly ? STEPS.slice(0, 1) : STEPS).map((step) => {
         const status = stepStatus(session, step);
         const extra = step === 'cards' && status === 'current' ? `, ${cardsLeft(session.run)} left` : '';
         return (

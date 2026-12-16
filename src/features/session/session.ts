@@ -57,6 +57,8 @@ export interface SessionState {
   speak: PronTarget | null;
   speakScore: number | null;
   skipped: Partial<Record<StepId, SkipReason>>;
+  /** An extra round after the day's session: cards only, no listening or speaking. */
+  cardsOnly?: boolean;
 }
 
 export type SessionAction =
@@ -78,6 +80,7 @@ export interface SessionInputs {
   sessionWords: readonly string[];
   rng: () => number;
   cap?: number;
+  cardsOnly?: boolean;
 }
 
 export function createSession(i: SessionInputs): SessionState {
@@ -93,6 +96,7 @@ export function createSession(i: SessionInputs): SessionState {
     speak: sentence ? sentenceTarget(sentence) : null,
     speakScore: null,
     skipped: {},
+    ...(i.cardsOnly ? { cardsOnly: true } : {}),
   };
   return settle(s);
 }
@@ -105,6 +109,8 @@ function settle(s: SessionState): SessionState {
       if (cardsLeft(out.run) > 0) break;
       // Cards all done is a normal finish; no cards at all is worth a note.
       out = advance(out, out.run.rated ? undefined : 'noCards');
+    } else if (out.cardsOnly) {
+      out = advance(out);
     } else if (out.step === 'listen' ? !out.listen : !out.speak) {
       out = advance(out, 'noContent');
     } else break;

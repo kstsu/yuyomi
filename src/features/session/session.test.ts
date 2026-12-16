@@ -201,3 +201,17 @@ describe('reviews due tomorrow', () => {
     expect(reviewsDueTomorrow({ a: learned, b: later, c: far }, now)).toBe(2);
   });
 });
+
+describe('an extra round', () => {
+  it('is cards only: after the last card it goes straight to the summary with nothing skipped', () => {
+    let s = createSession(inputs({ due: ['d1'], newCards: [], cardsOnly: true }));
+    expect(s.step).toBe('cards');
+    s = rateCard(s);
+    expect(s.step).toBe('summary');
+    expect(s.skipped).toEqual({});
+    expect(summarize(s).done).toEqual(['Reviewed 1 card']);
+  });
+  it('keeps listening and speaking in a normal session', () => {
+    expect(rateCard(createSession(inputs({ due: ['d1'], newCards: [] }))).step).toBe('listen');
+  });
+});

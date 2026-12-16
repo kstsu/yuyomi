@@ -51,7 +51,8 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   const [keyAtOpen] = useState(() => sessionKey(lang.id, dayKey()));
   const [session, dispatch] = useReducer(sessionReducer, null, (): SessionState => {
     const saved = recalledSession(keyAtOpen);
-    if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study);
+    // After a finished session, "Study a little more" starts a round of cards only, as the button promises.
+    if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, Math.random, study, saved?.step === 'summary');
     if (saved.step !== 'cards') return saved;
     const q = buildQueue(study.decks, 'all', progress, state.settings.level, state.settings.newPerDay);
     // The cards already done count towards the session's size, so coming back does not start a second full round.
@@ -65,7 +66,7 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   return (
     <section className="session">
       <PageHeader title="Study now"
-        sub={session.step === 'summary' ? undefined : 'One short session: your cards, one listening question and one sentence to say. Everything you do is saved as you go.'}
+        sub={session.step === 'summary' ? undefined : session.cardsOnly ? 'A few more cards. Everything you do is saved as you go.' : 'One short session: your cards, one listening question and one sentence to say. Everything you do is saved as you go.'}
         actions={session.step === 'summary' ? undefined : <MotionButton className="btn ghost" onClick={() => nav('dashboard')}>Finish later</MotionButton>} />
       {study.error && (
         <div className="banner error" role="alert">
