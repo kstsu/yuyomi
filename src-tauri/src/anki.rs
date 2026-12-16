@@ -302,7 +302,7 @@ fn read_package<R: Read + Seek>(
     let dir = tempfile::Builder::new().prefix("kotoba-import-").tempdir_in(temp_parent)?;
     let db_path = dir.path().join("collection.db");
     {
-        let mut out = io::BufWriter::new(std::fs::File::create(&db_path)?);
+        let mut out = io::BufWriter::new(std::fs::File::create(&db_path).map_err(ImportError::TempWrite)?);
         unpack(r, (format, collection), directory.start, &mut out, limits, deadline)?;
         out.flush().map_err(ImportError::TempWrite)?;
     }
