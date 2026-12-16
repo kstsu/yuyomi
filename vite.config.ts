@@ -20,7 +20,8 @@ export default defineConfig({
             { name: 'data-ja-audio', test: /data\/ja\/audio\.json/ },
             { name: 'data-ja-strokes', test: /data\/ja\/strokes\.json/ },
             { name: 'data-ko-audio', test: /data\/ko\/audio\.json/ },
-            { name: 'data-ko-vocab', test: /data\/ko\/vocab\.json/ },
+            // Anchored: src/desktop/builtInCards.ts imports vocab.json?url, which must stay a small URL module.
+            { name: 'data-ko-vocab', test: /data\/ko\/vocab\.json$/ },
           ],
         },
       },

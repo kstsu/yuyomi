@@ -3,7 +3,8 @@ import { checkData, createRequester, MainNotReady, parseMiniRequest, parseMiniRe
 
 const intervals = { 1: '1m', 2: '6m', 3: '10m', 4: '4d' };
 const card = { due: '2026-12-01T10:00:00.000Z', id: 'v:v5-1', front: '水', word: '水', reading: 'みず', meaning: 'water', speak: 'みず', intervals };
-const hello = { lang: 'ja', ttsLocale: 'ja-JP', settings: {}, due: [card], dueTotal: 1 };
+const settings = { audioSource: 'auto', voices: { ja: 0, ko: 2 }, sounds: true, soundVolume: 60 };
+const hello = { lang: 'ja', ttsLocale: 'ja-JP', settings, due: [card], dueTotal: 1 };
 
 describe('parseMiniRequest', () => {
   it('accepts each well-formed request', () => {
@@ -58,6 +59,38 @@ describe('parseMiniResponse and checkData', () => {
     expect(checkData('add', { added: 'yes' })).toBeNull();
     expect(checkData('has', { ids: ['v:v5-1'] })).toEqual({ ids: ['v:v5-1'] });
     expect(checkData('has', null)).toBeNull();
+  });
+
+  it('rejects hello settings that are not what the main window sends', () => {
+    const bad: unknown[] = [
+      {}, null, [],
+      { ...settings, audioSource: 'loud' },
+      { ...settings, voices: null },
+      { ...settings, voices: { fr: 1 } },
+      { ...settings, voices: { ja: -1 } },
+      { ...settings, voices: { ja: 1.5 } },
+      { ...settings, voices: { ja: 10 } },
+      { ...settings, voices: { ja: '1' } },
+      { ...settings, sounds: 'yes' },
+      { ...settings, soundVolume: Number.NaN },
+      { ...settings, soundVolume: -1 },
+      { ...settings, soundVolume: 101 },
+      { ...settings, soundVolume: '60' },
+    ];
+    for (const s of bad) expect(checkData('hello', { ...hello, settings: s }), JSON.stringify(s)).toBeNull();
+  });
+
+  it('accepts hello settings at the edges of their ranges', () => {
+    const edges = { audioSource: 'system', voices: {}, sounds: false, soundVolume: 0 };
+    expect(checkData('hello', { ...hello, settings: edges })).toEqual({ ...hello, settings: edges });
+    expect(checkData('hello', { ...hello, settings: { ...settings, voices: { ja: 9 }, soundVolume: 100 } })).not.toBeNull();
+  });
+
+  it('requires dueTotal to be a whole number of cards', () => {
+    for (const dueTotal of [Number.NaN, Number.POSITIVE_INFINITY, -1, 1.5, '1', null]) {
+      expect(checkData('hello', { ...hello, dueTotal }), String(dueTotal)).toBeNull();
+    }
+    expect(checkData('hello', { ...hello, due: [], dueTotal: 0 })).not.toBeNull();
   });
 });
 

@@ -25,6 +25,7 @@ const COMMANDS: &[&str] = &[
     "mini_ready",
     "mini_close",
     "mini_open_main",
+    "mini_send",
     "quit_ready",
 ];
 

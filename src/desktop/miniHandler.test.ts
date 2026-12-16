@@ -125,6 +125,37 @@ describe('add and has', () => {
     expect(t.updates).toHaveLength(0);
   });
 
+  it('adds a card of the other language only when that language has it', () => {
+    const t = setup();
+    const otherLangCard = { lang: 'ko' as const, cardId: 'v:k1-7', known: true };
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: true, data: { added: true, inStudy: null } });
+    expect(t.state.progress.ko?.cards['v:k1-7']).toEqual(newCard(now));
+  });
+
+  it('refuses a well-formed card id the other language does not have', () => {
+    const t = setup();
+    const otherLangCard = { lang: 'ko' as const, cardId: 'v:k9-99999', known: false };
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k9-99999' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: false, error: 'kotoba does not know this word.' });
+    expect(t.updates).toHaveLength(0);
+  });
+
+  it('refuses an add for the other language without a check for that card', () => {
+    const t = setup();
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, t.ctx()).ok).toBe(false);
+    const otherCard = { lang: 'ko' as const, cardId: 'v:k1-8', known: true };
+    expect(handleMiniRequest({ id: 'b', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard: otherCard }).ok).toBe(false);
+    const otherLang = { lang: 'ja' as const, cardId: 'v:k1-7', known: true };
+    expect(handleMiniRequest({ id: 'c', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard: otherLang }).ok).toBe(false);
+    expect(t.updates).toHaveLength(0);
+  });
+
+  it('says so when the other language\'s lists could not be read', () => {
+    const t = setup();
+    const otherLangCard = { lang: 'ko' as const, cardId: 'v:k1-7', known: null };
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: false, error: 'kotoba could not check this word. Try again.' });
+    expect(t.updates).toHaveLength(0);
+  });
+
   it('lists which of the given cards are already in the flashcards', () => {
     const t = setup({ 'v:v5-1': newCard(past) });
     expect(handleMiniRequest({ id: 'h', kind: 'has', lang: 'ja', cardIds: ['v:v5-1', 'v:v5-2'] }, t.ctx())).toEqual({ id: 'h', ok: true, data: { ids: ['v:v5-1'] } });

@@ -9,8 +9,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useApp, useLang } from '../lib/store';
 import { isTauri } from '../lib/env';
-import { MINI_REQUEST, MINI_RESPONSE, parseMiniRequest } from '../lib/miniProtocol';
+import { MINI_REQUEST, MINI_RESPONSE, parseMiniRequest, type MiniRequest } from '../lib/miniProtocol';
 import { handleMiniRequest } from './miniHandler';
+import { hasBuiltInCard } from './builtInCards';
+import { isDayKey } from '../lib/dates';
+import type { LangId } from '../lib/types';
 import { desktopConfig, dueTimes, studyStatus } from './desktopSync';
 import { setHotkeyReport } from './hotkeyStatus';
 import { enabledDeckIds, studySource, type StudySource } from '../lib/customDecks';
@@ -18,7 +21,6 @@ import { ensureDecks, loadedDecks } from '../lib/deckStore';
 import type { MainContext } from './miniHandler';
 
 const STATUS_DELAY_MS = 1000;
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Subscribes to a Tauri event; the async listen() may resolve after the effect was already cleaned up. */
 function useTauriEvent<T>(name: string, on: (payload: T) => void) {
@@ -76,15 +78,14 @@ export function useDesktopBridge() {
   useTauriEvent<unknown>(MINI_REQUEST, (raw) => {
     const req = parseMiniRequest(raw);
     if (!req) return;
-    loadOwnDecks(latest.current)
-      .then(() => import('@tauri-apps/api/event'))
-      .then(({ emitTo }) => emitTo('mini', MINI_RESPONSE, handleMiniRequest(req, withOwnDecks(latest.current))))
+    Promise.all([loadOwnDecks(latest.current), checkOtherLangCard(req, latest.current.lang.id), import('@tauri-apps/api/event')])
+      .then(([, otherLangCard, { emitTo }]) => emitTo('mini', MINI_RESPONSE, handleMiniRequest(req, { ...withOwnDecks(latest.current), otherLangCard })))
       .catch((e) => console.error('Could not answer the mini window', e));
   });
 
   // The native scheduler sent (or skipped, goal already met) today's reminder.
   useTauriEvent<unknown>('reminder-handled', (day) => {
-    if (typeof day === 'string' && DAY_RE.test(day)) update((x) => (x.notifiedOn === day ? x : { ...x, notifiedOn: day }));
+    if (isDayKey(day)) update((x) => (x.notifiedOn === day ? x : { ...x, notifiedOn: day }));
   });
 }
 
@@ -95,6 +96,19 @@ export function useDesktopBridge() {
 function loadOwnDecks(ctx: MainContext): Promise<void> {
   const decks = ctx.state.progress[ctx.lang.id]?.decks;
   return decks?.some((d) => d.enabled) ? ensureDecks(ctx.lang.id) : Promise.resolve();
+}
+
+/** An add from look-up for the language that is not active is checked against that language's lists, read only then. */
+function checkOtherLangCard(req: MiniRequest, active: LangId): Promise<MainContext['otherLangCard']> {
+  if (req.kind !== 'add' || req.lang === active) return Promise.resolve(undefined);
+  const { lang, cardId } = req;
+  return hasBuiltInCard(lang, cardId).then(
+    (known) => ({ lang, cardId, known }),
+    (e: unknown) => {
+      console.error('Could not read the word list for the mini window', e);
+      return { lang, cardId, known: null };
+    },
+  );
 }
 
 function withOwnDecks(ctx: MainContext): MainContext {

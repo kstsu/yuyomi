@@ -1,17 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "mini",
-  "description": "The quick review / look-up mini window: talk to the main window over events, speak words, close itself. No storage, no other plugins.",
+  "description": "The quick review / look-up mini window: send requests to the main window through mini_send and listen for its answers, speak words, close itself. It may not emit events, so it cannot send navigate or reminder-handled to the main window. No storage, no other plugins.",
   "windows": ["mini"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "core:event:allow-emit-to",
     "core:window:allow-start-dragging",
     "allow-mini-init",
     "allow-mini-ready",
     "allow-mini-close",
     "allow-mini-open-main",
+    "allow-mini-send",
     "allow-tts-status",
     "allow-tts-speak",
     "allow-audio-fetch"

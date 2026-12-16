@@ -8,7 +8,7 @@ import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import { accentVars } from './lib/color';
 import { playSound, releaseSounds, setSoundConfig } from './lib/sounds';
-import { MAIN_SECTIONS, landingPage, railSections, sectionOf, type RailSection, type SectionId } from './lib/nav';
+import { MAIN_SECTIONS, landingPage, navTarget, railSections, sectionOf, type RailSection, type SectionId } from './lib/nav';
 import type { LangId, Theme } from './lib/types';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { Onboarding } from './features/onboarding/Onboarding';
@@ -201,14 +201,17 @@ function useSectionShortcuts(sections: RailSection[], pick: (s: RailSection) => 
   }, [sections, pick]);
 }
 
-/** The tray menu emits "navigate"; the async listen() may resolve after the component is already gone. */
+/** Rust emits "navigate" (tray, notifications, quick review); the async listen() may resolve after the component is already gone. */
 function useNavigateEvent(nav: (p: Page) => void) {
   useEffect(() => {
     if (!isTauri()) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     import('@tauri-apps/api/event')
-      .then(({ listen }) => listen<string>('navigate', (e) => nav(e.payload)))
+      .then(({ listen }) => listen<unknown>('navigate', (e) => {
+        const page = navTarget(e.payload, PAGES);
+        if (page) nav(page);
+      }))
       .then((un) => { if (cancelled) un(); else unlisten = un; }) // cleanup already ran: unsubscribe right away
       .catch((e) => console.error('Could not listen for navigation events', e));
     return () => { cancelled = true; unlisten?.(); };
