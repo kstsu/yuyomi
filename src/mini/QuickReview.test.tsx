@@ -29,7 +29,7 @@ function open(failing: Record<string, Error> = {}, greeting: HelloData = hello) 
   return screen.findByRole('button', { name: /Show answer/ });
 }
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Quick review keyboard focus', () => {
   it('focuses Show answer when the window opens', async () => {
@@ -104,5 +104,7 @@ describe('Quick review done screen focus', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
     const keepGoing = await screen.findByRole('button', { name: 'Keep going in kotoba' });
     expect(document.activeElement).toBe(keepGoing);
+    const described = (keepGoing.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
+    expect(described).toEqual(['2 cards reviewed', '3 more due in kotoba.']);
   });
 });
