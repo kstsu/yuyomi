@@ -15,7 +15,7 @@ import { useAudioProbe } from '../../components/VoiceCheck';
 import { LineSkeleton, PageHeader } from '../../components/common';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
 import { ArrowRight, SkipForward } from '../../components/icons';
-import { SESSION_CARD_CAP, planCards, sessionReducer, type SessionAction, type SessionState, type SkipReason } from './session';
+import { SESSION_CARD_CAP, STEP_LABEL, planCards, sessionReducer, type SessionAction, type SessionState, type SkipReason } from './session';
 import { rememberSession, recalledSession, sessionKey } from './sessionMemory';
 import { SessionSteps } from './SessionSteps';
 import { SessionSummary } from './SessionSummary';
@@ -60,6 +60,7 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   useEffect(() => { rememberSession(keyAtOpen, session); }, [keyAtOpen, session]);
   useStopAudioOnLeave();
   const { probe } = useAudioProbe();
+  const firstStep = useRef(session.step);
 
   return (
     <section className="session">
@@ -74,8 +75,10 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
         </div>
       )}
       <SessionSteps session={session} />
+      <p className="sr-only" role="status">{session.step === 'summary' ? 'Today\'s session is done' : `Now: ${STEP_LABEL[session.step]}`}</p>
       <AnimatePresence mode="wait" initial={false}>
         <Reveal key={session.step} className="session-step">
+          {session.step !== 'summary' && <StepHeading focusOnShow={session.step !== firstStep.current}>{STEP_LABEL[session.step]}</StepHeading>}
           {session.step === 'cards' ? <CardsStep session={session} dispatch={dispatch} cardView={study.cardView} />
             : session.step === 'listen' ? <ListenStep session={session} dispatch={dispatch} audioOk={probe ? canSpeak(probe) : null} />
               : session.step === 'speak' ? <SpeakStep session={session} dispatch={dispatch} />
@@ -84,6 +87,13 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
       </AnimatePresence>
     </section>
   );
+}
+
+/** Names the step for screen readers. When the step changes, focus moves here, so it is not lost with the old step. */
+function StepHeading({ focusOnShow, children }: { focusOnShow: boolean; children: string }) {
+  const el = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (focusOnShow) el.current?.focus(); }, [focusOnShow]);
+  return <h2 ref={el} tabIndex={-1} className="sr-only">{children}</h2>;
 }
 
 type StepProps = { session: SessionState; dispatch: (a: SessionAction) => void };
@@ -133,7 +143,7 @@ function ListenStep({ session, dispatch, audioOk }: StepProps & { audioOk: boole
   return (
     <div className="card quiz">
       <p className="quiz-meta">Listen, then pick what it means.</p>
-      <PlayButtons item={q.item} autoFocus />
+      <PlayButtons item={q.item} />
       <ChoiceOptions options={q.options} answer={q.item.answer} answered={!!answered} onPick={pickAnswer} />
       <AnimatePresence>
         {answered ? (
