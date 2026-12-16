@@ -80,7 +80,7 @@ export const HADA_ONE_SYLLABLE_NOUN: ReadonlySet<string> = new Set(['일하다',
 /** Glossed "to be ..." but verbs in Korean (늦다 → 늦는다). */
 export const VERBS_GLOSSED_AS_BE: ReadonlySet<string> = new Set([
   '늦다', '틀리다', '모자라다', '잘생기다', '잘하다', '못하다', '감사하다', '실례하다', '긴장하다', '조심하다', '담당하다',
-  '활동하다', '유행하다', '앓다', '그만하다', '잘살다',
+  '활동하다', '유행하다', '앓다', '그만하다', '잘살다', '입원하다', '당황하다', '만족하다', '염려하다', '위치하다',
 ]);
 /** Adjectives whose gloss does not start with "to be". */
 export const ADJECTIVES_GLOSSED_OTHERWISE: ReadonlySet<string> = new Set(['아프다', '싫다', '그립다', '맛없다', '서투르다', '답답하다', '어색하다', '사이좋다']);
@@ -96,6 +96,7 @@ export const NO_WANT: ReadonlySet<string> = new Set([
   '잘못하다', '자라다', '자라나다', '나타나다', '싫어하다', '미워하다', '슬퍼하다', '발생하다', '발달하다', '속하다',
   '관련하다', '의미하다', '상하다', '지다', '찌다', '그치다', '실패하다', '놓치다', '흘리다', '죽이다', '졸다', '떨어뜨리다',
   '부딪치다', '떨다', '통하다', '변하다', '변화하다', '포함하다', '빠지다',
+  '긴장하다', '감사하다', '실례하다', '유행하다', '당황하다', '염려하다', '위치하다',
 ]);
 /** -어지다 verbs ("to become") have no want form, except these, which are things people choose to do. */
 export const WANT_OK_EOJIDA: ReadonlySet<string> = new Set(['헤어지다']);

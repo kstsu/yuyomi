@@ -24,9 +24,12 @@ export function splitMorae(reading: string): string[] {
   return out;
 }
 
-/** The kana of a vocabulary reading, without notes like "(する)" or spaces; null if anything else is left. */
+/**
+ * The kana of a vocabulary reading, without notes like "(する)" or spaces; null if anything else is left.
+ * With several readings ("いく; ゆく") the first one is used: it is the one the list shows and the accent is built for.
+ */
 export function cleanReading(reading: string): string | null {
-  const s = reading.replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '');
+  const s = reading.split(';')[0].replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '');
   return KANA_ONLY.test(s) ? s : null;
 }
 

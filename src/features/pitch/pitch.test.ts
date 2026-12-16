@@ -19,6 +19,7 @@ describe('cleanReading', () => {
   it('drops notes and spaces, and rejects non-kana', () => {
     expect(cleanReading('けっこん (する)')).toBe('けっこん');
     expect(cleanReading('(〜を) とお')).toBe('とお');
+    expect(cleanReading('いく; ゆく')).toBe('いく');
     expect(cleanReading('abc')).toBeNull();
     expect(cleanReading('')).toBeNull();
   });
