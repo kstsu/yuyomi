@@ -53,7 +53,7 @@ pub use other::{capture_selection, idle_secs, local_now, presence, read_clipboar
 #[cfg(windows)]
 mod win {
     use super::{CaptureError, Captured, LocalNow, Presence};
-    use crate::desktop::capture::{self, restorable, vk, CopyOutcome, CopyPhase, CopyPort, SnapshotBudget};
+    use crate::desktop::capture::{self, restorable, vk, CopyOutcome, CopyPhase, CopyPort, SnapshotBudget, Turn};
     use crate::desktop::selection::MAX_READ_UNITS;
     use std::ffi::c_void;
     use std::sync::{Mutex, MutexGuard};
@@ -343,7 +343,7 @@ mod win {
 
     impl CopyPort for WinPort {
         type Saved = Snapshot;
-        type Turn = MutexGuard<'static, u64>;
+        type Guard = MutexGuard<'static, u64>;
         fn sequence(&self) -> u32 {
             clipboard_sequence()
         }
@@ -359,9 +359,9 @@ mod win {
         fn restore(&self, saved: Snapshot) -> bool {
             restore_with_retry(self.owner, saved)
         }
-        fn take_turn(&self) -> Option<Self::Turn> {
+        fn take_turn(&self) -> Turn<Self::Guard> {
             let current = captures();
-            (*current == self.id).then_some(current)
+            if *current == self.id { Turn::Held(current) } else { Turn::Superseded }
         }
     }
 

@@ -152,16 +152,24 @@ pub const COPY_POLL: Duration = Duration::from_millis(10);
 pub const SETTLE: Duration = Duration::from_millis(40);
 const LATE_POLL: Duration = Duration::from_millis(25);
 
+/// The answer to `take_turn`. While a held guard lives, no newer look-up can start, so two look-ups never touch the
+/// clipboard at the same time.
+pub enum Turn<G> {
+    Held(G),
+    /// A newer look-up has taken over, and its own snapshot now protects the clipboard.
+    Superseded,
+}
+
 pub trait CopyPort {
     type Saved;
-    type Turn;
+    type Guard;
     fn sequence(&self) -> u32;
     fn elapsed(&self) -> Duration;
     fn pause(&self, d: Duration);
     fn read_text(&self) -> Result<Option<String>, CaptureError>;
     /// Puts the saved clipboard back, with retries. False when it was not fully put back.
     fn restore(&self, saved: Self::Saved) -> bool;
-    fn take_turn(&self) -> Option<Self::Turn>;
+    fn take_turn(&self) -> Turn<Self::Guard>;
 }
 
 pub fn finish_copy<P: CopyPort>(port: &P, saved: P::Saved) -> Captured {
@@ -197,12 +205,12 @@ pub enum CopyOutcome<S> {
 /// restore after it, runs inside a turn from `take_turn`.
 pub fn await_copy<P: CopyPort>(port: &P, before: u32, saved: P::Saved, phase: CopyPhase) -> CopyOutcome<P::Saved> {
     loop {
-        let _turn = match phase {
+        let _guard = match phase {
             CopyPhase::Waiting => None,
             CopyPhase::Grace => {
                 port.pause(LATE_POLL);
-                let Some(turn) = port.take_turn() else { return CopyOutcome::NoCopy(saved) };
-                Some(turn)
+                let Turn::Held(guard) = port.take_turn() else { return CopyOutcome::NoCopy(saved) };
+                Some(guard)
             }
         };
         match (copy_wait(port.sequence() != before, port.elapsed()), phase) {
@@ -398,7 +406,7 @@ mod tests {
 
     impl CopyPort for Fake {
         type Saved = &'static str;
-        type Turn = HeldTurn;
+        type Guard = HeldTurn;
         fn sequence(&self) -> u32 {
             u32::from(self.copied())
         }
@@ -418,12 +426,12 @@ mod tests {
             self.held_during.borrow_mut().push(("restore", self.turn_held.get()));
             self.restore_ok
         }
-        fn take_turn(&self) -> Option<HeldTurn> {
+        fn take_turn(&self) -> Turn<HeldTurn> {
             if self.superseded {
-                return None;
+                return Turn::Superseded;
             }
             self.turn_held.set(true);
-            Some(HeldTurn(Rc::clone(&self.turn_held)))
+            Turn::Held(HeldTurn(Rc::clone(&self.turn_held)))
         }
     }
 
