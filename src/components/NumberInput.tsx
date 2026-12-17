@@ -9,7 +9,6 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'min
   onCommit: (value: number) => void;
 };
 
-/** How long typing must pause before a value in range is saved ("2" on the way to "20" is not saved on its own). */
 const SETTLE_MS = 400;
 
 /**
@@ -24,7 +23,6 @@ export function NumberInput({ value, min, max, onCommit, onKeyDown, ...rest }: P
   const latest = useRef({ value, onCommit });
   useEffect(() => { latest.current = { value, onCommit }; });
   const cancelTimer = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; pending.current = null; };
-  // Leaving the page within the pause must not lose the typed value.
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
     const n = pending.current;

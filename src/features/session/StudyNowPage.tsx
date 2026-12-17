@@ -51,7 +51,6 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   const [keyAtOpen] = useState(() => sessionKey(lang.id, dayKey()));
   const [session, dispatch] = useReducer(sessionReducer, null, (): SessionState => {
     const saved = recalledSession(keyAtOpen);
-    // "Study a little more" is a round of cards only, as the button promises, unless listening or speaking still waits on setup.
     if (!saved || saved.step === 'summary') return newSession(lang, progress, state.settings, { study, cardsOnly: !!saved && wantsCardsOnlyRound(saved) });
     if (saved.step !== 'cards') return saved;
     const q = buildQueue(study.decks, 'all', progress, state.settings.level, state.settings.newPerDay);
@@ -90,7 +89,6 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   );
 }
 
-/** Names the step for screen readers. When the step changes, focus moves here, so it is not lost with the old step. */
 function StepHeading({ focusOnShow, children }: { focusOnShow: boolean; children: string }) {
   const el = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (focusOnShow) el.current?.focus(); }, [focusOnShow]);

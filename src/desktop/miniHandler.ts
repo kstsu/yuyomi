@@ -31,7 +31,6 @@ export interface MainContext {
 
 const sourceOf = (ctx: MainContext): StudySource => ctx.study ?? { decks: ctx.lang.decks, cardView: ctx.lang.cardView };
 
-/** Look-up only offers built-in cards, so an add must name one of them. Null: the check could not be made. */
 function isBuiltInCard(ctx: MainContext, lang: LangId, id: string): boolean | null {
   if (lang === ctx.lang.id) return ctx.lang.cardView(id) !== null;
   const c = ctx.otherLangCard;
@@ -39,7 +38,6 @@ function isBuiltInCard(ctx: MainContext, lang: LangId, id: string): boolean | nu
 }
 
 const toIntervals = (r: Record<number, string>): Intervals => ({ 1: r[1] ?? '', 2: r[2] ?? '', 3: r[3] ?? '', 4: r[4] ?? '' });
-/** The reply to `req`: its data must be the shape DataFor gives that request kind. */
 const ok = <K extends MiniRequestKind>(req: { id: string; kind: K }, data: DataFor[K]): MiniResponse => ({ id: req.id, ok: true, data });
 const fail = (id: string, error: string): MiniResponse => ({ id, ok: false, error });
 

@@ -1,7 +1,3 @@
-/**
- * Tiny runtime checks shared by the main app and the mini window. Keep this file free of imports (types only), so
- * the mini window bundle stays small.
- */
 import type { LangId } from './types';
 
 /** A plain object (not null, not an array). */

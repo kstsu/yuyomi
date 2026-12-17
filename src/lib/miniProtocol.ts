@@ -119,7 +119,6 @@ function isMiniCard(v: unknown): v is MiniCard {
 
 type DataCheck = (d: Record<string, unknown>) => boolean;
 
-/** One check per request kind; a kind without an entry, or an entry for no kind, does not compile. */
 const DATA_CHECKS: { [K in MiniRequestKind]: DataCheck } = {
   settings: (d) => isLang(d.lang) && isStr(d.ttsLocale, 16) && isMiniSettings(d.settings),
   hello: (d) => isLang(d.lang) && isStr(d.ttsLocale, 16) && isMiniSettings(d.settings) && Array.isArray(d.due)

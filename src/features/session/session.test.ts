@@ -216,7 +216,6 @@ describe('an extra round', () => {
   });
 });
 
-/** A finished session, as the page remembers it. */
 const finished = (over: Partial<SessionState> = {}): SessionState => ({ ...createSession(inputs({ due: [], newCards: [] })), step: 'summary', skipped: {}, ...over });
 
 describe('what comes after a finished session', () => {

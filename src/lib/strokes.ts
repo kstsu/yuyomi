@@ -285,12 +285,6 @@ function measure(reverse: boolean): StrokeMetrics {
   };
 }
 
-/**
- * Procrustes comparison: center both strokes, scale each to unit RMS radius (the same as a unit sum of squares
- * up to a factor of N), rotate the drawn one onto the model (the best-fit 2D rotation has a closed form), and
- * return the RMS gap per point that is left plus the rotation. Nothing is scaled explicitly: the value comes from
- * the correlation of the two centered strokes.
- */
 function procrustes(cax: number, cay: number, cbx: number, cby: number, at: (i: number) => number): { shape: number; angle: number } {
   let ra = 0, rb = 0, dot = 0, cross = 0;
   for (let i = 0; i < N; i++) {
@@ -300,8 +294,6 @@ function procrustes(cax: number, cay: number, cbx: number, cby: number, at: (i: 
     dot += px * qx + py * qy; cross += qx * py - qy * px;
   }
   if (ra === 0 || rb === 0) return { shape: ra === rb ? 0 : 2, angle: 0 };
-  // With both strokes at unit RMS radius, the mean squared gap left after the best rotation is 2 - 2·|correlation|,
-  // so its square root is the RMS gap. (At unit sum of squares, the same number is the plain distance between them.)
   const corr = Math.hypot(dot, cross) / Math.sqrt(ra * rb);
   return { shape: Math.sqrt(Math.max(0, 2 - 2 * corr)), angle: Math.abs(Math.atan2(cross, dot)) * (180 / Math.PI) };
 }

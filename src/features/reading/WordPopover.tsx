@@ -56,7 +56,6 @@ export function WordPopover({ anchor, heading, onClose, children }: {
     update();
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
-    // The panel grows or shrinks when its content changes (a slower lookup, a longer meaning): place it again.
     const sizeWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
     sizeWatch?.observe(el);
     return () => { sizeWatch?.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };

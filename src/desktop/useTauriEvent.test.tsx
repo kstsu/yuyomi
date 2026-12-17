@@ -9,7 +9,6 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: tauri.listen }));
 
 import { useTauriEvent } from './useTauriEvent';
 
-/** Stands in for Tauri's event bus: tracks which listeners are active, and can deliver a payload to them. */
 function fakeBus() {
   const active = new Set<(e: { payload: unknown }) => void>();
   tauri.listen.mockImplementation(async (_name: string, handler: (e: { payload: unknown }) => void) => {

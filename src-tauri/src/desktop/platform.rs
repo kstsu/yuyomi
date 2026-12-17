@@ -335,11 +335,9 @@ mod win {
         CAPTURES.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// The real clipboard and clock behind the copy wait.
     struct WinPort {
         owner: HWND,
         sent_at: Instant,
-        /// This look-up's number in CAPTURES.
         id: u64,
     }
 

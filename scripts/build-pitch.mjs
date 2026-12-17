@@ -22,9 +22,7 @@ const moraCount = (kana) => [...kana].filter((c) => !/[ぁぃぅぇぉゃゅょ�
 const SKIP = /[～〜~/／]/;
 
 // Vocab key: written form + katakana reading, after dropping "(する)" style notes.
-// A word can list several writings and readings ("いく; ゆく"). The list shows the first reading, so that one is tried
-// first; a later reading is only a fallback and only counts when it has as many morae (the accent must still fit).
-const candidates = new Map(); // vocab id -> keys to try, in order
+const candidates = new Map();
 const wanted = new Set();
 for (const v of vocab) {
   if (SKIP.test(v.w) || SKIP.test(v.r)) continue;

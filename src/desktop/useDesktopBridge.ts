@@ -83,7 +83,6 @@ function loadOwnDecks(ctx: MainContext): Promise<void> {
   return decks?.some((d) => d.enabled) ? ensureDecks(ctx.lang.id) : Promise.resolve();
 }
 
-/** An add from look-up for the language that is not active is checked against that language's lists, read only then. */
 function checkOtherLangCard(req: MiniRequest, active: LangId): Promise<MainContext['otherLangCard']> {
   if (req.kind !== 'add' || req.lang === active) return Promise.resolve(undefined);
   const { lang, cardId } = req;
