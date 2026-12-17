@@ -69,7 +69,11 @@ describe('useTheme once loaded', () => {
     set('dark');
     rerender();
     expect(html.classList.contains('theme-morph')).toBe(true);
-    act(() => { vi.advanceTimersByTime(600); });
+    const blendMs = parseFloat(html.style.getPropertyValue('--theme-morph-duration'));
+    expect(blendMs).toBeGreaterThan(0);
+    act(() => { vi.advanceTimersByTime(blendMs); });
+    expect(html.classList.contains('theme-morph')).toBe(true);
+    act(() => { vi.advanceTimersByTime(100); });
     expect(html.classList.contains('theme-morph')).toBe(false);
   });
 });

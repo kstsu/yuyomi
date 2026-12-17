@@ -39,6 +39,7 @@ function useThemeMorph() {
   const morph = useCallback(() => {
     if (!ready.current) return;
     const root = document.documentElement;
+    root.style.setProperty('--theme-morph-duration', `${THEME_MORPH_MS}ms`);
     root.classList.add('theme-morph');
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => root.classList.remove('theme-morph'), THEME_MORPH_MS + 50);
