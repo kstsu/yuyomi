@@ -26,10 +26,8 @@ const SHOW_FALLBACK: Duration = Duration::from_millis(1500);
 /// Longest wait for a closing window to be gone before a new one is opened.
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
 const CLOSE_POLL: Duration = Duration::from_millis(20);
-/// The event the main window reads mini window requests from (MINI_REQUEST in src/lib/miniProtocol.ts).
 const REQUEST_EVENT: &str = "mini:request";
 const REQUEST_KINDS: [&str; 5] = ["hello", "settings", "rate", "add", "has"];
-/// Far above the largest real request (a "has" with 20 card ids is under 1 KB).
 const MAX_REQUEST_BYTES: usize = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -360,7 +358,6 @@ pub fn mini_close(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-/// A request of a known kind and a sane size. The main window still checks every field (parseMiniRequest).
 fn relayable(request: &serde_json::Value) -> bool {
     let known = request.get("kind").and_then(|k| k.as_str()).is_some_and(|k| REQUEST_KINDS.contains(&k));
     known && serde_json::to_string(request).is_ok_and(|s| s.len() <= MAX_REQUEST_BYTES)
@@ -377,7 +374,6 @@ pub fn mini_send(app: AppHandle, window: WebviewWindow, request: serde_json::Val
     app.emit_to("main", REQUEST_EVENT, request).map_err(|e| e.to_string())
 }
 
-/// The main-window pages the mini window may open.
 fn allowed_page(page: &str) -> bool {
     matches!(page, "flashcards" | "vocab" | "dashboard" | "settings")
 }

@@ -1,8 +1,4 @@
-/**
- * Whether a card is one of the built-in cards of a language that is not active in the main window, read from the
- * same word and kanji lists look-up uses (src/mini/LookupView.tsx). The lists are fetched as plain files and
- * parsed for each check, so nothing stays in memory afterwards (an import would keep them until the window reloads).
- */
+/** The lists are fetched and parsed for each check, not imported, so nothing stays in memory afterwards: an import would keep them until the window reloads. */
 import type { LangId } from '../lib/types';
 import { kanjiCardId, vocabCardId } from '../languages/cardIds';
 import jaVocabUrl from '../data/ja/vocab.json?url';

@@ -187,11 +187,9 @@ pub struct Desktop {
     started_at: i64,
 }
 
-/// Held while a look-up captures the selection. Dropping it (also when the capture panics) allows the next look-up.
 struct LookupBusy(Arc<AtomicBool>);
 
 impl LookupBusy {
-    /// None when a look-up is already running.
     fn acquire(flag: &Arc<AtomicBool>) -> Option<Self> {
         (!flag.swap(true, Ordering::SeqCst)).then(|| Self(Arc::clone(flag)))
     }
@@ -446,7 +444,6 @@ fn apply_config(inner: &mut Inner, config: DesktopConfig) {
     inner.reminder_check_soon = true;
 }
 
-/// Earliest first, then cut: the cap must drop the latest times, whatever order they arrived in.
 fn sort_and_cap(due_at: &mut Vec<i64>) {
     due_at.sort_unstable();
     due_at.truncate(MAX_DUE_TIMES);
@@ -780,7 +777,6 @@ mod tests {
         let first = LookupBusy::acquire(&flag);
         assert!(first.is_some());
         assert!(LookupBusy::acquire(&flag).is_none());
-        // A refused try must not free the flag for a third one.
         assert!(LookupBusy::acquire(&flag).is_none());
         drop(first);
         assert!(LookupBusy::acquire(&flag).is_some());

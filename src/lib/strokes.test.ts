@@ -229,8 +229,6 @@ describe('every bundled stroke (all kana, 16 kanji, all Hangul)', () => {
 });
 
 describe('held-out kanji (not used to tune the tolerances)', () => {
-  // The tolerances were tuned on all kana, all Hangul and the 16 kanji of the block above. Every other bundled kanji
-  // is new to them, and the seeds differ from every seed used above.
   const TUNED = new Set([...'日人水口九十木手力目山川女子金雨']);
   const held = Object.keys(JA_STROKES).filter((c) => /[一-鿿]/.test(c) && !TUNED.has(c));
   const strokes = allStrokes(held);
@@ -301,7 +299,7 @@ describe('performance', () => {
       slowest = Math.max(slowest, performance.now() - t);
     }
     const total = performance.now() - t0;
-    expect(total).toBeLessThan(400); // about 0.16 ms each on average; the limit is 1 ms each, so a busy machine running the whole suite in parallel has headroom
+    expect(total).toBeLessThan(400);
     expect(slowest).toBeLessThan(16); // never a whole frame for one stroke
   });
 });

@@ -16,5 +16,13 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
+  {
+    files: ['src/lib/guards.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        patterns: [{ group: ['*'], allowTypeImports: true, message: 'guards.ts is shared with the mini window: type imports only, so that bundle stays small.' }],
+      }],
+    },
+  },
   { files: ['*.config.{js,ts}'], languageOptions: { globals: { ...globals.node } } },
 );

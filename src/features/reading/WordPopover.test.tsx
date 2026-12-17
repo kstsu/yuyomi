@@ -18,11 +18,11 @@ describe('WordPopover', () => {
 
     const { unmount } = render(<WordPopover anchor={anchor} heading="猫" onClose={() => {}}>meaning</WordPopover>);
     const dialog = screen.getByRole('dialog', { hidden: true });
-    expect(dialog.style.top).toBe('526px'); // below the word
+    expect(dialog.style.top).toBe('526px');
 
-    height = 300; // a longer meaning no longer fits below
+    height = 300;
     act(() => notify());
-    expect(dialog.style.top).toBe('194px'); // above the word
+    expect(dialog.style.top).toBe('194px');
 
     unmount();
     expect(disconnect).toHaveBeenCalled();

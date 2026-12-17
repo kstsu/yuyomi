@@ -11,8 +11,6 @@ use std::sync::LazyLock;
 const MAX_CANDIDATES: usize = 40;
 const MAX_DEPTH: usize = 4;
 
-// Word classes a form can have. A rule applies when the current form may be one of its `may` classes, and the
-// result gets its `result` class. The selected text itself may be anything.
 const V1: u16 = 1; // ichidan verb (食べる)
 const V5: u16 = 2; // godan verb (書く)
 const VK: u16 = 4; // 来る
@@ -24,22 +22,16 @@ const STEM: u16 = 128; // noun, na-adjective or stem: nothing further to undo
 const ANY: u16 = u16::MAX;
 
 struct Rule {
-    /// Inflected ending.
     from: String,
-    /// What replaces it.
     to: &'static str,
-    /// Classes the current form may have for the rule to apply.
     may: u16,
-    /// Class of the result.
     result: u16,
 }
 
-/// Columns of a godan row: the dictionary ending, then the a, i, e and o kana.
 #[derive(Clone, Copy)]
 enum Column { U, A, I, E, O }
 use Column::{A, E, I, O, U};
 
-/// The kana of each godan verb ending in the u, a, i, e and o columns (う takes わ in the a column).
 const GODAN_ROWS: [[&str; 5]; 9] = [
     ["う", "わ", "い", "え", "お"],
     ["く", "か", "き", "け", "こ"],
@@ -53,15 +45,11 @@ const GODAN_ROWS: [[&str; 5]; 9] = [
 ];
 
 enum Entry {
-    /// One rule: inflected ending, replacement, may apply to, result class.
     Fixed(&'static str, &'static str, u16, u16),
-    /// A godan family: for every row of GODAN_ROWS, the kana in `Column` plus the suffix goes back to the
-    /// dictionary ending, giving a godan verb.
     Godan(Column, &'static str, u16),
 }
 use Entry::{Fixed, Godan};
 
-/// Rules in the order they are tried, which is the order their candidates come out in.
 const JA_TABLE: &[Entry] = &[
     // polite
     Fixed("ませんでした", "ます", ANY, MASU),
@@ -129,10 +117,8 @@ const JA_TABLE: &[Entry] = &[
     Fixed("よう", "る", ANY, V1),
     Godan(O, "う", ANY),
     Fixed("しよう", "する", ANY, VS),
-    // たら / だら: back to the past form
     Fixed("たら", "た", ANY, ANY),
     Fixed("だら", "だ", ANY, ANY),
-    // imperative
     Fixed("ろ", "る", ANY, V1),
     Fixed("しろ", "する", ANY, VS),
     Godan(E, "", ANY),
@@ -165,7 +151,6 @@ static JA_RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
             Godan(column, suffix, may) => {
                 for row in GODAN_ROWS {
                     let (from, to) = (format!("{}{suffix}", row[column as usize]), row[U as usize]);
-                    // The ichidan rule before the family already covers れば and られる.
                     if !rules.iter().any(|r| r.from == from && r.to == to) {
                         rules.push(Rule { from, to, may, result: V5 });
                     }
@@ -291,13 +276,10 @@ fn with_last(stem: &str, f: impl Fn(Syl) -> Option<Syl>) -> Option<String> {
     Some(chars.into_iter().collect())
 }
 
-// Which endings a stem was found before; they decide which dropped final consonant is worth guessing.
 const DROP_L: u8 = 1; // ㄹ vanishes before ㄴ, ㅂ, ㅅ and the ㄹ adnominal: 사는, 삽니다, 사세요
 const DROP_S: u8 = 2; // ㅅ vanishes before 으 and 아/어: 지으면
 const DROP_H: u8 = 4; // ㅎ vanishes before ㄴ, ㄹ, 면, 니까: 파란, 파라면
 
-/// Ending strings, longest first, with the dropped final consonants worth guessing before them; what remains is a
-/// verb stem or a noun.
 const KO_ENDINGS: &[(&str, u8)] = &[
     ("었습니다", 0), ("았습니다", 0), ("였습니다", 0), ("겠습니다", 0), ("었어요", 0), ("았어요", 0), ("였어요", 0), ("습니까", 0),
     ("습니다", 0), ("으세요", DROP_S), ("으면서", DROP_S), ("으니까", DROP_S), ("었어", 0), ("았어", 0), ("였어", 0), ("었다", 0),
@@ -426,7 +408,6 @@ fn ko_stems(word: &str) -> Vec<String> {
         }
     }
     // Stems whose final consonant disappears before the ending: ㄹ (사는 → 살), ㅅ (지으면 → 짓), ㅎ (파란 → 파랗).
-    // Last, and only for the endings that cause it, since they are guesses on top of every stem.
     let mut guesses: Vec<String> = Vec::new();
     for (flag, fin) in [(DROP_L, T_L), (DROP_S, T_S), (DROP_H, T_H)] {
         for (stem, tag) in &out {
@@ -544,7 +525,6 @@ mod tests {
             assert!(c.chars().count() >= 2 || c.chars().any(is_kanji), "{c}");
         }
         let repeated = "ませんでした".repeat(4);
-        // The first rule that matches comes first; the input itself is never a candidate.
         let c = japanese(&repeated);
         assert_eq!(c.first().map(String::as_str), Some("ませんでしたませんでしたませんでしたます"));
         assert!(!has(&c, &repeated));
@@ -744,7 +724,6 @@ mod tests {
             Fixed(..) => (f + 1, g),
             Godan(..) => (f, g + 1),
         });
-        // れば→る and られる→る come from the ichidan rows; any other skip would silently drop a godan row.
         assert_eq!(JA_RULES.len(), fixed + godan * GODAN_ROWS.len() - 2);
         for (from, to) in [("れば", "る"), ("られる", "る")] {
             assert_eq!(JA_RULES.iter().filter(|r| r.from == from && r.to == to).count(), 1, "{from}→{to}");

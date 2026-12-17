@@ -346,8 +346,6 @@ fn unpack<R: Read + Seek, W: Write>(
 }
 
 /// Copies at most `limit` bytes; more than that (whatever the zip header claimed) is an error. Checks the deadline.
-/// Data that fails to read because it is broken (see `read_failure`) is reported as damaged; a failed write is a
-/// `TempWrite` error.
 pub fn copy_limited<R: Read, W: Write>(r: &mut R, w: &mut W, limit: u64, deadline: Instant) -> Result<u64, ImportError> {
     let mut buf = vec![0u8; 64 * 1024];
     let mut total: u64 = 0;

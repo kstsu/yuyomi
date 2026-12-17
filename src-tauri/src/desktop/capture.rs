@@ -150,30 +150,28 @@ pub fn restorable(format: u32) -> bool {
 /// Poll interval while waiting for the copy, and the time the source app gets to write its other formats.
 pub const COPY_POLL: Duration = Duration::from_millis(10);
 pub const SETTLE: Duration = Duration::from_millis(40);
-/// Poll interval while watching for a late copy, after look-up has shown its result.
 const LATE_POLL: Duration = Duration::from_millis(25);
 
-/// What the copy wait needs from the clipboard and the clock, so the wait can be tested with a fake.
+/// The answer to `take_turn`. While a held guard lives, no newer look-up can start, so two look-ups never touch the
+/// clipboard at the same time.
+pub enum Turn<G> {
+    Held(G),
+    /// A newer look-up has taken over, and its own snapshot now protects the clipboard.
+    Superseded,
+}
+
 pub trait CopyPort {
-    /// What was saved from the user's clipboard, to put back.
     type Saved;
-    /// Keeps a newer look-up from starting while held.
-    type Turn;
-    /// The clipboard's change counter.
+    type Guard;
     fn sequence(&self) -> u32;
-    /// Time since the copy keys were sent.
     fn elapsed(&self) -> Duration;
     fn pause(&self, d: Duration);
-    /// The text on the clipboard now.
     fn read_text(&self) -> Result<Option<String>, CaptureError>;
     /// Puts the saved clipboard back, with retries. False when it was not fully put back.
     fn restore(&self, saved: Self::Saved) -> bool;
-    /// None when a newer look-up has taken over, whose own snapshot now protects the clipboard. Otherwise a turn:
-    /// while it is held no newer look-up can start, so the two never touch the clipboard at the same time.
-    fn take_turn(&self) -> Option<Self::Turn>;
+    fn take_turn(&self) -> Turn<Self::Guard>;
 }
 
-/// Reads the copied text, then puts the user's clipboard back.
 pub fn finish_copy<P: CopyPort>(port: &P, saved: P::Saved) -> Captured {
     // The source app may still be writing its other formats.
     port.pause(SETTLE);
@@ -185,7 +183,6 @@ pub fn finish_copy<P: CopyPort>(port: &P, saved: P::Saved) -> Captured {
     Captured { text, from_terminal: false, restore_failed: !restored }
 }
 
-/// Which part of the wait a look-up is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyPhase {
     /// Right after the copy keys: stops at COPY_TIMEOUT, so look-up can report that nothing was selected.
@@ -195,7 +192,6 @@ pub enum CopyPhase {
     Grace,
 }
 
-/// How waiting for the copy ended.
 #[derive(Debug, PartialEq, Eq)]
 pub enum CopyOutcome<S> {
     /// The clipboard changed: its text was read and the user's clipboard put back (or not: see `restore_failed`).
@@ -209,12 +205,12 @@ pub enum CopyOutcome<S> {
 /// restore after it, runs inside a turn from `take_turn`.
 pub fn await_copy<P: CopyPort>(port: &P, before: u32, saved: P::Saved, phase: CopyPhase) -> CopyOutcome<P::Saved> {
     loop {
-        let _turn = match phase {
+        let _guard = match phase {
             CopyPhase::Waiting => None,
             CopyPhase::Grace => {
                 port.pause(LATE_POLL);
-                let Some(turn) = port.take_turn() else { return CopyOutcome::NoCopy(saved) };
-                Some(turn)
+                let Turn::Held(guard) = port.take_turn() else { return CopyOutcome::NoCopy(saved) };
+                Some(guard)
             }
         };
         match (copy_wait(port.sequence() != before, port.elapsed()), phase) {
@@ -365,23 +361,18 @@ mod tests {
         }
     }
 
-    /// A clipboard whose clock only moves when the code under test pauses.
     struct Fake {
         now: Cell<Duration>,
-        /// The copy lands once this much time has passed (None: never).
         copy_at: Option<Duration>,
         text: Result<Option<String>, CaptureError>,
         restore_ok: bool,
-        /// A newer look-up has taken over.
         superseded: bool,
         reads: Cell<u32>,
         restored: RefCell<Vec<&'static str>>,
-        /// True while a turn is held; each clipboard read and restore records it.
         turn_held: Rc<Cell<bool>>,
         held_during: RefCell<Vec<(&'static str, bool)>>,
     }
 
-    /// Releases the fake's turn when dropped, as the real `CAPTURES` guard unlocks.
     struct HeldTurn(Rc<Cell<bool>>);
     impl Drop for HeldTurn {
         fn drop(&mut self) {
@@ -403,7 +394,6 @@ mod tests {
                 held_during: RefCell::default(),
             }
         }
-        /// At the start of the grace period, when look-up has just reported a time-out.
         fn in_grace(copy_at: Option<Duration>) -> Self {
             let port = Self::new(copy_at);
             port.now.set(COPY_TIMEOUT);
@@ -416,7 +406,7 @@ mod tests {
 
     impl CopyPort for Fake {
         type Saved = &'static str;
-        type Turn = HeldTurn;
+        type Guard = HeldTurn;
         fn sequence(&self) -> u32 {
             u32::from(self.copied())
         }
@@ -436,12 +426,12 @@ mod tests {
             self.held_during.borrow_mut().push(("restore", self.turn_held.get()));
             self.restore_ok
         }
-        fn take_turn(&self) -> Option<HeldTurn> {
+        fn take_turn(&self) -> Turn<HeldTurn> {
             if self.superseded {
-                return None;
+                return Turn::Superseded;
             }
             self.turn_held.set(true);
-            Some(HeldTurn(Rc::clone(&self.turn_held)))
+            Turn::Held(HeldTurn(Rc::clone(&self.turn_held)))
         }
     }
 
@@ -493,7 +483,6 @@ mod tests {
         let out = await_copy(&port, 0, "mine", CopyPhase::Grace);
         assert_eq!(out, CopyOutcome::Done(Captured::plain(Ok(Some("食べる".into())))));
         assert_eq!(*port.restored.borrow(), ["mine"]);
-        // The turn covers the read and the restore, so a newer look-up cannot snapshot a half-restored clipboard.
         assert_eq!(*port.held_during.borrow(), [("read", true), ("restore", true)]);
         assert!(!port.turn_held.get(), "the turn is released once the copy is finished");
     }

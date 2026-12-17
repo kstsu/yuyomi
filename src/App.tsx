@@ -3,6 +3,7 @@ import { WarningCircle, IconContext } from './components/icons';
 import { AppProvider, useApp, useLang, updateLangProgress } from './lib/store';
 import { LANGUAGES, loadNativeAudio } from './languages';
 import { setAudioContext } from './lib/tts';
+import { useStopAudioOnPageChange } from './lib/useStopAudioOnPageChange';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import { playSound, releaseSounds, setSoundConfig } from './lib/sounds';
@@ -111,6 +112,7 @@ function Loaded({ onSearch, searchFailed, onDismissSearchFailed }: { onSearch: (
   useReleaseWhenHidden();
   useDesktopBridge();
   useMilestoneRecorder();
+  useStopAudioOnPageChange(lang.id, page);
   const [audioErr, setAudioErr] = useState<string | null>(null);
   useEffect(() => {
     const on = (e: Event) => setAudioErr((e as CustomEvent<string>).detail);

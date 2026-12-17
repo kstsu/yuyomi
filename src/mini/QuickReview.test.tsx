@@ -111,7 +111,6 @@ describe('Quick review done screen focus', () => {
 
 type Body = { kind: string; grade?: number };
 
-/** Opens the review with a main window whose answer to each request kind is decided by the test. */
 async function openWith(answer: (body: Body) => Promise<unknown>) {
   const request = vi.fn(answer);
   const requester = { request, dispose: vi.fn() } as unknown as Requester;
@@ -185,7 +184,6 @@ describe('Quick review rating problems', () => {
   });
 
   it('says the rating may not be saved when the main window stays silent', async () => {
-    // Each clock read jumps 5 s so the wait for the main window gives up at once instead of polling for real seconds.
     let t = 0;
     const now = vi.spyOn(Date, 'now').mockImplementation(() => (t += 5000));
     let silent = false;

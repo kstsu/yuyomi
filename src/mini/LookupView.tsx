@@ -57,7 +57,6 @@ export function LookupView({ mode, connect }: { mode: MiniMode; connect: () => P
       </div>
     );
   }
-  // Keyed by the looked-up word, so a new look-up in an open window starts from fresh results and link state.
   return <Results key={`${mode.lang}:${mode.text}`} mode={mode} lang={mode.lang} connect={connect} />;
 }
 
@@ -67,7 +66,6 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
   const [adds, setAdds] = useState<Record<string, AddState>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const requester = useRef<Requester | null>(null);
-  // Adding needs the link to the main window: the button waits for it (or for the attempt to fail, then it says so).
   const [link, setLink] = useState<'connecting' | 'ready' | 'failed'>('connecting');
 
   useEffect(() => {
@@ -78,7 +76,6 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
         const found = lookUp(buildDictionary(lang, vocab, kanji), mode.text, mode.candidates);
         setEntries(found);
         if (found.length === 0) return;
-        // Ask the main window for the audio settings and which of these are already flashcards. Optional.
         return connect().then(async (r) => {
           requester.current = r;
           if (!cancelled) setLink('ready');
