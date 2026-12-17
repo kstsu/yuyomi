@@ -1,3 +1,4 @@
+/** The lists are fetched and parsed for each check, not imported, so nothing stays in memory afterwards: an import would keep them until the window reloads. */
 import type { LangId } from '../lib/types';
 import { kanjiCardId, vocabCardId } from '../languages/cardIds';
 import jaVocabUrl from '../data/ja/vocab.json?url';
