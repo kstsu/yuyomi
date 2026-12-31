@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/kotoba-logo-dark.svg">
-    <img src="docs/assets/kotoba-logo.svg" width="104" height="104" alt="kotoba logo: a lowercase k with a seal-red stamp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/yuyomi-logo-dark.svg">
+    <img src="docs/assets/yuyomi-logo.svg" width="104" height="104" alt="yuyomi logo: a sitting cat with its tail curled around it">
   </picture>
 </p>
 
-<h1 align="center">kotoba</h1>
+<h1 align="center">yuyomi</h1>
 
 <p align="center">
   <strong>Learn Japanese and Korean from zero, on your own PC.</strong><br>
@@ -28,11 +28,14 @@
 
 ---
 
-kotoba (言葉) is Japanese for "word". The app is for complete beginners in **Japanese** or **Korean**. It runs offline,
+yuyomi is a made-up name: "easy reading" in Japanese (裕 + 読み), while in Korean 유요미 sounds like a cute nickname,
+as in 귀요미 ("cutie").
+
+The app is for complete beginners in **Japanese** or **Korean**. It runs offline,
 needs no account and keeps your progress on your PC. One button on the Today page runs a daily session of about 15 minutes:
 the reviews that are due, a few new words, one listening question and one sentence to say out loud.
 
-## Why kotoba
+## Why yuyomi
 
 - **It starts at zero.** Hiragana, katakana and Hangul come first, with stroke order you draw and the app checks.
 - **It remembers for you.** FSRS spaced repetition decides what to review and when.
@@ -86,7 +89,7 @@ the reviews that are due, a few new words, one listening question and one senten
 
 ## Install
 
-kotoba has no installer yet. For now, [build it from source](#build-from-source).
+yuyomi has no installer yet. For now, [build it from source](#build-from-source).
 
 ## Build from source
 
@@ -118,7 +121,7 @@ npm run lint    # ESLint (typescript-eslint + react-hooks)
 npm run data    # re-download and regenerate src/data/*/ from the upstream sources (needs internet)
 ```
 
-## Using kotoba
+## Using yuyomi
 
 ### Getting around
 
@@ -142,7 +145,7 @@ Keyboard: `Ctrl+1` to `Ctrl+7` open the seven sections, the arrow keys move betw
 
 ### Desktop extras
 
-These work while kotoba runs, including when it is closed to the system tray. Settings > Desktop turns each one on or
+These work while yuyomi runs, including when it is closed to the system tray. Settings > Desktop turns each one on or
 off and changes the keys; the keys are re-registered at once, and keys Windows refuses (another app holds them) are
 reported next to the field.
 
@@ -153,27 +156,27 @@ reported next to the field.
 
 The tray menu has **Quick review** and **Look up clipboard** (looks up what is already copied, without copying anything).
 
-How look up reads the selection: on the key press only, kotoba saves the clipboard, sends `Ctrl+C` to the active app, waits
+How look up reads the selection: on the key press only, yuyomi saves the clipboard, sends `Ctrl+C` to the active app, waits
 up to 600 ms for the copy, reads at most 64 characters of text, and puts the saved clipboard back (marked so it is not added
-to clipboard history a second time). If the copy arrives later than that (Remote Desktop, a busy browser), kotoba keeps the
+to clipboard history a second time). If the copy arrives later than that (Remote Desktop, a busy browser), yuyomi keeps the
 saved clipboard 3 more seconds, puts it back when the copy lands and shows the late selection. If the clipboard cannot be
 put back, the look up window says so. The text is shown as plain text, never saved and never logged. If the clipboard holds
 something it cannot keep safely (over 8 MB, or only formats that cannot be copied back), it does not copy at all and asks
 you to use Look up clipboard instead.
 
 In a terminal (Windows Terminal, Command Prompt, PowerShell, Git Bash, ConEmu, PuTTY, WezTerm) `Ctrl+C` stops the running
-program, so kotoba sends no keys there and looks up what is already on the clipboard: copy the word first, then press
+program, so yuyomi sends no keys there and looks up what is already on the clipboard: copy the word first, then press
 the keys.
 
 **Gentle nudges** (off by default) send a notification when cards are due and you are at your computer: at most 3 a day, at
 least 90 minutes apart, never in quiet hours (22:00 to 08:00), never while you present or use an app full screen, and not
-while kotoba itself is in front. Clicking one opens quick review. They are off by default because a notification nobody
+while yuyomi itself is in front. Clicking one opens quick review. They are off by default because a notification nobody
 asked for is not gentle; the daily reminder (on by default) already covers "you have not studied today", and the two share
 one clock so you never get both within the nudge gap. Nudges and the daily reminder are scheduled in Rust with one timer
 that wakes every 5 minutes at most (or exactly at the reminder time), not in the web page.
 
-**Start with Windows** (off by default) adds a Startup apps entry named kotoba that starts the app with `--minimized`:
-straight to the tray, with no window flashing up. Opening kotoba yourself still shows the window. Windows keeps this
+**Start with Windows** (off by default) adds a Startup apps entry named yuyomi that starts the app with `--minimized`:
+straight to the tray, with no window flashing up. Opening yuyomi yourself still shows the window. Windows keeps this
 setting, so it is not part of the progress export.
 
 How it is built: one mini window (`mini.html`, its own small entry that does not load the app bundle) is created when needed
@@ -181,7 +184,7 @@ and destroyed when it closes, so nothing stays in memory. The main window's stor
 window asks it for due cards and sends ratings and new cards through the `mini_send` command, which Rust relays only for
 known request kinds (`mini:request`), and the main window answers with `mini:response` events (see
 `src/lib/miniProtocol.ts`). Both sides validate every message. If the main window is still starting, the mini window
-retries for a few seconds and then offers Try again or Open kotoba. The mini window has its own capability file
+retries for a few seconds and then offers Try again or Open yuyomi. The mini window has its own capability file
 (`src-tauri/capabilities/mini.json`) with only the permissions it needs: it can listen for events but not emit them.
 
 ## How it works
@@ -226,7 +229,7 @@ Upstream sources are pinned to commit SHAs (listed in `CREDITS.md`); downloads a
 <details>
 <summary><strong>Data storage and own decks</strong></summary>
 
-The app was renamed from "Learn Japanese" to kotoba, but the Tauri identifier (`com.learnjapanese.desktop` in `src-tauri/tauri.conf.json`) and the storage key (`learn-japanese-state` in `src/lib/storage.ts`) keep the old name on purpose. The identifier decides the app data folder, so changing either would hide existing progress and downloaded models. (`tauri.conf.json` is plain JSON and cannot hold a comment, hence this note.)
+The app was renamed from "Learn Japanese" to yuyomi, but the Tauri identifier (`com.learnjapanese.desktop` in `src-tauri/tauri.conf.json`) and the storage key (`learn-japanese-state` in `src/lib/storage.ts`) keep the old name on purpose. The identifier decides the app data folder, so changing either would hide existing progress and downloaded models. (`tauri.conf.json` is plain JSON and cannot hold a comment, hence this note.)
 
 Progress is stored by `tauri-plugin-store` in `progress.json` in the app data directory. In a plain browser it uses
 `localStorage` instead. Each language has its own SRS cards, letter stats, grammar results and daily activity
@@ -350,7 +353,7 @@ script detection, Japanese and Korean dictionary forms, and mini window placemen
 
 ## Privacy
 
-Everything runs on your PC. kotoba has no account, no analytics and no tracking, and your progress never leaves the
+Everything runs on your PC. yuyomi has no account, no analytics and no tracking, and your progress never leaves the
 computer: it is saved in the app's data folder (see [Data storage](#data-storage)).
 
 Pronunciation checking (Whisper) and the offline voice (Supertonic) run locally. The internet is only used for:
@@ -361,26 +364,26 @@ Look up reads your selection through the clipboard, puts your clipboard back aft
 you looked up.
 
 Because Look up copies the selection with a simulated `Ctrl+C`, the selected text can also show up in Windows clipboard
-history (`Win+V`) and, if you turned it on, in the cloud clipboard that syncs between your devices. kotoba puts your
+history (`Win+V`) and, if you turned it on, in the cloud clipboard that syncs between your devices. yuyomi puts your
 clipboard back, but it cannot remove an entry Windows has already recorded. If that matters to you, turn those Windows
 features off or clear the history after looking up something private.
 
 ## Known limitations
 
-- Look up copies with a simulated `Ctrl+C`. Apps running as administrator ignore it when kotoba is not elevated, and a
+- Look up copies with a simulated `Ctrl+C`. Apps running as administrator ignore it when yuyomi is not elevated, and a
   few apps map `Ctrl+C` to something else; use Look up clipboard there. Terminals are recognized by their window and get
   no keys, but a terminal inside another app (the VS Code terminal, Tabby, Hyper) looks like that app: there, `Ctrl+C`
   with nothing selected stops the running program, so copy first and use Look up clipboard. The clipboard is put back with its
   ordinary formats (text, rich text, images, file lists); app-private and handle-based formats some programs add (for
   example parts of an Office copy) are not, so pasting afterwards may give plain text or an image instead. If nothing on
-  the clipboard could be put back, kotoba does not copy at all.
+  the clipboard could be put back, yuyomi does not copy at all.
 - On keyboard layouts where `Ctrl+Alt` acts as AltGr (Polish, German and others), `Ctrl+Alt+letter` may type a character
   instead; pick other keys in Settings > Desktop.
 - Some newer Windows apps (Notepad on Windows 11, for example) show their Alt key hints when `Ctrl+Alt` is let go. If
   those hints are still showing, the app ignores the copy and look up finds nothing; press `Esc` and try again, or pick
   a hotkey without Alt, such as `Ctrl+Shift+L`.
 - Windows only reports a click on a nudge while the notification is on screen; clicking it later in the notification
-  center opens kotoba instead of quick review. Nudge counts reset when the app restarts.
+  center opens yuyomi instead of quick review. Nudge counts reset when the app restarts.
 - Look up covers the app's own word lists (about 1,400 Japanese words and 245 kanji, about 3,000 Korean words), not a full
   dictionary.
 - Reminders only fire while the app is running. Closing the window hides it to the tray; use the tray menu → Quit to exit
@@ -389,7 +392,7 @@ features off or clear the history after looking up something private.
 - Only about 50 Japanese N5 words have example sentences. All Korean words have one.
 - Korean stroke diagrams are simplified geometric shapes written for this app, not calligraphic references.
 - Own decks: Anki imports take the first two fields of each note as text only (no pictures, sounds or scheduling), one
-  card per note, and cloze notes become plain text. The deck card text is not part of the Settings backup yet.
+  card per note, and cloze notes become plain text. The Settings backup includes the deck cards.
 - Whisper can mis-hear very short utterances, such as a single kana or letter. Speak a word, or the example syllable.
 
 ## Contributing

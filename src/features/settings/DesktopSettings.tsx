@@ -22,7 +22,7 @@ export function DesktopSettings() {
     <div className="section form">
       <h2>Desktop</h2>
       <p className="section-desc">
-        {desktop ? 'Study for a moment without opening the full app. These work while kotoba runs, also from the system tray.' : 'These work in the desktop app only.'}
+        {desktop ? 'Study for a moment without opening the full app. These work while yuyomi runs, also from the system tray.' : 'These work in the desktop app only.'}
       </p>
 
       <h3>Quick review</h3>
@@ -40,7 +40,7 @@ export function DesktopSettings() {
 
       <h3>Look up selected text</h3>
       <p className="field-help desc">
-        Select a Japanese or Korean word in any app and press the hotkey to see its reading and meaning. kotoba copies the
+        Select a Japanese or Korean word in any app and press the hotkey to see its reading and meaning. yuyomi copies the
         selection, reads it, then puts back the text that was on your clipboard. It is never saved.
       </p>
       <label className="check"><input type="checkbox" checked={s.lookupEnabled} disabled={!desktop} onChange={(e) => set({ lookupEnabled: e.target.checked })} /> Look up the selection with a hotkey</label>
@@ -118,7 +118,7 @@ function AutostartToggle({ disabled }: { disabled: boolean }) {
     <>
       <label className="check">
         <input type="checkbox" checked={enabled === true} disabled={disabled || busy || enabled === null} onChange={(e) => void toggle(e.target.checked)} aria-describedby="h-autostart" />
-        Start kotoba when I sign in to Windows
+        Start yuyomi when I sign in to Windows
       </label>
       <p className="field-help desc" id="h-autostart">It starts quietly in the system tray, so hotkeys, nudges and the reminder are ready.</p>
       {error && <p className="field-error" role="alert"><WarningCircle />{error}</p>}

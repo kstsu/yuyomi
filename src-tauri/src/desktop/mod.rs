@@ -425,7 +425,7 @@ pub async fn desktop_configure(app: AppHandle, config: DesktopConfig) -> Result<
 fn apply_config(inner: &mut Inner, config: DesktopConfig) {
     plan_hotkeys(inner, &config.quick_review, &config.lookup);
     // The main window sends its settings when it (re)loads: a pause left over from a page that reloaded while
-    // recording keys would otherwise keep the hotkeys off until kotoba restarts.
+    // recording keys would otherwise keep the hotkeys off until yuyomi restarts.
     inner.pause = PauseCount::default();
     let n = &config.nudges;
     inner.nudges = NudgeSettings {
@@ -478,7 +478,7 @@ pub fn autostart_get(app: AppHandle) -> Result<bool, String> {
     use tauri_plugin_autostart::ManagerExt;
     app.autolaunch().is_enabled().map_err(|e| {
         eprintln!("autostart: {e}");
-        "Windows did not say whether kotoba starts at sign-in.".to_string()
+        "Windows did not say whether yuyomi starts at sign-in.".to_string()
     })
 }
 
@@ -502,7 +502,7 @@ fn notify(app: &AppHandle, id: i32, title: &str, body: &str) {
     }
 }
 
-/// Clicking a nudge opens quick review; clicking the reminder opens kotoba on Today.
+/// Clicking a nudge opens quick review; clicking the reminder opens yuyomi on Today.
 pub fn on_notification_click(app: &AppHandle, id: Option<i32>) {
     match id {
         Some(NUDGE_ID) => quick_review(app),

@@ -3,7 +3,7 @@
 
 /// The user counts as "at the PC" when the last keyboard or mouse input is at most this old.
 pub const IDLE_LIMIT_SECS: u64 = 120;
-/// No nudge in the first minutes after kotoba starts (e.g. right after signing in to Windows).
+/// No nudge in the first minutes after yuyomi starts (e.g. right after signing in to Windows).
 pub const STARTUP_GRACE_MIN: u64 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +51,7 @@ pub struct NudgeInputs {
     pub due: usize,
     pub idle_secs: u64,
     pub presence: Presence,
-    /// kotoba's own window is visible and focused: the user is already studying.
+    /// yuyomi's own window is visible and focused: the user is already studying.
     pub in_app: bool,
     pub sent_today: u32,
     /// Minutes since the last nudge, reminder or quick review, if any.

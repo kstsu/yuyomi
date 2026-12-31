@@ -23,7 +23,7 @@ export interface DecksSnapshot {
 }
 
 const IDLE: DecksSnapshot = { lang: null, status: 'idle', content: null, error: null };
-const LOCAL_KEY = (lang: LangId) => `kotoba-decks-${lang}`;
+const LOCAL_KEY = (lang: LangId) => `yuyomi-decks-${lang}`;
 
 let snap: DecksSnapshot = IDLE;
 let loading: Promise<void> | null = null;

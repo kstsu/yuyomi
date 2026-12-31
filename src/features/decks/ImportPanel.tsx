@@ -52,7 +52,7 @@ export function ImportPanel({ preview, decks, content, busy, onImport, onCancel 
 
   const submit = () => {
     if (target !== NEW) { onImport({ kind: 'existing', deckId: target }); return; }
-    const problem = canMakeDeck ? nameProblem(cleanName(name), decks) : `You have ${DECK_LIMITS.decks} decks, the most kotoba keeps. Pick one of them.`;
+    const problem = canMakeDeck ? nameProblem(cleanName(name), decks) : `You have ${DECK_LIMITS.decks} decks, the most yuyomi keeps. Pick one of them.`;
     setNameError(problem);
     if (problem) { document.getElementById(`${id}-name`)?.focus(); return; }
     onImport({ kind: 'new', name });
@@ -110,8 +110,8 @@ export function ImportPanel({ preview, decks, content, busy, onImport, onCancel 
       {count > room && (
         <p className="field-warn" role="status"><Info />
           {room === 0
-            ? `Your decks already hold ${n(DECK_LIMITS.cards)} cards, the most kotoba keeps for one language. Delete some cards first.`
-            : `Only ${plural(room, 'more card')} fit: kotoba keeps up to ${n(DECK_LIMITS.cards)} cards for one language. The rest will be left out.`}
+            ? `Your decks already hold ${n(DECK_LIMITS.cards)} cards, the most yuyomi keeps for one language. Delete some cards first.`
+            : `Only ${plural(room, 'more card')} fit: yuyomi keeps up to ${n(DECK_LIMITS.cards)} cards for one language. The rest will be left out.`}
         </p>
       )}
 

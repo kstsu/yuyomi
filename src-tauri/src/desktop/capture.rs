@@ -12,7 +12,7 @@ pub const COPY_TIMEOUT: Duration = Duration::from_millis(600);
 /// would replace the user's clipboard for good.
 pub const LATE_GRACE: Duration = Duration::from_secs(3);
 /// Most the clipboard snapshot may hold. Above it the look-up is refused instead of risking the user's data.
-/// Kept small: the snapshot is taken on every look-up, and kotoba must stay light on memory.
+/// Kept small: the snapshot is taken on every look-up, and yuyomi must stay light on memory.
 pub const SNAPSHOT_CAP: usize = 8 * 1024 * 1024;
 const _: () = assert!(SNAPSHOT_CAP <= 8 * 1024 * 1024, "the clipboard snapshot must stay small");
 

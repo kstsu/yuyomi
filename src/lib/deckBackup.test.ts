@@ -10,7 +10,7 @@ async function applyRestore(files: Partial<Record<LangId, string>>): Promise<voi
   for (const id of ['ja', 'ko'] as const) { const json = files[id]; if (json !== undefined) await restoreDeckFile(id, json); }
 }
 
-const KEY = (lang: string) => `kotoba-decks-${lang}`;
+const KEY = (lang: string) => `yuyomi-decks-${lang}`;
 const card = (id: string, front: string) => ({ id, front, back: `${front} (meaning)` });
 const deckFile = (cards: unknown[]) => JSON.stringify({ version: 1, decks: { deckaaaa: cards } });
 

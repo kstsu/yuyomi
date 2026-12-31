@@ -48,11 +48,11 @@ describe('LookupView link to the main window', () => {
     expect(request).toHaveBeenCalledWith(expect.objectContaining({ kind: 'add', cardId: 'v:v5-1' }));
   });
 
-  it('enables the button and says kotoba did not answer when the link fails', async () => {
+  it('enables the button and says yuyomi did not answer when the link fails', async () => {
     render(<LookupView mode={mode} connect={() => Promise.reject(new Error('no link'))} />);
     const add = await screen.findByRole('button', { name: /Add to my cards/ });
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(add);
-    expect(await screen.findByText(/kotoba did not answer/)).toBeTruthy();
+    expect(await screen.findByText(/yuyomi did not answer/)).toBeTruthy();
   });
 });

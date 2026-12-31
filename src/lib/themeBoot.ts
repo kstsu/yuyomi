@@ -5,8 +5,8 @@
 import { accentVars } from './color';
 import type { Theme } from './types';
 
-export const THEME_BOOT_KEY = 'kotoba-theme';
-export const ACCENT_BOOT_KEY = 'kotoba-accent';
+export const THEME_BOOT_KEY = 'yuyomi-theme';
+export const ACCENT_BOOT_KEY = 'yuyomi-accent';
 
 export interface BootCopyInput { ready: boolean; loadProblem: unknown; theme: Theme; accent: string }
 

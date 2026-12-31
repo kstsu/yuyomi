@@ -157,15 +157,15 @@ impl ImportError {
             ),
             Self::TextTooLarge => "This text file is larger than 8 MB. Split it into smaller files and import them one by one.".into(),
             Self::NotAPackage => "This is not an Anki deck package (.apkg). In Anki, use File > Export and choose \"Anki Deck Package\".".into(),
-            Self::NoCollection => "This package has no cards that kotoba can read.".into(),
-            Self::CollectionTooLarge => "The cards in this package take more space than kotoba can import (512 MB).".into(),
+            Self::NoCollection => "This package has no cards that yuyomi can read.".into(),
+            Self::CollectionTooLarge => "The cards in this package take more space than yuyomi can import (512 MB).".into(),
             Self::TooManyFiles => "This package holds too many files. In Anki, export the deck again without media (uncheck \"Include media\").".into(),
             Self::NewFormatUnreadable => "This package uses a newer Anki format that could not be read. In Anki, export it again with \"Support older Anki versions\" checked.".into(),
             Self::NotUtf8 => "This text file is not saved as UTF-8. Save it again as UTF-8 (in Excel: \"CSV UTF-8\") and import that file.".into(),
             Self::BrokenUtf16 => "This UTF-16 text file is damaged or cut off. Save it again as UTF-8 (in Excel: \"CSV UTF-8\") and import that file.".into(),
             Self::TimedOut => "Reading this file took longer than a minute, so it was stopped. Try a smaller deck.".into(),
             Self::Damaged(_) => "The deck could not be read. The file may be damaged; export it from Anki again.".into(),
-            Self::TempWrite(e) => format!("kotoba could not unpack this package: {e}. Free some disk space and try again."),
+            Self::TempWrite(e) => format!("yuyomi could not unpack this package: {e}. Free some disk space and try again."),
             Self::Io(e) => format!("The file could not be read: {e}"),
         }
     }
@@ -302,7 +302,7 @@ fn read_package<R: Read + Seek>(
         return Err(ImportError::CollectionTooLarge);
     }
 
-    let dir = tempfile::Builder::new().prefix("kotoba-import-").tempdir_in(temp_parent)?;
+    let dir = tempfile::Builder::new().prefix("yuyomi-import-").tempdir_in(temp_parent)?;
     let db_path = dir.path().join("collection.db");
     {
         let mut out = io::BufWriter::new(std::fs::File::create(&db_path).map_err(ImportError::TempWrite)?);
@@ -451,7 +451,7 @@ fn read_zip(r: &mut impl Read, buf: &mut [u8]) -> Result<(), ImportError> {
     })
 }
 
-/// Finds the one end record kotoba accepts: the last signature whose comment reaches exactly the end of the file.
+/// Finds the one end record yuyomi accepts: the last signature whose comment reaches exactly the end of the file.
 /// There is no fallback to another record; if this one is wrong, the file is refused.
 fn read_end_record<R: Read + Seek>(r: &mut R, len: u64) -> Result<EndRecord, ImportError> {
     if len < EOCD_LEN {
@@ -826,7 +826,7 @@ enum Entity {
 }
 
 /// Decodes the entity at the start of `s` (which starts with '&') and says how many bytes it used.
-/// The longest entity body kotoba decodes, such as `#x10FFFF`.
+/// The longest entity body yuyomi decodes, such as `#x10FFFF`.
 const MAX_ENTITY_BODY: usize = 10;
 
 fn decode_entity(s: &str) -> (Entity, usize) {

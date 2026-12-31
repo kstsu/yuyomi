@@ -35,9 +35,9 @@ impl Captured {
 pub enum CaptureError {
     /// Another app kept the clipboard open.
     Busy,
-    /// The clipboard holds more than SNAPSHOT_CAP bytes; kotoba leaves it alone rather than lose it.
+    /// The clipboard holds more than SNAPSHOT_CAP bytes; yuyomi leaves it alone rather than lose it.
     TooLarge,
-    /// The clipboard holds only data kotoba can't copy back (e.g. GDI objects); left alone.
+    /// The clipboard holds only data yuyomi can't copy back (e.g. GDI objects); left alone.
     Unrestorable,
     /// Not on Windows.
     #[cfg_attr(windows, allow(dead_code))]
@@ -388,7 +388,7 @@ mod win {
     /// `text` Ok(None): nothing was selected (the clipboard did not change, so it was not touched). When the copy
     /// is late, a LateCopy is returned too: call `wait` on it after showing the result.
     /// In a terminal no keys are sent; the clipboard is read as it is instead.
-    /// `owner` is kotoba's main window (an isize so it can cross threads); it owns the restored clipboard.
+    /// `owner` is yuyomi's main window (an isize so it can cross threads); it owns the restored clipboard.
     pub fn capture_selection(owner: isize) -> (Captured, Option<LateCopy>) {
         let hwnd = owner as HWND;
         if foreground_is_terminal() {

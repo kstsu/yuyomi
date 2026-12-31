@@ -36,7 +36,7 @@ export function MiniApp() {
       .then(({ mode: m, appearance }) => {
         if (mine !== latest.current) return;
         applyAppearance(appearance);
-        if (!m) { setFailed('kotoba sent a request this window does not understand. Press the shortcut again.'); return; }
+        if (!m) { setFailed('yuyomi sent a request this window does not understand. Press the shortcut again.'); return; }
         setFailed(null);
         setMode(m);
         setGeneration((n) => n + 1);
@@ -73,7 +73,7 @@ export function MiniApp() {
     return () => { window.clearTimeout(timer); window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', bump); };
   }, []);
 
-  const title = !mode ? 'kotoba' : mode.mode === 'review' ? 'Quick review' : 'Look up';
+  const title = !mode ? 'yuyomi' : mode.mode === 'review' ? 'Quick review' : 'Look up';
   return (
     <div className="mini">
       <header className="mini-bar" data-tauri-drag-region>

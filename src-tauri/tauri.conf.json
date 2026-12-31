@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "kotoba",
+  "productName": "yuyomi",
   "version": "0.1.0",
   "identifier": "com.learnjapanese.desktop",
   "build": {
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "kotoba", "width": 1200, "height": 820, "minWidth": 900, "minHeight": 600, "decorations": false, "shadow": true, "resizable": true, "visible": false,
+      { "label": "main", "title": "yuyomi", "width": 1200, "height": 820, "minWidth": 900, "minHeight": 600, "decorations": false, "shadow": true, "resizable": true, "visible": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,AutofillServerCommunication,OptimizationHints,MediaRouter --enable-features=NetworkServiceInProcess2 --disable-background-networking --disable-component-update --disable-gpu --enable-low-end-device-mode" }
     ],
     "security": {
