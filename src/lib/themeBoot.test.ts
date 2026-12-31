@@ -37,8 +37,7 @@ describe('mirrorForBoot', () => {
   });
 });
 
-// theme-boot.js runs before any module, so it has to repeat the storage keys instead of importing them.
-it('theme-boot.js applies what mirrorForBoot saved', () => {
+it('theme-boot.js reads the storage keys that mirrorForBoot writes', () => {
   localStorage.clear();
   mirrorForBoot(localStorage, { ready: true, loadProblem: null, theme: 'light', accent: '#3f63ad' });
   new Function(bootScript)();

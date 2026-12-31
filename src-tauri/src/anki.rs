@@ -451,8 +451,6 @@ fn read_zip(r: &mut impl Read, buf: &mut [u8]) -> Result<(), ImportError> {
     })
 }
 
-/// Finds the one end record yuyomi accepts: the last signature whose comment reaches exactly the end of the file.
-/// There is no fallback to another record; if this one is wrong, the file is refused.
 fn read_end_record<R: Read + Seek>(r: &mut R, len: u64) -> Result<EndRecord, ImportError> {
     if len < EOCD_LEN {
         return Err(ImportError::NotAPackage);
@@ -825,8 +823,6 @@ enum Entity {
     Literal,
 }
 
-/// Decodes the entity at the start of `s` (which starts with '&') and says how many bytes it used.
-/// The longest entity body yuyomi decodes, such as `#x10FFFF`.
 const MAX_ENTITY_BODY: usize = 10;
 
 fn decode_entity(s: &str) -> (Entity, usize) {
