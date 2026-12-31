@@ -81,7 +81,7 @@ function Shell() {
   useFindShortcut(openSearch);
   return (
     <div className="window">
-      <TitleBar title="kotoba" />
+      <TitleBar title="yuyomi" />
       {ready ? <Body onSearch={openSearch} searchFailed={searchFailed} onDismissSearchFailed={() => setSearchFailed(false)} /> : <ShellSkeleton />}
       <SearchHost open={searchOpen && canSearch} onClose={closeSearch} onFailed={() => setSearchFailed(true)} />
     </div>

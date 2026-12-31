@@ -1,21 +1,30 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import tauriConfig from '../../src-tauri/tauri.conf.json';
 import { defaultState } from './defaults';
 
 /** The progress file as the fake store last saved it, and a hook to hold a save in flight. */
 const disk: { saved: unknown; pending: unknown; holdSave: Promise<void> | null } = { saved: undefined, pending: undefined, holdSave: null };
+const installed: Record<string, Record<string, unknown>> = {};
 
 vi.mock('./env', () => ({ isTauri: () => true }));
 vi.mock('@tauri-apps/plugin-store', () => ({
-  load: () => Promise.resolve({
-    get: () => Promise.resolve(undefined),
+  load: (file: string) => Promise.resolve({
+    get: (k: string) => Promise.resolve(installed[file]?.[k]),
     set: (_k: string, v: unknown) => { disk.pending = v; return Promise.resolve(); },
     save: async () => { if (disk.holdSave) await disk.holdSave; disk.saved = disk.pending; },
   }),
 }));
 
-const { saveState, saveThenQuit, setSaveBlocked } = await import('./storage');
+const { loadState, saveState, saveThenQuit, setSaveBlocked } = await import('./storage');
 
 afterEach(() => { disk.saved = undefined; disk.pending = undefined; disk.holdSave = null; });
+
+test('still finds the progress that existing installs have saved', async () => {
+  const state = { ...defaultState(), notifiedOn: '2026-12-01' };
+  installed['progress.json'] = { 'learn-japanese-state': state };
+  expect(await loadState()).toEqual({ ok: true, state });
+  expect(tauriConfig.identifier).toBe('com.learnjapanese.desktop');
+});
 
 describe('saveThenQuit', () => {
   test('writes a change still waiting for its debounce before quitting', async () => {

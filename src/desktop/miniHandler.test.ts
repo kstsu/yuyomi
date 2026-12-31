@@ -135,7 +135,7 @@ describe('add and has', () => {
   it('refuses a well-formed card id the other language does not have', () => {
     const t = setup();
     const otherLangCard = { lang: 'ko' as const, cardId: 'v:k9-99999', known: false };
-    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k9-99999' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: false, error: 'kotoba does not know this word.' });
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k9-99999' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: false, error: 'yuyomi does not know this word.' });
     expect(t.updates).toHaveLength(0);
   });
 
@@ -152,7 +152,7 @@ describe('add and has', () => {
   it('says so when the other language\'s lists could not be read', () => {
     const t = setup();
     const otherLangCard = { lang: 'ko' as const, cardId: 'v:k1-7', known: null };
-    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: false, error: 'kotoba could not check this word. Try again.' });
+    expect(handleMiniRequest({ id: 'a', kind: 'add', lang: 'ko', cardId: 'v:k1-7' }, { ...t.ctx(), otherLangCard })).toEqual({ id: 'a', ok: false, error: 'yuyomi could not check this word. Try again.' });
     expect(t.updates).toHaveLength(0);
   });
 

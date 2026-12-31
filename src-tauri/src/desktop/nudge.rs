@@ -3,7 +3,6 @@
 
 /// The user counts as "at the PC" when the last keyboard or mouse input is at most this old.
 pub const IDLE_LIMIT_SECS: u64 = 120;
-/// No nudge in the first minutes after kotoba starts (e.g. right after signing in to Windows).
 pub const STARTUP_GRACE_MIN: u64 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,8 +50,7 @@ pub struct NudgeInputs {
     pub due: usize,
     pub idle_secs: u64,
     pub presence: Presence,
-    /// kotoba's own window is visible and focused: the user is already studying.
-    pub in_app: bool,
+    pub app_focused: bool,
     pub sent_today: u32,
     /// Minutes since the last nudge, reminder or quick review, if any.
     pub since_last_prompt_min: Option<u64>,
@@ -110,7 +108,7 @@ pub fn nudge_decision(s: &NudgeSettings, i: &NudgeInputs) -> Result<(), Skip> {
     if i.idle_secs > IDLE_LIMIT_SECS {
         return Err(Skip::Idle);
     }
-    if i.in_app {
+    if i.app_focused {
         return Err(Skip::InApp);
     }
     Ok(())
@@ -192,7 +190,7 @@ mod tests {
             due: 3,
             idle_secs: 5,
             presence: Presence::Available,
-            in_app: false,
+            app_focused: false,
             sent_today: 0,
             since_last_prompt_min: None,
             since_start_min: 60,
@@ -255,7 +253,7 @@ mod tests {
         assert_eq!(nudge_decision(&on(), &NudgeInputs { idle_secs: IDLE_LIMIT_SECS + 1, ..ready() }), Err(Skip::Idle));
         assert_eq!(nudge_decision(&on(), &NudgeInputs { presence: Presence::Busy, ..ready() }), Err(Skip::Busy));
         assert_eq!(nudge_decision(&on(), &NudgeInputs { presence: Presence::Away, ..ready() }), Err(Skip::Away));
-        assert_eq!(nudge_decision(&on(), &NudgeInputs { in_app: true, ..ready() }), Err(Skip::InApp));
+        assert_eq!(nudge_decision(&on(), &NudgeInputs { app_focused: true, ..ready() }), Err(Skip::InApp));
     }
 
     #[test]

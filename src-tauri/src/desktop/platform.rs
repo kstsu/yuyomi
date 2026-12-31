@@ -35,10 +35,8 @@ impl Captured {
 pub enum CaptureError {
     /// Another app kept the clipboard open.
     Busy,
-    /// The clipboard holds more than SNAPSHOT_CAP bytes; kotoba leaves it alone rather than lose it.
-    TooLarge,
-    /// The clipboard holds only data kotoba can't copy back (e.g. GDI objects); left alone.
-    Unrestorable,
+    ClipboardTooLarge,
+    ClipboardUnrestorable,
     /// Not on Windows.
     #[cfg_attr(windows, allow(dead_code))]
     Unsupported,
@@ -186,7 +184,7 @@ mod win {
     /// One clipboard format and its data.
     type Snapshot = Vec<(u32, Vec<u8>)>;
 
-    /// Everything we can put back, in the clipboard's own order. Never holds more than SNAPSHOT_CAP bytes.
+    /// Everything we can put back, in the clipboard's own order. Never holds more than MAX_CLIPBOARD_SNAPSHOT_BYTES.
     fn snapshot(owner: HWND) -> Result<Snapshot, CaptureError> {
         let _open = Clipboard::open(owner).ok_or(CaptureError::Busy)?;
         let mut items = Vec::new();
@@ -208,13 +206,13 @@ mod win {
             }
             if let Some(bytes) = read_global(handle, budget.read_limit()) {
                 if !budget.take(bytes.len()) {
-                    return Err(CaptureError::TooLarge);
+                    return Err(CaptureError::ClipboardTooLarge);
                 }
                 items.push((format, bytes));
             }
         }
         if listed && items.is_empty() {
-            return Err(CaptureError::Unrestorable);
+            return Err(CaptureError::ClipboardUnrestorable);
         }
         Ok(items)
     }
@@ -367,6 +365,7 @@ mod win {
 
     /// A copy that had not arrived when look-up gave up waiting. The clipboard snapshot is kept until the grace
     /// period ends, so a late copy can still be undone.
+    #[must_use = "call wait, or a late copy replaces the user's clipboard"]
     pub struct LateCopy {
         port: WinPort,
         saved: Snapshot,
@@ -384,11 +383,6 @@ mod win {
         }
     }
 
-    /// Copies the current selection of the focused app and returns its text, then restores the clipboard.
-    /// `text` Ok(None): nothing was selected (the clipboard did not change, so it was not touched). When the copy
-    /// is late, a LateCopy is returned too: call `wait` on it after showing the result.
-    /// In a terminal no keys are sent; the clipboard is read as it is instead.
-    /// `owner` is kotoba's main window (an isize so it can cross threads); it owns the restored clipboard.
     pub fn capture_selection(owner: isize) -> (Captured, Option<LateCopy>) {
         let hwnd = owner as HWND;
         if foreground_is_terminal() {
@@ -424,6 +418,7 @@ mod other {
     use super::{CaptureError, Captured, LocalNow, Presence};
 
     /// Never created: there is no simulated copy outside Windows.
+    #[must_use = "call wait, or a late copy replaces the user's clipboard"]
     pub struct LateCopy;
 
     impl LateCopy {

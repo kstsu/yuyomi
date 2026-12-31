@@ -1,4 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import bootScript from '../../public/theme-boot.js?raw';
 import { ACCENT_BOOT_KEY, THEME_BOOT_KEY, mirrorForBoot } from './themeBoot';
 import { accentVars } from './color';
 
@@ -33,4 +35,13 @@ describe('mirrorForBoot', () => {
     const broken = { setItem: () => { throw new Error('quota'); } };
     expect(mirrorForBoot(broken, { ready: true, loadProblem: null, theme: 'dark', accent: '#c8372d' })).toBe(false);
   });
+});
+
+it('theme-boot.js reads the storage keys that mirrorForBoot writes', () => {
+  localStorage.clear();
+  mirrorForBoot(localStorage, { ready: true, loadProblem: null, theme: 'light', accent: '#3f63ad' });
+  new Function(bootScript)();
+  const root = document.documentElement;
+  expect(root.dataset.theme).toBe('light');
+  for (const [name, value] of Object.entries(accentVars('#3f63ad'))) expect(root.style.getPropertyValue(name)).toBe(value);
 });

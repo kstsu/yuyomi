@@ -125,7 +125,7 @@ export function normalizeDeckContent(raw: unknown): ContentResult {
   if (raw === null || raw === undefined) return { ok: true, content: emptyContent() };
   if (!isRecord(raw)) return { ok: false, message: 'Your decks file could not be read.' };
   if (typeof raw.version === 'number' && raw.version > DECK_FILE_VERSION) {
-    return { ok: false, message: 'Your decks were saved by a newer version of kotoba. Update the app to open them.' };
+    return { ok: false, message: 'Your decks were saved by a newer version of yuyomi. Update the app to open them.' };
   }
   const content = emptyContent();
   let cards = 0;
@@ -195,7 +195,7 @@ export function nameProblem(name: string, decks: readonly CustomDeck[], exceptId
 }
 
 export function createDeck(content: DeckContent, decks: readonly CustomDeck[], rawName: string, random?: (n: number) => Uint8Array): ChangeResult<{ deck: CustomDeck }> {
-  if (decks.length >= DECK_LIMITS.decks) return fail(`You have ${DECK_LIMITS.decks} decks, the most kotoba keeps. Delete one to make a new deck.`);
+  if (decks.length >= DECK_LIMITS.decks) return fail(`You have ${DECK_LIMITS.decks} decks, the most yuyomi keeps. Delete one to make a new deck.`);
   const name = cleanName(rawName);
   const problem = nameProblem(name, decks);
   if (problem) return fail(problem);
@@ -224,8 +224,8 @@ export function deleteDeck(content: DeckContent, decks: readonly CustomDeck[], d
 
 function roomProblem(content: DeckContent, decks: readonly CustomDeck[], extraCards: number, extraText: number): string | null {
   const t = totals(content, decks);
-  if (t.cards + extraCards > DECK_LIMITS.cards) return `Your decks hold ${DECK_LIMITS.cards.toLocaleString('en-US')} cards, the most kotoba keeps for one language. Delete some cards to add more.`;
-  if (t.text + extraText > DECK_LIMITS.text) return 'Your decks are full: they hold as much text as kotoba keeps for one language. Delete some cards to add more.';
+  if (t.cards + extraCards > DECK_LIMITS.cards) return `Your decks hold ${DECK_LIMITS.cards.toLocaleString('en-US')} cards, the most yuyomi keeps for one language. Delete some cards to add more.`;
+  if (t.text + extraText > DECK_LIMITS.text) return 'Your decks are full: they hold as much text as yuyomi keeps for one language. Delete some cards to add more.';
   return null;
 }
 

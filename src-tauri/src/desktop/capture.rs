@@ -11,10 +11,8 @@ pub const COPY_TIMEOUT: Duration = Duration::from_millis(600);
 /// Desktop and VM windows, busy browser tabs, Electron apps under load); without the snapshot that late copy
 /// would replace the user's clipboard for good.
 pub const LATE_GRACE: Duration = Duration::from_secs(3);
-/// Most the clipboard snapshot may hold. Above it the look-up is refused instead of risking the user's data.
-/// Kept small: the snapshot is taken on every look-up, and kotoba must stay light on memory.
-pub const SNAPSHOT_CAP: usize = 8 * 1024 * 1024;
-const _: () = assert!(SNAPSHOT_CAP <= 8 * 1024 * 1024, "the clipboard snapshot must stay small");
+pub const MAX_CLIPBOARD_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
+const _: () = assert!(MAX_CLIPBOARD_SNAPSHOT_BYTES <= 8 * 1024 * 1024, "the clipboard snapshot must stay small");
 
 /// Where a look-up stands after sending the copy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,7 +96,7 @@ pub fn copy_keys(held: impl Fn(u16) -> bool) -> Vec<Key> {
     keys
 }
 
-/// Counts the bytes of the clipboard snapshot against SNAPSHOT_CAP.
+/// Counts the bytes of the clipboard snapshot against MAX_CLIPBOARD_SNAPSHOT_BYTES.
 #[derive(Debug, Default)]
 pub struct SnapshotBudget {
     taken: usize,
@@ -108,12 +106,12 @@ impl SnapshotBudget {
     /// Most bytes worth reading for the next format: one past what is left, so an oversized format shows up as
     /// too large without ever copying more than the cap.
     pub fn read_limit(&self) -> usize {
-        SNAPSHOT_CAP - self.taken + 1
+        MAX_CLIPBOARD_SNAPSHOT_BYTES - self.taken + 1
     }
 
     /// Counts `len` bytes in; false when the snapshot would go over the cap.
     pub fn take(&mut self, len: usize) -> bool {
-        if len > SNAPSHOT_CAP - self.taken {
+        if len > MAX_CLIPBOARD_SNAPSHOT_BYTES - self.taken {
             return false;
         }
         self.taken += len;
@@ -295,8 +293,8 @@ mod tests {
     #[test]
     fn the_snapshot_budget_stops_at_the_cap() {
         let mut b = SnapshotBudget::default();
-        assert_eq!(b.read_limit(), SNAPSHOT_CAP + 1);
-        assert!(b.take(SNAPSHOT_CAP - 10));
+        assert_eq!(b.read_limit(), MAX_CLIPBOARD_SNAPSHOT_BYTES + 1);
+        assert!(b.take(MAX_CLIPBOARD_SNAPSHOT_BYTES - 10));
         assert_eq!(b.read_limit(), 11);
         assert!(!b.take(11));
         assert!(b.take(10));

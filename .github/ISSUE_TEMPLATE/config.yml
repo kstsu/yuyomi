@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Search existing issues
-    url: https://github.com/kstsu/kotoba/issues
+    url: https://github.com/kstsu/yuyomi/issues
     about: Check whether your question or problem has already been reported before opening a new issue.

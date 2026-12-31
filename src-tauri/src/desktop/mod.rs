@@ -377,7 +377,7 @@ pub fn lookup_request(captured: platform::Captured, from_selection: bool) -> Req
         },
         Ok(None) => Request::LookupProblem { problem: nothing, notice: problem_notice },
         Err(E::Busy) => problem(Problem::ClipboardBusy),
-        Err(E::TooLarge | E::Unrestorable) => problem(Problem::ClipboardKept),
+        Err(E::ClipboardTooLarge | E::ClipboardUnrestorable) => problem(Problem::ClipboardKept),
         Err(E::Unsupported) => problem(Problem::Unsupported),
     }
 }
@@ -424,9 +424,7 @@ pub async fn desktop_configure(app: AppHandle, config: DesktopConfig) -> Result<
 /// Takes over the settings from the main window (hotkeys are registered by the caller).
 fn apply_config(inner: &mut Inner, config: DesktopConfig) {
     plan_hotkeys(inner, &config.quick_review, &config.lookup);
-    // The main window sends its settings when it (re)loads: a pause left over from a page that reloaded while
-    // recording keys would otherwise keep the hotkeys off until kotoba restarts.
-    inner.pause = PauseCount::default();
+    drop_pause_left_by_reloaded_page(inner);
     let n = &config.nudges;
     inner.nudges = NudgeSettings {
         enabled: n.enabled,
@@ -442,6 +440,10 @@ fn apply_config(inner: &mut Inner, config: DesktopConfig) {
     inner.appearance = config.appearance.validated();
     inner.configured = true;
     inner.reminder_check_soon = true;
+}
+
+fn drop_pause_left_by_reloaded_page(inner: &mut Inner) {
+    inner.pause = PauseCount::default();
 }
 
 fn sort_and_cap(due_at: &mut Vec<i64>) {
@@ -478,7 +480,7 @@ pub fn autostart_get(app: AppHandle) -> Result<bool, String> {
     use tauri_plugin_autostart::ManagerExt;
     app.autolaunch().is_enabled().map_err(|e| {
         eprintln!("autostart: {e}");
-        "Windows did not say whether kotoba starts at sign-in.".to_string()
+        "Windows did not say whether yuyomi starts at sign-in.".to_string()
     })
 }
 
@@ -502,7 +504,6 @@ fn notify(app: &AppHandle, id: i32, title: &str, body: &str) {
     }
 }
 
-/// Clicking a nudge opens quick review; clicking the reminder opens kotoba on Today.
 pub fn on_notification_click(app: &AppHandle, id: Option<i32>) {
     match id {
         Some(NUDGE_ID) => quick_review(app),
@@ -588,7 +589,7 @@ fn tick(app: &AppHandle, full: bool) {
     }
 
     // Nudges. The OS queries run without the lock.
-    let in_app = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
+    let app_focused = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
     let (idle, presence) = (platform::idle_secs(), platform::presence());
     let send = {
         let mut inner = desktop.lock();
@@ -606,7 +607,7 @@ fn tick(app: &AppHandle, full: bool) {
                 due,
                 idle_secs: idle,
                 presence,
-                in_app,
+                app_focused,
                 sent_today: inner.nudges_sent,
                 since_last_prompt_min: minutes_since(inner.last_prompt, now),
                 since_start_min: ((now - desktop.started_at).max(0) / 60) as u64,
@@ -737,7 +738,7 @@ mod tests {
         }
         assert_eq!(lookup_request(captured(Ok(None)), true), problem(Problem::NoSelection));
         assert_eq!(lookup_request(captured(Ok(Some("\u{200B} ".into()))), false), problem(Problem::EmptyClipboard));
-        assert_eq!(lookup_request(captured(Err(platform::CaptureError::TooLarge)), true), problem(Problem::ClipboardKept));
+        assert_eq!(lookup_request(captured(Err(platform::CaptureError::ClipboardTooLarge)), true), problem(Problem::ClipboardKept));
         assert_eq!(lookup_request(captured(Err(platform::CaptureError::Busy)), true), problem(Problem::ClipboardBusy));
         match lookup_request(captured(Ok(Some("water".into()))), false) {
             Request::Lookup { lang, candidates, .. } => assert!(lang.is_none() && candidates.is_empty()),

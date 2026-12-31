@@ -249,7 +249,7 @@ export function DecksPage() {
 
       <div className="section">
         <h2>Built in</h2>
-        <p className="section-desc">These lists come with kotoba for your level. They cannot be changed, but you can add their words to Flashcards from Vocabulary.</p>
+        <p className="section-desc">These lists come with yuyomi for your level. They cannot be changed, but you can add their words to Flashcards from Vocabulary.</p>
         <ul className="deck-list" aria-label="Built-in decks">
           {lang.decks.map((d) => (
             <li key={d.id} className="deck-row builtin">

@@ -5,7 +5,7 @@ import type { LanguageConfig } from './types';
 export interface LanguageMeta { id: LangId; name: string; nativeName: string; available: boolean }
 
 /**
- * Registry of supported languages. Add a new language by adding its metadata here and a loader below (see README).
+ * Registry of supported languages. Add a new language by adding its metadata here and a loader below (see CONTRIBUTING.md).
  * The metadata is tiny and always loaded; the full config (vocabulary, kanji, strokes, grammar, audio index) is
  * imported on demand, so only the language in use is downloaded and parsed.
  */

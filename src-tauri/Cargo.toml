@@ -1,11 +1,11 @@
 [package]
-name = "kotoba"
+name = "yuyomi"
 version = "0.1.0"
-description = "kotoba - offline desktop app for learning Japanese and Korean"
+description = "yuyomi - offline desktop app for learning Japanese and Korean"
 edition = "2021"
 
 [lib]
-name = "kotoba_lib"
+name = "yuyomi_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

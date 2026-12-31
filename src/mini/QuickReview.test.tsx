@@ -97,15 +97,15 @@ describe('Quick review done screen', () => {
 });
 
 describe('Quick review done screen focus', () => {
-  it('focuses Keep going in kotoba when more cards are due', async () => {
+  it('focuses Keep going in yuyomi when more cards are due', async () => {
     fireEvent.click(await open({}, { ...hello, dueTotal: 5 }));
     fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Show answer/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
-    const keepGoing = await screen.findByRole('button', { name: 'Keep going in kotoba' });
+    const keepGoing = await screen.findByRole('button', { name: 'Keep going in yuyomi' });
     expect(document.activeElement).toBe(keepGoing);
     const described = (keepGoing.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
-    expect(described).toEqual(['2 cards reviewed', '3 more due in kotoba.']);
+    expect(described).toEqual(['2 cards reviewed', '3 more due in yuyomi.']);
   });
 });
 
@@ -178,7 +178,7 @@ describe('Quick review rating problems', () => {
     const { rated } = await openWith((b) => (b.kind === 'rate' ? Promise.reject(new MainNotReady()) : greet(b)));
     fireEvent.click(await screen.findByRole('button', { name: /Show answer/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
-    expect((await screen.findByRole('alert')).textContent).toBe('kotoba was slow to answer and this rating was not saved. Try again.');
+    expect((await screen.findByRole('alert')).textContent).toBe('yuyomi was slow to answer and this rating was not saved. Try again.');
     expect(screen.getByText('front 1')).toBeTruthy();
     expect(rated()).toEqual([3]);
   });
@@ -194,7 +194,7 @@ describe('Quick review rating problems', () => {
       });
       fireEvent.click(await screen.findByRole('button', { name: /Show answer/ }));
       fireEvent.click(await screen.findByRole('button', { name: /Good/ }));
-      expect((await screen.findByRole('alert')).textContent).toBe('kotoba did not answer, so this rating may not be saved. Try again.');
+      expect((await screen.findByRole('alert')).textContent).toBe('yuyomi did not answer, so this rating may not be saved. Try again.');
     } finally {
       now.mockRestore();
     }

@@ -37,7 +37,6 @@ pub enum Problem {
     NoSelection,
     EmptyClipboard,
     ClipboardBusy,
-    /// The clipboard held something large or unusual; kotoba did not copy, to keep it safe.
     ClipboardKept,
     /// The hotkey was pressed in a terminal and the clipboard has no text: copy first.
     Terminal,
@@ -48,7 +47,6 @@ pub enum Problem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Notice {
-    /// A terminal was in front: kotoba sent no keys and looked up the clipboard as it was.
     FromTerminal,
     /// The user's clipboard could not be put back after the copy; it now holds the selection.
     ClipboardNotRestored,
@@ -224,7 +222,7 @@ async fn open_window(app: &AppHandle, placement: Placement) -> tauri::Result<()>
         return retarget(app, &w, placement);
     }
     let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("mini.html".into()))
-        .title("kotoba")
+        .title("yuyomi")
         .inner_size(WIDTH, HEIGHT)
         .decorations(false)
         .resizable(false)
@@ -378,7 +376,6 @@ fn allowed_page(page: &str) -> bool {
     matches!(page, "flashcards" | "vocab" | "dashboard" | "settings")
 }
 
-/// "Open kotoba" from the mini window: show the main window on an allowed page and close the mini window.
 #[tauri::command]
 pub fn mini_open_main(app: AppHandle, window: WebviewWindow, page: String) -> Result<(), String> {
     require_mini(&window)?;

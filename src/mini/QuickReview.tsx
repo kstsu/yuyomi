@@ -50,7 +50,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        setView({ kind: 'failed', message: e instanceof MainNotReady ? 'kotoba is still starting or did not answer.' : String((e as Error)?.message ?? e) });
+        setView({ kind: 'failed', message: e instanceof MainNotReady ? 'yuyomi is still starting or did not answer.' : String((e as Error)?.message ?? e) });
       });
     return () => { cancelled = true; };
   }, [connect, attempt]);
@@ -68,7 +68,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
     try {
       const outcome = await rateCard(requester.current, view.hello.lang, view.card, g);
       if (outcome === 'not-saved') {
-        setError('kotoba was slow to answer and this rating was not saved. Try again.');
+        setError('yuyomi was slow to answer and this rating was not saved. Try again.');
         return;
       }
       playSound(g === 1 ? 'wrong' : 'correct');
@@ -76,7 +76,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
       setView(next ? { ...view, index: view.index + 1, shown: false, card: next } : { kind: 'done', hello: view.hello, reviewed: view.index + 1 });
     } catch (e) {
       // Silent main window: unknown whether it was saved. Trying again is safe, a repeat of a saved rating is ignored.
-      setError(e instanceof MainNotReady ? 'kotoba did not answer, so this rating may not be saved. Try again.' : String((e as Error)?.message ?? e));
+      setError(e instanceof MainNotReady ? 'yuyomi did not answer, so this rating may not be saved. Try again.' : String((e as Error)?.message ?? e));
     } finally {
       rating.current = false;
       setBusy(false);
@@ -117,7 +117,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
         <p className="mini-problem" role="alert"><WarningCircle />{view.message}</p>
         <div className="row center">
           <MotionButton className="btn small" onClick={() => { setView({ kind: 'connecting' }); setAttempt((n) => n + 1); }}>Try again</MotionButton>
-          <MotionButton className="btn small ghost" onClick={() => openMain('flashcards')}>Open kotoba</MotionButton>
+          <MotionButton className="btn small ghost" onClick={() => openMain('flashcards')}>Open yuyomi</MotionButton>
         </div>
       </div>
     );
@@ -130,9 +130,9 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
         <Reveal className="mini-done" role="status">
           <SealCheck className="mini-done-icon" />
           <p className="mini-done-title" id={`${doneId}-title`}>{view.reviewed === 0 ? 'All caught up' : `${view.reviewed} ${view.reviewed === 1 ? 'card' : 'cards'} reviewed`}</p>
-          <p className="muted small" id={`${doneId}-detail`}>{view.reviewed === 0 ? 'Nothing is due right now.' : more > 0 ? `${more} more due in kotoba.` : 'That was everything due.'}</p>
+          <p className="muted small" id={`${doneId}-detail`}>{view.reviewed === 0 ? 'Nothing is due right now.' : more > 0 ? `${more} more due in yuyomi.` : 'That was everything due.'}</p>
         </Reveal>
-        {more > 0 && view.reviewed > 0 && <MotionButton className="btn small" autoFocus aria-describedby={`${doneId}-title ${doneId}-detail`} onClick={() => openMain('flashcards')}>Keep going in kotoba</MotionButton>}
+        {more > 0 && view.reviewed > 0 && <MotionButton className="btn small" autoFocus aria-describedby={`${doneId}-title ${doneId}-detail`} onClick={() => openMain('flashcards')}>Keep going in yuyomi</MotionButton>}
       </div>
     );
   }

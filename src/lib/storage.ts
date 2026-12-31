@@ -2,10 +2,8 @@ import type { AppState } from './types';
 import { normalizeState } from './defaults';
 import { isTauri } from './env';
 
-// Kept from before the app was renamed to kotoba: this key names the saved progress (and its backup and corrupt
-// copies below), so changing it would make existing users lose their data.
-const KEY = 'learn-japanese-state';
-const BACKUP_KEY = `${KEY}.backup`;
+const LEGACY_STATE_KEY = 'learn-japanese-state';
+const BACKUP_KEY = `${LEGACY_STATE_KEY}.backup`;
 const DEBOUNCE_MS = 400;
 
 /**
@@ -57,7 +55,7 @@ export type LoadResult =
 export async function loadState(): Promise<LoadResult> {
   let raw: unknown;
   try {
-    raw = await readRaw(KEY);
+    raw = await readRaw(LEGACY_STATE_KEY);
   } catch (e) {
     // Could not even read the storage: nothing to back up, but still block saving.
     return { ok: false, message: `Could not read saved progress: ${errMsg(e)}`, backupKey: null };
@@ -67,7 +65,7 @@ export async function loadState(): Promise<LoadResult> {
     if (raw !== null && raw !== undefined) await writeRaw(BACKUP_KEY, raw).catch((e) => console.error('Backup failed', e));
     return { ok: true, state };
   } catch (e) {
-    const backupKey = `${KEY}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    const backupKey = `${LEGACY_STATE_KEY}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
     let saved: string | null = backupKey;
     try { await writeRaw(backupKey, raw); } catch (be) { console.error('Could not back up corrupt save', be); saved = null; }
     return { ok: false, message: errMsg(e), backupKey: saved };
@@ -116,7 +114,7 @@ export function flushState(): Promise<void> {
   if (blocked || !dirty || !latest) return chain;
   const snapshot = latest;
   dirty = false;
-  chain = chain.then(() => writeRaw(KEY, snapshot)).catch((e) => {
+  chain = chain.then(() => writeRaw(LEGACY_STATE_KEY, snapshot)).catch((e) => {
     dirty = true; // keep it pending so the next flush retries
     console.error('Failed to save progress', e);
   });

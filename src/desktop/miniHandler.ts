@@ -78,7 +78,7 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
       return ok(req, { lang: lang.id, ttsLocale: lang.ttsLocale, settings, due: cards, dueTotal: total });
     }
     case 'rate': {
-      if (req.lang !== lang.id) return fail(req.id, 'kotoba switched to another language. Open quick review again.');
+      if (req.lang !== lang.id) return fail(req.id, 'yuyomi switched to another language. Open quick review again.');
       const stored = getProgress(state, lang.id).cards[req.cardId];
       const view = sourceOf(ctx).cardView(req.cardId);
       if (!stored || !view) return fail(req.id, 'This card is no longer in your flashcards.');
@@ -91,8 +91,8 @@ export function handleMiniRequest(req: MiniRequest, ctx: MainContext): MiniRespo
     }
     case 'add': {
       const known = isBuiltInCard(ctx, req.lang, req.cardId);
-      if (known === null) return fail(req.id, 'kotoba could not check this word. Try again.');
-      if (!known) return fail(req.id, 'kotoba does not know this word.');
+      if (known === null) return fail(req.id, 'yuyomi could not check this word. Try again.');
+      if (!known) return fail(req.id, 'yuyomi does not know this word.');
       const exists = Object.hasOwn(getProgress(state, req.lang).cards, req.cardId);
       if (!exists) update((s) => updateLangProgress(s, req.lang, (p) => withNewCard(p, req.cardId, now)));
       const inStudy = req.lang === lang.id ? isInStudy(lang.decks, state.settings.level, req.cardId) : null;
