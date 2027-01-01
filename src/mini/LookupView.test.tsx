@@ -5,11 +5,15 @@ import type { Requester } from '../lib/miniProtocol';
 import type { MiniMode } from './native';
 
 vi.mock('./speech', () => ({ configureSpeech: vi.fn(), say: vi.fn(() => Promise.resolve(null)) }));
-vi.mock('./lookup', () => ({
+vi.mock('./lookup', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./lookup')>(),
   buildDictionary: vi.fn(() => ({})),
-  lookUp: vi.fn(() => [{ cardId: 'v:v5-1', word: '水', reading: 'みず', meaning: 'water', level: 'N5', speak: '水' }]),
+  lookUp: vi.fn((_, text: string) => [text === 'ありがとう'
+    ? { word: 'ありがとう', reading: 'ありがとう', meaning: 'thank you', speak: 'ありがとう' }
+    : { card: { id: 'v:v5-1', level: 'N5' }, word: '水', reading: 'みず', meaning: 'water', speak: '水' }]),
 }));
 vi.mock('../data/ja/vocab.json', () => ({ default: [] }));
+vi.mock('../data/ja/lookup.tsv?raw', () => ({ default: '' }));
 vi.mock('../data/ja/kanji.json', () => ({ default: [] }));
 
 import { LookupView } from './LookupView';
@@ -54,5 +58,13 @@ describe('LookupView link to the main window', () => {
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(add);
     expect(await screen.findByText(/yuyomi did not answer/)).toBeTruthy();
+  });
+
+  it('shows a word outside the course without a level or an add button', async () => {
+    const { requester, request } = link();
+    render(<LookupView mode={{ ...mode, text: 'ありがとう', candidates: [] }} connect={() => Promise.resolve(requester)} />);
+    expect(await screen.findByText(/thank you/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Add to my cards/ })).toBeNull();
+    await waitFor(() => expect(request).toHaveBeenCalledWith({ kind: 'has', lang: 'ja', cardIds: [] }));
   });
 });

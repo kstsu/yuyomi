@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildDictionary, lookUp, MAX_RESULTS, toHiragana } from './lookup';
+import { buildDictionary, entryKey, lookUp, MAX_RESULTS, toHiragana, type Entry } from './lookup';
+import jaMore from '../data/ja/lookup.tsv?raw';
+import koMore from '../data/ko/lookup.tsv?raw';
 import type { Kanji, Vocab } from '../lib/types';
 
 const ja: Vocab[] = [
@@ -21,12 +23,12 @@ const ko: Vocab[] = [
 ];
 const jaDict = buildDictionary('ja', ja, kanji);
 const koDict = buildDictionary('ko', ko);
-const ids = (es: { cardId: string }[]) => es.map((e) => e.cardId);
+const ids = (es: Entry[]) => es.map(entryKey);
 
 describe('lookUp (Japanese)', () => {
   it('finds the word as selected, with reading, meaning and level', () => {
     expect(lookUp(jaDict, '食べる', [])).toEqual([
-      { cardId: 'v:v5-1', kind: 'word', word: '食べる', reading: 'たべる', meaning: 'to eat', level: 'JLPT N5', speak: 'たべる', speakKey: '食べる' },
+      { card: { id: 'v:v5-1', level: 'JLPT N5' }, word: '食べる', reading: 'たべる', meaning: 'to eat', speak: 'たべる', speakKey: '食べる' },
     ]);
   });
 
@@ -42,7 +44,7 @@ describe('lookUp (Japanese)', () => {
 
   it('falls back to the longest known word at the start, then lists the kanji', () => {
     expect(ids(lookUp(jaDict, '日本の本', []))).toEqual(['v:v4-1', 'k:日', 'k:本']);
-    expect(lookUp(jaDict, '日', [])[0]).toMatchObject({ kind: 'kanji', reading: 'ひ、にち、じつ', meaning: 'Day, Sun', level: 'JLPT N5 kanji', speak: 'ひ' });
+    expect(lookUp(jaDict, '日', [])[0]).toMatchObject({ card: { id: 'k:日', level: 'JLPT N5 kanji' }, reading: 'ひ、にち、じつ', meaning: 'Day, Sun', speak: 'ひ' });
   });
 
   it('returns nothing for text it does not know', () => {
@@ -53,10 +55,55 @@ describe('lookUp (Japanese)', () => {
 describe('lookUp (Korean)', () => {
   it('finds words and their dictionary forms, with TOPIK levels and no separate reading', () => {
     expect(lookUp(koDict, '먹었어요', ['먹다'])).toEqual([
-      { cardId: 'v:k1-1', kind: 'word', word: '먹다', reading: '', meaning: 'to eat', level: 'TOPIK 1-2', speak: '먹다' },
+      { card: { id: 'v:k1-1', level: 'TOPIK 1-2' }, word: '먹다', reading: '', meaning: 'to eat', speak: '먹다' },
     ]);
-    expect(lookUp(koDict, '경제', [])[0]?.level).toBe('TOPIK 3-4');
+    expect(lookUp(koDict, '경제', [])[0]?.card?.level).toBe('TOPIK 3-4');
     expect(ids(lookUp(koDict, '학교에서', ['학교']))).toEqual(['v:k1-2']);
+  });
+});
+
+describe('lookUp in the larger list', () => {
+  const jaFull = buildDictionary('ja', ja, kanji, jaMore);
+  const koFull = buildDictionary('ko', ko, [], koMore);
+
+  it.each(['ありがとう', 'すみません', 'こんにちは', 'ごめんなさい', 'お願いします', '大丈夫', '魔法', '運命', 'スマホ', '推し', 'です'])('knows %s', (word) => {
+    expect(lookUp(jaFull, word, []).some((e) => !e.card && e.meaning)).toBe(true);
+  });
+
+  it.each(['감사합니다', '안녕하세요', '대박', '화이팅', '파이팅'])('knows %s', (word) => {
+    expect(lookUp(koFull, word, []).some((e) => !e.card && e.meaning)).toBe(true);
+  });
+
+  it('gives a word without a card its reading, meaning and audio', () => {
+    expect(lookUp(jaFull, '魔法', [])).toEqual([
+      { word: '魔法', reading: 'まほう', meaning: 'magic, witchcraft, sorcery', speak: 'まほう', speakKey: '魔法' },
+    ]);
+  });
+
+  it('shows course words first and does not repeat them', () => {
+    const found = lookUp(jaFull, 'はし', []);
+    expect(ids(found).slice(0, 2)).toEqual(['v:v5-2', 'v:v5-3']);
+    expect(found.filter((e) => e.word === '橋')).toHaveLength(1);
+    expect(found.map((e) => e.word)).toContain('端');
+  });
+
+  it('finds other spellings, katakana, dictionary forms and the start of a longer text', () => {
+    expect(lookUp(jaFull, '有難う', [])[0].word).toBe('ありがとう');
+    expect(lookUp(jaFull, 'すまほ', [])[0].word).toBe('スマホ');
+    expect(lookUp(jaFull, '戦いました', ['戦います', '戦う'])[0].word).toBe('戦う');
+    expect(lookUp(jaFull, '魔法を使う', [])[0].word).toBe('魔法');
+  });
+
+  it('matches whole spellings only, never part of a word or of a meaning', () => {
+    const d = buildDictionary('ja', [], [], '魔法使い\tまほうつかい\twizard 魔法\n');
+    expect(lookUp(d, '魔法', [])).toEqual([]);
+    expect(lookUp(d, '魔法使い', [])).toHaveLength(1);
+  });
+
+  it.each([['ja', jaMore, 3], ['ko', koMore, 2]] as const)('every %s line has all its fields', (_, text, min) => {
+    expect(text.endsWith('\n')).toBe(true);
+    const bad = text.slice(0, -1).split('\n').filter((l) => { const f = l.split('\t'); return f.length < min || f.some((x) => !x.trim()); });
+    expect(bad).toEqual([]);
   });
 });
 

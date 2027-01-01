@@ -11,6 +11,19 @@ import type { PronCheck } from './usePronunciationCheck';
 
 afterEach(cleanup);
 
+const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+describe('PronCheckPanel before the speech checker is downloaded', () => {
+  it('offers the download with the size still missing and shows Record turned off', async () => {
+    const install = vi.fn();
+    const check = { engine: 'missing', status: { missing_bytes: 2_110_765 }, progress: null, error: null, result: null, install } as unknown as PronCheck;
+    render(<PronCheckPanel check={check} target={{ text: 'ねこ', reading: 'ねこ' }} idleHint="" recordingHint="" />);
+    expect(button(/record/i).disabled).toBe(true);
+    await userEvent.click(button(/download \(3 MB\)/i));
+    expect(install).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('PronCheckPanel when the speech engine check failed', () => {
   it('shows the reason once and a Try again button that checks again', async () => {
     const retryCheck = vi.fn();

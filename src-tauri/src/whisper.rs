@@ -2,10 +2,10 @@
 //! The program (see engines.rs) and the ggml model are downloaded on first use into the app data
 //! directory (nothing large is bundled or committed). Both are pinned by SHA-256.
 
-use crate::engines::{SPEECH, WHISPER_CLI};
+use crate::engines::{Engine, SPEECH, WHISPER_CLI};
 use crate::install::{self, Busy};
 use crate::net::{self, Http, Pinned};
-use base64::Engine;
+use base64::Engine as _;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -43,8 +43,8 @@ pub struct WhisperStatus {
     pub supported: bool,
     pub binary: bool,
     pub model: bool,
-    pub model_name: String,
-    pub dir: String,
+    /// What the setup still has to download.
+    pub missing_bytes: u64,
 }
 
 #[derive(Serialize, Clone)]
@@ -84,6 +84,11 @@ fn whisper_cli(dir: &Path) -> Option<PathBuf> {
     SPEECH.iter().all(|e| e.bundle.is_installed(&dir.join(e.dir))).then(|| dir.join(engine.dir).join(WHISPER_CLI))
 }
 
+/// The programs the setup still has to download.
+fn missing_engines(dir: &Path) -> impl Iterator<Item = &'static Engine> + '_ {
+    SPEECH.iter().filter(|e| !e.bundle.is_installed(&dir.join(e.dir)))
+}
+
 /// Re-check the programs and libraries we are about to run.
 fn verify_engine(dir: &Path) -> Result<(), String> {
     SPEECH.iter().try_for_each(|e| e.bundle.verify(&dir.join(e.dir), install::is_code))
@@ -100,12 +105,13 @@ pub fn whisper_status(app: AppHandle, model: String) -> Result<WhisperStatus, St
     let (model, asset) = model_asset(&model)?;
     let dir = whisper_dir(&app)?;
     let ok = install::PLATFORM_SUPPORTED;
+    let has_model = model_installed(&model_path(&dir, model), asset);
+    let model_bytes = if has_model { 0 } else { asset.size };
     Ok(WhisperStatus {
         supported: ok,
         binary: ok && whisper_cli(&dir).is_some(),
-        model: ok && model_installed(&model_path(&dir, model), asset),
-        model_name: model.to_string(),
-        dir: dir.to_string_lossy().to_string(),
+        model: ok && has_model,
+        missing_bytes: missing_engines(&dir).map(|e| e.asset.size).sum::<u64>() + model_bytes,
     })
 }
 
@@ -123,7 +129,7 @@ pub async fn whisper_setup(app: AppHandle, http: State<'_, Http>, busy: State<'_
     let (model, asset) = model_asset(&model)?;
     let _guard = install::try_busy(&busy.whisper, "Speech engine setup")?;
     let dir = whisper_dir(&app)?;
-    for engine in SPEECH.iter().filter(|e| !e.bundle.is_installed(&dir.join(e.dir))) {
+    for engine in missing_engines(&dir) {
         let archive = dir.join(format!("{}{}", engine.dir, install::ARCHIVE_SUFFIX));
         let result = async {
             net::download_pinned(&http.client, &engine.asset, &archive, emitter(&app, "engine")).await?;

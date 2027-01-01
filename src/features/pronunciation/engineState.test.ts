@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { engineState } from './usePronunciationCheck';
 
 const status = (over: Partial<{ supported: boolean; binary: boolean; model: boolean }>) =>
-  ({ supported: true, binary: true, model: true, model_name: 'base', dir: 'C:/x', ...over });
+  ({ supported: true, binary: true, model: true, missing_bytes: 0, ...over });
 
 describe('speech engine state', () => {
   it('is "web" outside the desktop app', () => {

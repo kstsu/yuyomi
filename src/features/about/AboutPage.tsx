@@ -1,3 +1,4 @@
+import { version } from '../../../package.json';
 import { ExternalLink, LineSkeleton, PageHeader } from '../../components/common';
 import { useEffect, useState } from 'react';
 import { LANGUAGES, loadLanguage } from '../../languages';
@@ -13,7 +14,7 @@ export function AboutPage() {
   }, []);
   return (
     <section>
-      <PageHeader title="About" sub="A free, offline desktop app for learning Japanese and Korean from zero. Version 0.1.0." />
+      <PageHeader title="About" sub={`A free, offline desktop app for learning Japanese and Korean from zero. Version ${version}.`} />
       <div className="prose">
       <div className="card">
         <h2>Built with</h2>

@@ -128,7 +128,7 @@ export function usePronunciationCheck({ onScored }: { onScored?: (r: PronCheckRe
   const clearResult = useCallback(() => setResult(null), []);
 
   return {
-    engine: engineState(isTauri(), status, checkFailed), status, model, progress, install, retryCheck,
+    engine: engineState(isTauri(), status, checkFailed), status, progress, install, retryCheck,
     recording, busy, error, result, myAudio, toggleRecord, clearResult,
   };
 }

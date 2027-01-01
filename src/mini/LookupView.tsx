@@ -4,15 +4,16 @@ import { waitForSettings, type Requester } from '../lib/miniProtocol';
 import { MotionButton, Reveal } from '../components/motion';
 import { Check, Plus, SpeakerHigh, WarningCircle } from '../components/icons';
 import { OS } from '../lib/platform';
-import { buildDictionary, lookUp, type Entry } from './lookup';
+import { buildDictionary, entryKey, lookUp, type Dictionary, type Entry } from './lookup';
 import { configureSpeech, say } from './speech';
 import type { MiniMode, Notice, Problem } from './native';
 
 /** Loaded only while the window is open; the window is destroyed afterwards, which frees it. */
-const DATA: Record<LangId, () => Promise<{ vocab: Vocab[]; kanji: Kanji[] }>> = {
-  ja: () => Promise.all([import('../data/ja/vocab.json'), import('../data/ja/kanji.json')])
-    .then(([v, k]) => ({ vocab: v.default as Vocab[], kanji: k.default as Kanji[] })),
-  ko: () => import('../data/ko/vocab.json').then((v) => ({ vocab: v.default as Vocab[], kanji: [] })),
+const DICTIONARY: Record<LangId, () => Promise<Dictionary>> = {
+  ja: () => Promise.all([import('../data/ja/vocab.json'), import('../data/ja/kanji.json'), import('../data/ja/lookup.tsv?raw')])
+    .then(([v, k, more]) => buildDictionary('ja', v.default as Vocab[], k.default as Kanji[], more.default)),
+  ko: () => Promise.all([import('../data/ko/vocab.json'), import('../data/ko/lookup.tsv?raw')])
+    .then(([v, more]) => buildDictionary('ko', v.default as Vocab[], [], more.default)),
 };
 
 const PROBLEM_TEXT: Record<Problem, string> = {
@@ -73,10 +74,10 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
 
   useEffect(() => {
     let cancelled = false;
-    DATA[lang]()
-      .then(({ vocab, kanji }) => {
+    DICTIONARY[lang]()
+      .then((dictionary) => {
         if (cancelled) return;
-        const found = lookUp(buildDictionary(lang, vocab, kanji), mode.text, mode.candidates);
+        const found = lookUp(dictionary, mode.text, mode.candidates);
         setEntries(found);
         if (found.length === 0) return;
         return connect().then(async (r) => {
@@ -85,7 +86,7 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
           const { settings, lang: appLang, ttsLocale } = await waitForSettings(r, 4000, 1500);
           if (cancelled) return;
           configureSpeech(settings, appLang, ttsLocale);
-          const { ids } = await r.request({ kind: 'has', lang, cardIds: found.map((e) => e.cardId) });
+          const { ids } = await r.request({ kind: 'has', lang, cardIds: found.flatMap((e) => e.card?.id ?? []) });
           if (!cancelled) setAdds(Object.fromEntries(ids.map((id) => [id, 'have' as const])));
         }).catch((e: unknown) => {
           if (!cancelled) setLink((l) => (l === 'connecting' ? 'failed' : l));
@@ -96,16 +97,16 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
     return () => { cancelled = true; };
   }, [lang, mode.text, mode.candidates, connect]);
 
-  const add = async (e: Entry) => {
-    if (!requester.current) { setAdds((a) => ({ ...a, [e.cardId]: { error: 'yuyomi did not answer. Open it and try again.' } })); return; }
-    setAdds((a) => ({ ...a, [e.cardId]: 'saving' }));
+  const add = async (cardId: string) => {
+    if (!requester.current) { setAdds((a) => ({ ...a, [cardId]: { error: 'yuyomi did not answer. Open it and try again.' } })); return; }
+    setAdds((a) => ({ ...a, [cardId]: 'saving' }));
     try {
-      const r = await requester.current.request({ kind: 'add', lang, cardId: e.cardId });
-      setAdds((a) => ({ ...a, [e.cardId]: r.added ? 'added' : 'have' }));
+      const r = await requester.current.request({ kind: 'add', lang, cardId });
+      setAdds((a) => ({ ...a, [cardId]: r.added ? 'added' : 'have' }));
       if (r.added && r.inStudy === false) setNotice('Added. Flashcards shows it once your level in Settings includes it.');
       else if (r.added && r.inStudy === null) setNotice('Added to your other language. Switch to it in yuyomi to study it.');
     } catch (err) {
-      setAdds((a) => ({ ...a, [e.cardId]: { error: String((err as Error)?.message ?? err) } }));
+      setAdds((a) => ({ ...a, [cardId]: { error: String((err as Error)?.message ?? err) } }));
     }
   };
 
@@ -115,17 +116,18 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
       <NoticeLine notice={mode.notice} />
       {loadError && <p className="mini-problem" role="alert"><WarningCircle />The word list could not be loaded: {loadError}</p>}
       {entries === null && !loadError && <p className="muted" role="status">Looking it up…</p>}
-      {entries?.length === 0 && <p className="muted" role="status">yuyomi does not know this word yet. Its lists cover the most common words for beginners.</p>}
+      {entries?.length === 0 && <p className="muted" role="status">yuyomi does not know this word. It knows common words, but not names, slang or rare words.</p>}
       {entries && entries.length > 0 && (
         <ul className="mini-results" aria-label="Results">
           {entries.map((e, i) => {
-            const st = adds[e.cardId] ?? 'idle';
+            const { card } = e;
+            const st = (card && adds[card.id]) ?? 'idle';
             return (
-              <li key={e.cardId} className="mini-result"><Reveal transition={{ delay: i * 0.03 }}>
+              <li key={entryKey(e)} className="mini-result"><Reveal transition={{ delay: i * 0.03 }}>
                 <div className="mini-result-head">
                   <span className="mini-word jp" lang={lang}>{e.word}</span>
                   {e.reading && e.reading !== e.word && <span className="jp muted" lang={lang}>{e.reading}</span>}
-                  <span className="chip">{e.level}</span>
+                  {card && <span className="chip">{card.level}</span>}
                 </div>
                 <p className="mini-meaning small">{e.meaning}</p>
                 <div className="row">
@@ -133,13 +135,13 @@ function Results({ mode, lang, connect }: { mode: Lookup; lang: LangId; connect:
                     onClick={() => { void say(lang, e.speak, e.speakKey ?? e.word).then((err) => setNotice(err)); }}>
                     <SpeakerHigh />
                   </MotionButton>
-                  {st === 'have' ? (
+                  {card && (st === 'have' ? (
                     <span className="muted small mini-have"><Check />In your cards</span>
                   ) : st === 'added' ? (
                     <span className="small mini-have"><Check />Added to your cards</span>
                   ) : (
-                    <MotionButton className="btn small" disabled={st === 'saving' || link === 'connecting'} onClick={() => void add(e)}><Plus />Add to my cards</MotionButton>
-                  )}
+                    <MotionButton className="btn small" disabled={st === 'saving' || link === 'connecting'} onClick={() => void add(card.id)}><Plus />Add to my cards</MotionButton>
+                  ))}
                 </div>
                 {typeof st === 'object' && <p className="mini-problem small" role="alert"><WarningCircle />{st.error}</p>}
               </Reveal></li>

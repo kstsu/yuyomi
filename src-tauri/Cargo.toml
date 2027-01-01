@@ -1,6 +1,6 @@
 [package]
 name = "yuyomi"
-version = "0.1.0"
+version = "0.1.1"
 description = "yuyomi - offline desktop app for learning Japanese and Korean"
 edition = "2021"
 
