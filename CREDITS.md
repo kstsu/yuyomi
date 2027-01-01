@@ -75,7 +75,7 @@ the same license and credit the sources. The MIT license of the code does not co
 The trailer uses work by other people. The MIT license of this repository does not cover it.
 
 - Music: "Sleepy Cat" by Alejandro Magaña, [Mixkit license](https://mixkit.co/license/). Click, pencil, and pop sounds are from Mixkit too.
-- Voice for ゆ, よ, and み: Fukujinzuke, [Lingua Libre on Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation-jpn), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trimmed.
+- Voice for ゆ, よ, み, and 映画: Fukujinzuke, [Lingua Libre on Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation-jpn), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trimmed.
 - Voices for 猫 (葵心) and 고양이 (호로조): Lingua Libre on Wikimedia Commons, CC0.
 
 ## Software
