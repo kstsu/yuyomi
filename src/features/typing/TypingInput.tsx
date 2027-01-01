@@ -116,7 +116,7 @@ function useFieldProps<T extends Field>(p: BaseProps<T> & { onKeyDown?: (e: Keyb
 }
 
 /**
- * A text input for answers in Japanese or Korean. With the converter on (Settings > Typing), romaji turns
+ * A text input for answers in Japanese or Korean. With the converter on (Settings > Language), romaji turns
  * into kana and romanization into Hangul as the learner types; the line under it shows and switches the mode.
  */
 export function TypingInput({ value, onValueChange, lang, expected, showSwitch, fieldRef, onKeyDown, onBlur, 'aria-describedby': describedBy, ...rest }: InputProps) {

@@ -51,7 +51,7 @@ export function SessionSummary({ session }: { session: SessionState }) {
             <li key={n.text} className="quiet-line">
               <Info />
               <span>{n.text}</span>
-              {n.fix === 'audio' && <MotionButton className="btn small" onClick={() => nav('settings')}>Audio settings</MotionButton>}
+              {n.fix === 'audio' && <MotionButton className="btn small" onClick={() => nav('settings', { settingsTab: 'sound' })}>Audio settings</MotionButton>}
               {n.fix === 'speech' && <MotionButton className="btn small" onClick={() => nav('pronunciation')}>Set up the speech check</MotionButton>}
             </li>
           ))}

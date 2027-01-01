@@ -22,7 +22,7 @@ const STATUS: Record<TypingScript, string> = {
 
 /**
  * The small line under a converting field: what the converter does, a quick switch to the system keyboard
- * (the same setting as Settings > Typing) and short typing rules.
+ * (the same setting as Settings > Language) and short typing rules.
  */
 export function TypingModeSwitch({ lang, script, statusId }: { lang: LangId; script: TypingScript; statusId: string }) {
   const { state, update } = useApp();

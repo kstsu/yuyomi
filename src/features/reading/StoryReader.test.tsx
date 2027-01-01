@@ -75,32 +75,33 @@ function word(text: string): HTMLElement {
 }
 
 describe('StoryReader words', () => {
-  it('opens a word with Enter, shows its meaning and level, and Esc closes it and returns focus', async () => {
+  it('shows a word beside the story with Enter, keeps focus in the story, and closes it with Enter again', async () => {
     const user = userEvent.setup();
     render(<StoryReader story={STORY} onBack={() => {}} />);
+    const side = document.querySelector('.word-side')!;
+    expect(side.textContent).toContain('Pick a word');
     const w = word('起きます');
     w.focus();
     await user.keyboard('{Enter}');
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('to get up');
-    expect(dialog.textContent).toContain('JLPT N5');
-    expect(dialog.textContent).toContain('In this story: 起きます');
-    expect(w.getAttribute('aria-expanded')).toBe('true');
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(side.textContent).toContain('to get up');
+    expect(side.textContent).toContain('JLPT N5');
+    expect(side.textContent).toContain('In this story: 起きます');
+    expect(w.getAttribute('aria-pressed')).toBe('true');
     expect(document.activeElement).toBe(w);
+    await user.keyboard('{Enter}');
+    expect(side.textContent).toContain('Pick a word');
+    expect(w.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('keeps Tab inside the open popover', async () => {
+  it('shows the newly picked word instead of the last one', async () => {
     const user = userEvent.setup();
     render(<StoryReader story={STORY} onBack={() => {}} />);
+    await user.click(word('起きます'));
     await user.click(word('朝'));
-    const dialog = await screen.findByRole('dialog');
-    for (let i = 0; i < 5; i++) {
-      await user.tab();
-      expect(dialog.contains(document.activeElement)).toBe(true);
-    }
+    const side = document.querySelector('.word-side')!;
+    expect(side.textContent).toContain('morning');
+    expect(side.textContent).not.toContain('to get up');
+    expect(document.querySelectorAll('.story-word[aria-pressed=true]')).toHaveLength(1);
   });
 
   it('adds the word to the cards through the shared add-card path', async () => {
@@ -160,7 +161,7 @@ describe('StoryReader audio', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('No audio available');
     await user.click(screen.getByRole('button', { name: 'Audio settings' }));
-    expect(h.nav).toHaveBeenCalledWith('settings');
+    expect(h.nav).toHaveBeenCalledWith('settings', { settingsTab: 'sound' });
   });
 });
 

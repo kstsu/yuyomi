@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowCounterClockwise } from './icons';
 import type { StrokeData } from '../lib/strokes';
 import { m } from 'motion/react';
 import { MotionButton } from './motion';
 
-/** Animated stroke order. Replays on click. */
-export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6 }: { text: string; data: StrokeData; size?: number; speed?: number }) {
+/** Animated stroke order. Replays on click. `actions` sit beside the Replay button. */
+export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6, actions }: { text: string; data: StrokeData; size?: number; speed?: number; actions?: ReactNode }) {
   const [run, setRun] = useState(0);
   const chars = [...text].filter((c) => STROKES[c]);
   if (!chars.length) return <p className="muted">There is no stroke order diagram for {text} yet.</p>;
@@ -28,7 +28,10 @@ export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6 }: { 
           </svg>
         ))}
       </div>
-      <MotionButton type="button" className="btn small" onClick={() => setRun((r) => r + 1)}><ArrowCounterClockwise />Replay strokes</MotionButton>
+      <div className="row">
+        <MotionButton type="button" className="btn small" onClick={() => setRun((r) => r + 1)}><ArrowCounterClockwise />Replay strokes</MotionButton>
+        {actions}
+      </div>
     </div>
   );
 }

@@ -1,8 +1,9 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { newCard, previewIntervals, Rating, type Grade } from '../../lib/srs';
 import { applyRating } from '../../lib/rating';
-import { JpText, PracticeButton, SpeakButton } from '../../components/common';
+import { NativeCredit, PracticeButton, Reading, SpeakButton } from '../../components/common';
+import { Split } from '../../components/Split';
 import { MotionButton, Reveal } from '../../components/motion';
 import { playSound } from '../../lib/sounds';
 import { PitchAccent } from '../pitch/PitchAccent';
@@ -19,11 +20,14 @@ const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
 const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' : n <= 7 ? 'len-m' : n <= 16 ? 'len-l' : 'len-xl'; };
 
 /**
- * The card being reviewed in a run: front, answer, the four grades and their keys (Space, 1 to 4). Ratings are saved
+ * The card being reviewed in a run: the front on the left, the answer and the four grades on the right, and their keys
+ * (Space, 1 to 4). `top` and `foot` go above and below the answer. Ratings are saved
  * through applyRating, exactly like everywhere else, then passed to `dispatch`. Renders nothing when the run is over.
  * `cardView` shows any card of the run, the learner's own cards included (useStudySource).
  */
-export function CardReview({ run, dispatch, cardView }: { run: ReviewRun; dispatch: (a: ReviewAction) => void; cardView: StudySource['cardView'] }) {
+export function CardReview({ run, dispatch, cardView, top, foot }: {
+  run: ReviewRun; dispatch: (a: ReviewAction) => void; cardView: StudySource['cardView']; top?: ReactNode; foot?: ReactNode;
+}) {
   const { state } = useApp();
   const { lang, progress, updateProgress } = useLang();
   const id = currentCard(run);
@@ -62,26 +66,39 @@ export function CardReview({ run, dispatch, cardView }: { run: ReviewRun; dispat
   const iv = previewIntervals(stored);
   const remaining = cardsLeft(run);
 
-  return (
-    <div className="fc-stage">
-      <div className="fc-meta">
-        <span>{remaining} {remaining === 1 ? 'card' : 'cards'} left</span>
-        {run.newIds.includes(id) && !progress.cards[id] && <span className="chip ok">New card</span>}
-      </div>
-      <div className="card raised flashcard" aria-live="polite">
-        <Reveal key={`${id}-${run.idx}`} className={`fc-front jp ${content.frontLarge ? 'xxl' : frontSize(content.front)}`} lang={lang.id}>{content.front}</Reveal>
+  const side = (
+    <>
+      <Reveal key={`${id}-${run.idx}`} className={`fc-front jp ${content.frontLarge ? 'xxl' : frontSize(content.front)}`} lang={lang.id}>{content.front}</Reveal>
+      <div className="fc-sound">
         {shown && (
-          <Reveal className="fc-back">
-            <div className="row center">
-              {content.plain && !content.reading ? <span className="jp lg fc-plain" lang={lang.id}>{content.word}</span> : <JpText w={content.word} r={content.reading} size="lg" />}
-              <SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} credit />
+          <Reveal>
+            <div className="fc-reading">
+              {(!content.plain || content.reading) && <Reading w={content.word} r={content.reading} />}
+              <SpeakButton text={content.speak} nativeKey={content.speakKey ?? content.word} />
             </div>
             {content.pitchId && <PitchAccent id={content.pitchId} reading={content.reading} />}
-            <p className={content.plain ? 'meaning fc-plain' : 'meaning'}>{content.meaning}</p>
+            <NativeCredit k={content.speakKey ?? content.word} />
+          </Reveal>
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <Split side={side}>
+      {top}
+      <div className="fc-meta">
+        <span>{remaining} {remaining === 1 ? 'card' : 'cards'} left</span>
+        {run.newIds.includes(id) && !progress.cards[id] && <span className="chip">New card</span>}
+      </div>
+      <div aria-live="polite">
+        {shown && (
+          <Reveal className="fc-back">
+            <p className={`meaning${content.plain ? ' fc-plain' : ''}`}>{content.meaning}</p>
             {content.notes && <p className="fc-notes">{content.notes}</p>}
             {content.example && (
-              <div className="example">
-                <div className="row center"><span className="jp" lang={lang.id}>{content.example.text}</span><SpeakButton text={content.example.reading && lang.id === 'ja' ? content.example.reading : content.example.text} nativeKey={content.example.text} credit /></div>
+              <div className="fc-example">
+                <div className="row"><span className="jp" lang={lang.id}>{content.example.text}</span><SpeakButton text={content.example.reading && lang.id === 'ja' ? content.example.reading : content.example.text} nativeKey={content.example.text} credit /></div>
                 {state.settings.showFurigana && content.example.reading && content.example.reading !== content.example.text && <div className="muted jp small">{content.example.reading}</div>}
                 {state.settings.showRomaji && <div className="muted small">{lang.romanize(content.example.reading ?? content.example.text)}</div>}
                 <div className="muted">{content.example.en}</div>
@@ -93,16 +110,17 @@ export function CardReview({ run, dispatch, cardView }: { run: ReviewRun; dispat
         )}
       </div>
       {!shown ? (
-        <MotionButton className="btn primary large wide" onClick={reveal}>Show answer <kbd>Space</kbd></MotionButton>
+        <MotionButton className="btn primary large fc-show" onClick={reveal}>Show answer<kbd>Space</kbd></MotionButton>
       ) : (
-        <div className="grades" role="group" aria-label="How well did you remember it?">
+        <Reveal className="grades" role="group" aria-label="How well did you remember it?">
           {GRADES.map((g) => (
             <MotionButton key={g.g} className={`btn grade ${g.cls}`} onClick={() => rate(g.g)} aria-keyshortcuts={g.key}>
               <span className="g-label">{g.label}</span><small>Next in {iv[g.g]}</small><kbd>{g.key}</kbd>
             </MotionButton>
           ))}
-        </div>
+        </Reveal>
       )}
-    </div>
+      {foot}
+    </Split>
   );
 }

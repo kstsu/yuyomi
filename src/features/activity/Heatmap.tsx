@@ -26,10 +26,10 @@ export function dayLine(a: DayActivity | undefined): string {
 }
 
 /**
- * A year of study. Stamps: each studied day is a small round seal whose size and ink show how much was done.
- * Squares: the GitHub-style grid. Both are tinted with the accent. Hovering a day shows what was learned.
+ * A year of study. Squares: a grid with one square a day, darker on busier days. Stamps: each studied day is a small
+ * round seal whose size and ink show how much was done. Both are tinted with the accent. Hovering a day shows what was learned.
  */
-export function Heatmap({ activity, end, onSelect, variant = 'stamps', lang }: {
+export function Heatmap({ activity, end, onSelect, variant = 'squares', lang }: {
   activity: Record<string, DayActivity>; end?: Date; onSelect?: (key: string) => void; variant?: HeatmapStyle; lang?: string;
 }) {
   const hm = useMemo(() => buildHeatmap(activity, end ?? new Date()), [activity, end]);
@@ -54,7 +54,8 @@ export function Heatmap({ activity, end, onSelect, variant = 'stamps', lang }: {
       <div className="heatmap-scroll">
         <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="heatmap-svg" role="img"
           aria-label={`Study record for the last year: ${studied} days studied, ${hm.total} study actions`}>
-          {hm.months.map((m) => (
+          {/* A month that starts in the last column has no room for its name. */}
+          {hm.months.filter((m) => m.col < hm.weeks.length - 1).map((m) => (
             <text key={m.col + m.label} x={LEFT + m.col * PITCH} y={10} className="hm-label">{m.label}</text>
           ))}
           {['Mon', 'Wed', 'Fri'].map((d, i) => (
@@ -65,7 +66,7 @@ export function Heatmap({ activity, end, onSelect, variant = 'stamps', lang }: {
             const x = LEFT + col * PITCH, y = TOP + row * PITCH;
             const title = <title>{`${date(c)}: ${dayLine(activity[c.key])}`}</title>;
             if (variant === 'squares') {
-              return <rect key={c.key} x={x} y={y} width={CELL} height={CELL} rx={2} className={`hm-cell l${c.level}`} {...hover(c)}>{title}</rect>;
+              return <rect key={c.key} x={x} y={y} width={CELL} height={CELL} rx={2} className={`hm-cell l${c.level}${c.key === today ? ' today' : ''}`} {...hover(c)}>{title}</rect>;
             }
             const cx = x + CELL / 2, cy = y + CELL / 2;
             return (

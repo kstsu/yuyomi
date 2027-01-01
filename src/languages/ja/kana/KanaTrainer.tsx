@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useLang } from '../../../lib/store';
 import { BASIC_ROWS, COMBO_ROWS, DAKUTEN_ROWS, allKana, convert, romajiMatches, romajiOf, type KanaEntry, type KanaGroup, type Script } from '../kana';
 import { KANA_LEARNED_THRESHOLD } from '../progress';
 import { JA_STROKES } from '../strokes';
 import { ArrowRight, CaretLeft, CaretRight, CheckCircle, XCircle } from '../../../components/icons';
-import { PageHeader, PracticeButton, SpeakButton } from '../../../components/common';
+import { PracticeButton, SpeakButton } from '../../../components/common';
+import { SideNote, Split } from '../../../components/Split';
+import { LetterPad } from '../../../components/LetterPad';
 import { StrokeOrder } from '../../../components/StrokeOrder';
 import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { speak } from '../../../lib/tts';
-import { AnimatePresence, MotionButton, RevealText } from '../../../components/motion';
+import { AnimatePresence, MotionButton, RevealText, TabItem } from '../../../components/motion';
 import { playSound } from '../../../lib/sounds';
 
 type Tab = 'table' | 'quiz' | 'write';
@@ -20,31 +22,36 @@ export function KanaTrainer() {
 
   const changeScript = (s: Script) => { setScript(s); setSelected(convert('あ', s)); };
 
-  return (
-    <section>
-      <PageHeader title="Kana trainer" sub="Learn to read and write hiragana and katakana. Pick a character to hear it and see how it is written."
-        actions={
-          <div className="seg" role="group" aria-label="Script">
-            <MotionButton kind="tab" className={script === 'hiragana' ? 'active' : ''} onClick={() => changeScript('hiragana')}><span lang="ja">ひらがな</span> Hiragana</MotionButton>
-            <MotionButton kind="tab" className={script === 'katakana' ? 'active' : ''} onClick={() => changeScript('katakana')}><span lang="ja">カタカナ</span> Katakana</MotionButton>
-          </div>
-        } />
+  const tabs = (
+    <div className="split-tools">
       <div className="tabs" role="tablist">
         {(['table', 'quiz', 'write'] as Tab[]).map((t) => (
-          <MotionButton key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>
+          <TabItem key={t} role="tab" aria-selected={tab === t} row="trainer" active={tab === t} onClick={() => setTab(t)}>
             {t === 'table' ? 'Table' : t === 'quiz' ? 'Quiz' : 'Write'}
-          </MotionButton>
+          </TabItem>
         ))}
       </div>
-      {tab === 'table' && <KanaTable script={script} selected={selected} onSelect={setSelected} />}
-      {tab === 'quiz' && <KanaQuiz script={script} />}
-      {tab === 'write' && <KanaWrite script={script} selected={selected} onSelect={setSelected} />}
+      <div className="seg" role="group" aria-label="Script">
+        <MotionButton kind="tab" className={script === 'hiragana' ? 'active' : ''} aria-pressed={script === 'hiragana'} onClick={() => changeScript('hiragana')}>Hiragana</MotionButton>
+        <MotionButton kind="tab" className={script === 'katakana' ? 'active' : ''} aria-pressed={script === 'katakana'} onClick={() => changeScript('katakana')}>Katakana</MotionButton>
+      </div>
+    </div>
+  );
+  return (
+    <section>
+      <h1 className="sr-only">Kana trainer</h1>
+      {tab === 'table' && <KanaTable tabs={tabs} script={script} selected={selected} onSelect={setSelected} />}
+      {tab === 'quiz' && <KanaQuiz tabs={tabs} script={script} />}
+      {tab === 'write' && <KanaWrite tabs={tabs} script={script} selected={selected} onSelect={setSelected} />}
     </section>
   );
 }
 
-function KanaTable({ script, selected, onSelect }: { script: Script; selected: string; onSelect: (k: string) => void }) {
-  const { progress } = useLang();
+/** `tabs` is the trainer's tab row, above each tab's content. */
+interface TabProps { tabs: ReactNode; script: Script }
+
+function KanaTable({ tabs, script, selected, onSelect }: TabProps & { selected: string; onSelect: (k: string) => void }) {
+  const { progress, logActivity } = useLang();
   const section = (title: string, rows: [string, string[]][], cols: number) => (
     <div className="kana-section">
       <h3>{title}</h3>
@@ -64,20 +71,19 @@ function KanaTable({ script, selected, onSelect }: { script: Script; selected: s
     </div>
   );
   return (
-    <div className="kana-layout">
-      <div>
+    <Split top side={
+      <div className="detail">
+        <LetterPad text={selected} data={JA_STROKES} onDrawn={() => logActivity({ reviews: 1 })} />
+        <div className="fc-reading"><span>{romajiOf(selected)}</span><SpeakButton text={selected} /></div>
+        <PracticeButton text={selected} reading={selected} />
+      </div>
+    }>
+        {tabs}
         {section('Basic sounds (gojūon)', BASIC_ROWS, 5)}
         {section('Voiced sounds: dakuten ゛ and handakuten ゜', DAKUTEN_ROWS, 5)}
         {section('Combined sounds (yōon)', COMBO_ROWS, 3)}
-        <p className="tile-note"><i aria-hidden="true" />A green border means learned: you answered it correctly {KANA_LEARNED_THRESHOLD} or more times in quizzes.</p>
-      </div>
-      <aside className="card kana-detail">
-        <div className="glyph" lang="ja">{selected}</div>
-        <p className="romaji big">{romajiOf(selected)}</p>
-        <div className="row center"><SpeakButton text={selected} /><PracticeButton text={selected} reading={selected} /></div>
-        <StrokeOrder text={selected} data={JA_STROKES} size={140} />
-      </aside>
-    </div>
+        <p className="tile-note"><i aria-hidden="true" />A line under a character means learned: you answered it correctly {KANA_LEARNED_THRESHOLD} or more times in quizzes.</p>
+    </Split>
   );
 }
 
@@ -87,7 +93,7 @@ function shuffle<T>(a: T[]): T[] {
   return b;
 }
 
-function KanaQuiz({ script }: { script: Script }) {
+function KanaQuiz({ tabs, script }: TabProps) {
   const { progress, updateProgress, logActivity, logMistake } = useLang();
   const [groups, setGroups] = useState<KanaGroup[]>(['basic']);
   const [mode, setMode] = useState<'k2r' | 'r2k'>('k2r');
@@ -131,9 +137,8 @@ function KanaQuiz({ script }: { script: Script }) {
 
   if (!round) {
     return (
-      <div className="card">
-        <h2>Recognition quiz</h2>
-        <p className="muted">Ten questions. Characters you miss come back more often.</p>
+      <Split top side={<SideNote title="Kana quiz">Ten questions. Characters you miss come back more often.</SideNote>}>
+        {tabs}
         <fieldset className="row"><legend>Characters to include</legend>
           {(['basic', 'dakuten', 'combo'] as KanaGroup[]).map((g) => (
             <label key={g} className="check"><input type="checkbox" checked={groups.includes(g)}
@@ -146,34 +151,31 @@ function KanaQuiz({ script }: { script: Script }) {
         </fieldset>
         {!pool.length && <p className="field-error" role="alert">Choose at least one group of characters.</p>}
         <MotionButton className="btn primary" onClick={startRound} disabled={!pool.length}>Start 10 questions</MotionButton>
-      </div>
+      </Split>
     );
   }
 
   if (!item) {
     return (
-      <div className="card quiz">
-        <p className="quiz-meta">Round complete</p>
-        <p className="big">{score} / {round.length}</p>
-        <p>{score === round.length ? 'Perfect score.' : 'Good work. The ones you missed will come up more often.'}</p>
-        <div className="row center"><MotionButton className="btn primary" onClick={startRound}>Another round</MotionButton><MotionButton className="btn" onClick={() => setRound(null)}>Change quiz options</MotionButton></div>
-      </div>
+      <Split top side={<SideNote title={`${score} of ${round.length}`}>{score === round.length ? 'Perfect score.' : 'Good work. The ones you missed will come up more often.'}</SideNote>}>
+        {tabs}
+        <div className="row"><MotionButton className="btn primary" onClick={startRound}>Another round</MotionButton><MotionButton className="btn" onClick={() => setRound(null)}>Change quiz options</MotionButton></div>
+      </Split>
     );
   }
 
   return (
-    <div className="card quiz">
+    <Split top className="quiz" side={mode === 'k2r' ? <div className="glyph" lang="ja">{item.kana}</div> : <div className="glyph latin">{item.romaji}</div>}>
+      {tabs}
       <p className="quiz-meta">Question {i + 1} of {round.length}. Score: {score}</p>
       {mode === 'k2r' ? (
         <form onSubmit={(e) => { e.preventDefault(); if (feedback) next(); else submit(answer); }}>
-          <div className="quiz-prompt" lang="ja">{item.kana}</div>
           <label className="field" htmlFor="kana-answer"><span className="field-label">Type it in romaji</span></label>
           <input id="kana-answer" autoFocus className="input center" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="for example: ka" readOnly={!!feedback} autoComplete="off" />
           <MotionButton className="btn primary" type="submit">{feedback ? <>Next<ArrowRight /></> : 'Check'}</MotionButton>
         </form>
       ) : (
         <>
-          <div className="quiz-prompt latin">{item.romaji}</div>
           <div className="options">
             {options.map((o) => (
               <MotionButton key={o.kana} lang="ja" className={`btn option jp ${feedback && o.kana === item.kana ? 'right' : ''}`} onClick={() => submit(o.kana)} disabled={!!feedback}>{o.kana}</MotionButton>
@@ -183,30 +185,29 @@ function KanaQuiz({ script }: { script: Script }) {
         </>
       )}
       <AnimatePresence>{feedback && <RevealText key="fb" className={`feedback ${feedback.ok ? 'ok' : 'bad'}`} role="status">{feedback.ok ? <><CheckCircle />Correct</> : <><XCircle />Not quite. The answer is {feedback.correct}.</>}</RevealText>}</AnimatePresence>
-    </div>
+    </Split>
   );
 }
 
-function KanaWrite({ script, selected, onSelect }: { script: Script; selected: string; onSelect: (k: string) => void }) {
+function KanaWrite({ tabs, script, selected, onSelect }: TabProps & { selected: string; onSelect: (k: string) => void }) {
   const { logActivity } = useLang();
   const singles = allKana(script).filter((k) => k.group !== 'combo');
   const idx = singles.findIndex((k) => k.kana === selected);
   const cur = singles[idx >= 0 ? idx : 0];
   return (
-    <div className="kana-layout">
-      <div className="card">
+    <Split top side={
+      <div className="detail">
+        <StrokeOrder text={cur.kana} data={JA_STROKES} size={360} />
+        <div className="fc-reading"><span>{cur.romaji}</span></div>
+        <p className="muted small">Follow the order and direction of the animation. Strokes usually go from top to bottom and left to right.</p>
+      </div>
+    }>
+        {tabs}
         <div className="write-head">
           <MotionButton className="btn small" onClick={() => onSelect(singles[(idx - 1 + singles.length) % singles.length].kana)}><CaretLeft />Previous</MotionButton>
-          <h2><span lang="ja">{cur.kana}</span> <small className="romaji">{cur.romaji}</small></h2>
           <MotionButton className="btn small" onClick={() => onSelect(singles[(idx + 1) % singles.length].kana)}>Next<CaretRight /></MotionButton>
         </div>
         <DrawingCanvas char={cur.kana} data={JA_STROKES} onComplete={() => logActivity({ reviews: 1 })} />
-      </div>
-      <aside className="card kana-detail">
-        <h3>Stroke order</h3>
-        <StrokeOrder text={cur.kana} data={JA_STROKES} size={160} />
-        <p className="muted small">Follow the order and direction of the animation. Strokes usually go from top to bottom and left to right.</p>
-      </aside>
-    </div>
+    </Split>
   );
 }

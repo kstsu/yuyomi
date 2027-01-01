@@ -219,7 +219,7 @@ export async function play(req: PlayRequest, ctx: PlayContext): Promise<AudioSou
       } else if (src === 'system') {
         speakSystem(req.text, req.locale, rate * 0.9);
       } else {
-        throw new Error('No audio available: download the offline voice in Settings → Audio.');
+        throw new Error('No audio available: download the offline voice in Settings > Sound.');
       }
       if (stale()) throw new PlayCancelled(); // e.g. play() was aborted because a newer one paused it
       return src;

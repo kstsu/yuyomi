@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useApp, useLang } from '../../lib/store';
+import { useApp, useLang, type SettingsTab } from '../../lib/store';
 import { LANG_IDS, clampNum, parseProgressFile } from '../../lib/defaults';
 import { LANGUAGES } from '../../languages';
 import type { AppState, LangId, Level, Settings } from '../../lib/types';
@@ -15,11 +15,16 @@ import { DesktopSettings } from './DesktopSettings';
 import { TypingSettings } from './TypingSettings';
 import { ArrowCounterClockwise, Bell, CheckCircle, DownloadSimple, UploadSimple, WarningCircle } from '../../components/icons';
 import { PageHeader } from '../../components/common';
-import { MotionButton, RevealText } from '../../components/motion';
+import { MotionButton, RevealText, TabItem } from '../../components/motion';
 import { Select } from '../../components/Select';
 
+const TABS: readonly [SettingsTab, string][] = [
+  ['language', 'Language'], ['goals', 'Daily goals'], ['appearance', 'Appearance'], ['sound', 'Sound'], ['desktop', 'Desktop'], ['backup', 'Backup'],
+];
+
 export function SettingsPage() {
-  const { state, update } = useApp();
+  const { state, update, params } = useApp();
+  const [tab, setTab] = useState<SettingsTab>(params.settingsTab ?? 'language');
   const { lang } = useLang();
   const s = state.settings;
   const fileRef = useRef<HTMLInputElement>(null);
@@ -108,7 +113,13 @@ export function SettingsPage() {
   return (
     <section>
       <PageHeader title="Settings" sub="Changes are saved automatically." />
+      <div className="tabs" role="tablist" aria-label="Settings">
+        {TABS.map(([id, label]) => (
+          <TabItem key={id} role="tab" aria-selected={tab === id} row="settings" active={tab === id} onClick={() => setTab(id)}>{label}</TabItem>
+        ))}
+      </div>
       <div className="settings">
+      {tab === 'language' && <>
       <div className="section form">
         <h2>Language</h2>
         <p className="section-desc">Each language keeps its own flashcards and progress.</p>
@@ -121,8 +132,6 @@ export function SettingsPage() {
           ))}
         </div>
       </div>
-      <AppearanceSettings />
-      <SoundSettings />
       <div className="section form">
         <h2>Level</h2>
         <p className="section-desc">Your level decides which words and kanji you study and how much reading help you see.</p>
@@ -139,6 +148,8 @@ export function SettingsPage() {
         {lang.id === 'ja' && <label className="check"><input type="checkbox" checked={s.showPitch} onChange={(e) => set({ showPitch: e.target.checked })} /> Show pitch accent</label>}
       </div>
       <TypingSettings />
+      </>}
+      {tab === 'goals' && <>
       <div className="section form">
         <h2>Daily goals</h2>
         <p className="section-desc">Small goals you keep beat big goals you drop.</p>
@@ -165,7 +176,12 @@ export function SettingsPage() {
         <MotionButton className="btn small" onClick={testNotification}><Bell />Send a test reminder</MotionButton>
         {notifyMsg && <p className="field-error" role="alert"><WarningCircle />{notifyMsg}</p>}
       </div>
-      <DesktopSettings />
+      </>}
+      {tab === 'appearance' && <>
+      <AppearanceSettings />
+      </>}
+      {tab === 'sound' && <>
+      <SoundSettings />
       <AudioSettings />
       <div className="section form">
         <h2>Speech recognition</h2>
@@ -178,6 +194,11 @@ export function SettingsPage() {
             ]} /></div>
         </div>
       </div>
+      </>}
+      {tab === 'desktop' && <>
+      <DesktopSettings />
+      </>}
+      {tab === 'backup' && <>
       <div className="section form">
         <h2>Backup</h2>
         <p className="section-desc">Your progress is stored only on this computer. Export a file to keep a copy or to move it to another computer.</p>
@@ -199,6 +220,7 @@ export function SettingsPage() {
           ? <p className="field-error" role="alert"><WarningCircle />{msg.text}</p>
           : <RevealText className="feedback ok" role="status"><CheckCircle />{msg.text}</RevealText>)}
       </div>
+      </>}
       </div>
     </section>
   );

@@ -1,9 +1,9 @@
 /*
  * Design tokens. Every color, size, radius, layer and timing used by styles.css comes from here.
  *
- * Identity: sumi ink on paper with one seal-red accent (朱). Light theme is a cool near-white paper with
+ * Identity: sumi ink on paper, no color unless the user picks an accent. Light theme is a near-white paper with
  * near-black ink; dark theme is ink-black paper (never #000) with off-white text. Neutrals come from one
- * cool-gray family.
+ * gray family; the second pane of a split page is the same gray, one step away.
  *
  * Theme: colors are written as light-dark(light, dark). The page follows the operating system
  * (color-scheme: light dark) only when the choice is "Match my computer"; Settings > Appearance sets html[data-theme] to force
@@ -11,7 +11,7 @@
  *
  * Accent: the user can pick another accent in Settings > Appearance. src/lib/color.ts derives the accent-*
  * values below for any color (AA text, 3:1 fills, black or white text on fills) and sets them inline on <html>.
- * The values here are the seal-red defaults, so the first paint already looks right.
+ * The values here are the ink defaults, so the first paint already looks right.
  */
 :root {
   color-scheme: light dark;
@@ -21,20 +21,21 @@
   --color-surface: light-dark(#fbfbfc, #1b1d20);       /* the one raised surface (flashcard), dialogs, menus */
   --color-surface-2: light-dark(#eceef0, #222428);     /* hover fill, tracks, skeletons */
   --color-inset: light-dark(#f0f2f4, #18191c);         /* inputs, examples, drawing areas */
+  --color-pane: light-dark(#eceef0, #1b1d20);          /* the left half of a split page */
   --color-rule: light-dark(#dfe1e4, #2a2d31);          /* thin rules that group content */
   --color-border: light-dark(#878c93, #70757d);        /* control borders: 3:1 on paper (WCAG 1.4.11) */
   --color-border-muted: var(--color-rule);
   --color-text: light-dark(#1b1c1e, #e9eaec);          /* sumi ink */
   --color-text-muted: light-dark(#5c6168, #9ca1a8);    /* >= 5:1 on paper, surface and inset in both themes */
 
-  /* ---- the accent (seal red by default; see color.ts) ---- */
-  --color-accent: light-dark(#c8372d, #cf5b53);        /* accent text, icons, focus ring, links: >= 4.5:1 */
-  --color-accent-solid: light-dark(#c8372d, #c8372d);  /* filled buttons, stamps, the seal mark: >= 3:1 */
-  --color-accent-solid-hover: light-dark(#b0332b, #cd5048);
-  --color-on-accent: light-dark(#fbfbfc, #fbfbfc);     /* text on filled accent: 5:1 */
-  --color-on-accent-hover: light-dark(#fbfbfc, #fbfbfc);
-  --color-accent-subtle: light-dark(#f1e4e4, #311a1b);
-  --color-accent-muted: light-dark(#e1a19d, #6e2622);
+  /* ---- the accent (ink by default; see color.ts) ---- */
+  --color-accent: light-dark(#1b1c1e, #e9eaec);        /* accent text, icons, focus ring, links: >= 4.5:1 */
+  --color-accent-solid: light-dark(#1b1c1e, #e9eaec);  /* filled buttons, stamps, the seal mark: >= 3:1 */
+  --color-accent-solid-hover: light-dark(#3a3b3d, #cbccce);
+  --color-on-accent: light-dark(#f6f7f8, #141517);     /* text on filled accent */
+  --color-on-accent-hover: light-dark(#fbfbfc, #1b1c1e);
+  --color-accent-subtle: light-dark(#e0e1e2, #363739);
+  --color-accent-muted: light-dark(#939496, #7f8082);
 
   /* ---- status (always paired with an icon and words, never color alone) ---- */
   --color-ok: light-dark(#2f6b3a, #6fbf7f);            /* correct answers, matched sounds */
@@ -64,20 +65,21 @@
   --font-sans: 'Geist', 'Noto Sans JP', 'Noto Sans KR', 'Yu Gothic UI', 'Malgun Gothic', system-ui, sans-serif;
   --font-ja: 'Geist', 'Noto Sans JP', 'Yu Gothic UI', 'Meiryo', sans-serif;
   --font-ko: 'Geist', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
-  --text-xs: 0.75rem;     /* 12 */
-  --text-sm: 0.8125rem;   /* 13 */
-  --text-base: 0.9375rem; /* 15 */
-  --text-md: 1.0625rem;   /* 17 */
-  --text-lg: 1.25rem;     /* 20 */
-  --text-xl: 1.5rem;      /* 24, page titles */
-  --text-2xl: 2rem;       /* 32, key numbers */
+  --text-xs: 0.8125rem;   /* 13 */
+  --text-sm: 0.875rem;    /* 14 */
+  --text-base: 1rem;      /* 16 */
+  --text-md: 1.125rem;    /* 18 */
+  --text-lg: 1.375rem;    /* 22 */
+  --text-xl: 2.25rem;     /* 36, page titles */
+  --text-2xl: 2.25rem;    /* 36, key numbers */
+  --text-hero: 3rem;      /* 48, the line on Today */
   /* Japanese / Korean sizes: display sizes stay at weight 400 so strokes keep their shape. */
   --cjk-md: 1.25rem;
   --cjk-lg: 1.625rem;
   --cjk-xl: 2.75rem;
   --cjk-display: 4.5rem;
   --cjk-hero: 6.5rem;
-  --cjk-anchor: clamp(7rem, 15vw, 11rem);  /* the one character on Today */
+  --cjk-glyph: clamp(6rem, 12vw, 9.5rem);  /* the one letter or kanji on a split page */
   --leading-tight: 1.2;
   --leading-body: 1.55;
   --leading-cjk: 1.75;
@@ -94,14 +96,13 @@
   --space-9: 96px;
 
   /*
-   * ---- radius (shape lock): ink and paper, so nearly sharp ----
-   * Everything rectangular (buttons, inputs, menus, the flashcard, dialogs, chips) uses 2px; the focus surface
-   * and dialogs 4px. Circles are only data marks (stamps, the goal ring) and never controls.
+   * ---- radius ----
+   * Controls (buttons, inputs, menus) use 8px; small labels 5px; dialogs and floating panels 12px.
+   * Circles are only data marks (stamps, color swatches, the goal ring).
    */
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 4px;
-  --radius-pill: 2px;
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-lg: 12px;
 
   /* ---- elevation: only the focus surface (flashcard) and floating layers ---- */
   --shadow-raised: 0 1px 2px var(--color-shadow), 0 10px 30px -8px var(--color-shadow);
@@ -109,38 +110,38 @@
 
   /*
    * ---- z-index scale (the only z-index values in the app) ----
-   * sticky: sticky detail panels; rail: the navigation rail and its label; overlay: modal backdrop;
+   * menu: the menu and the language list, above the page; overlay: modal backdrop;
    * modal: dialog; popup: dropdown lists (above a dialog they open from); tooltip: heatmap tooltip.
    */
-  --z-sticky: 10;
-  --z-rail: 20;
+  --z-menu: 20;
   --z-overlay: 100;
   --z-modal: 110;
   --z-popup: 120;
   --z-tooltip: 200;
 
-  /* ---- motion: movement is done by Motion in React; CSS only fades colours on hover ---- */
+  /* ---- motion: movement is done by Motion in React; CSS fades colours on hover and slides the tint of split pages ---- */
   --dur-hover: 180ms;
 
   /* ---- layout ---- */
-  --titlebar-h: 34px;
-  --rail-w: 72px;
-  --content-max: 960px;
-  --content-pad-x: var(--space-9);
+  --titlebar-h: 46px;
+  --toolbar-h: 56px;
+  --content-max: 800px;
+  --content-pad-x: var(--space-7);
+  --pane-pad-x: clamp(var(--space-5), 5vw, var(--space-8));
   --reading-max: 68ch;
-  --control-h: 36px;
-  --control-h-sm: 30px;
-  --control-h-lg: 44px;
+  --control-h: 42px;
+  --control-h-sm: 36px;
+  --control-h-lg: 50px;
 }
 
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
-@media (max-width: 1100px) {
-  :root { --content-pad-x: var(--space-7); }
-}
-@media (max-width: 960px) {
+@media (max-width: 1000px) {
   :root { --content-pad-x: var(--space-6); }
+}
+@media (max-height: 720px) {
+  :root { --titlebar-h: 40px; --toolbar-h: 48px; }
 }
 
 /* Theme/accent switch: blend colours instead of snapping. useThemeMorph (src/lib/useTheme.ts) adds the class and sets the duration. */

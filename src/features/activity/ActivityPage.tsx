@@ -12,7 +12,7 @@ import { activityCount, computeStreak, levelFor, mergeActivity, monthGrid } from
 import { dayKey, formatLong, parseDayKey } from '../../lib/dates';
 import { StatsRow } from '../dashboard/StatsRow';
 import { PageHeader } from '../../components/common';
-import { MotionButton } from '../../components/motion';
+import { MotionButton, TabItem } from '../../components/motion';
 
 type View = 'year' | 'month' | 'day';
 
@@ -43,9 +43,9 @@ export function ActivityPage() {
         )} />
       <div className="tabs" role="tablist">
         {(['year', 'month', 'day'] as View[]).map((v) => (
-          <MotionButton key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab active' : 'tab'} onClick={() => setView(v)}>
+          <TabItem key={v} role="tab" aria-selected={view === v} row="record" active={view === v} onClick={() => setView(v)}>
             {v[0].toUpperCase() + v.slice(1)}
-          </MotionButton>
+          </TabItem>
         ))}
       </div>
       <div className="record-view">

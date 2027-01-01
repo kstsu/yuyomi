@@ -4,7 +4,7 @@ import { matchAnswer, type AnswerMatch } from '../../lib/answers';
 import { playSound } from '../../lib/sounds';
 import { ArrowClockwise, ArrowRight, CheckCircle, TextAa, WarningCircle, XCircle } from '../../components/icons';
 import { EmptyState, JpText, LineSkeleton, PageHeader } from '../../components/common';
-import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
+import { AnimatePresence, MotionButton, Reveal, TabItem } from '../../components/motion';
 import { TypingInput } from '../typing/TypingInput';
 import { loadEngine } from './engines';
 import { choices, formsForStep, isWeak, pickQuestion, recordAnswer, type FormStats, type Question } from './drill';
@@ -131,7 +131,7 @@ function Drill({ engine }: { engine: ConjugationEngine }) {
       <div className="conj-controls">
         <div className="tabs" role="group" aria-label="Forms to practise">
           {STEPS.map(({ step: s, label }) => (
-            <MotionButton key={s} type="button" aria-pressed={step === s} className={step === s ? 'tab active' : 'tab'} onClick={() => chooseStep(s)}>{label}</MotionButton>
+            <TabItem key={s} aria-pressed={step === s} row="forms" active={step === s} onClick={() => chooseStep(s)}>{label}</TabItem>
           ))}
         </div>
         <div className="seg" role="group" aria-label="How to answer">

@@ -1,6 +1,6 @@
 /* global document, localStorage */
 // Runs before the page paints: apply the theme and accent saved last time, so a Light user never sees a dark
-// first frame and a custom accent never flashes the default red.
+// first frame and a custom accent never flashes the default ink.
 // The real settings load asynchronously (src/lib/storage.ts); useTheme in App.tsx keeps these copies up to date
 // (src/lib/themeBoot.ts writes them).
 try {

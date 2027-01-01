@@ -7,7 +7,7 @@
  *  goal     a small seal "thunk" when the daily goal is reached
  *
  * Every sound is under half a second and peaks well below full scale. The app sets the on/off switch and the
- * volume from Settings > Sounds with setSoundConfig().
+ * volume from Settings > Sound with setSoundConfig().
  */
 
 export type SoundName = 'correct' | 'wrong' | 'flip' | 'goal';

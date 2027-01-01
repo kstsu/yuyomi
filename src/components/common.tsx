@@ -6,6 +6,21 @@ import { useApp, useLang } from '../lib/store';
 import { BarFill, MotionButton, Skel } from './motion';
 import { useNativeAudio } from '../languages/useNativeAudio';
 
+/** How a word that is already on screen is read: its reading, pronunciation and romanization, according to settings. */
+export function Reading({ w, r }: { w: string; r: string }) {
+  const { state } = useApp();
+  const { lang } = useLang();
+  const { showFurigana, showRomaji } = state.settings;
+  const hint = showFurigana ? lang.pronunciationHint?.(w) : null;
+  return (
+    <>
+      {showFurigana && w !== r && <span lang={lang.id}>{r}</span>}
+      {hint && <span lang={lang.id} title="How it is pronounced">[{hint}]</span>}
+      {showRomaji && <span>{lang.romanize(r)}</span>}
+    </>
+  );
+}
+
 /** Shows a word with its reading aid (furigana) / romanization according to settings. */
 export function JpText({ w, r, size }: { w: string; r: string; size?: 'lg' | 'xl' }) {
   const { state } = useApp();

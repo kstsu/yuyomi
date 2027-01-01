@@ -37,11 +37,11 @@ describe('Quick review keyboard focus', () => {
     expect(document.activeElement).toBe(show);
   });
 
-  it('moves focus to the first grade button once the answer is shown', async () => {
+  it('moves focus to Good, the usual answer, once the answer is shown', async () => {
     const show = await open();
     fireEvent.click(show);
-    const again = await screen.findByRole('button', { name: /Again/ });
-    expect(document.activeElement).toBe(again);
+    const good = await screen.findByRole('button', { name: /Good/ });
+    expect(document.activeElement).toBe(good);
   });
 
   it('focuses Show answer again on the next card after a rating', async () => {
@@ -54,14 +54,14 @@ describe('Quick review keyboard focus', () => {
   it('keeps focus on a grade button while a rating is being saved and after it fails', async () => {
     const reject = open({ rate: new Error('main window said no') });
     fireEvent.click(await reject);
-    const again = await screen.findByRole('button', { name: /Again/ });
-    fireEvent.click(again);
+    const good = await screen.findByRole('button', { name: /Good/ });
+    fireEvent.click(good);
     // A disabled button would lose focus to the body in a real browser, so busy must not use the disabled attribute.
-    expect(again.hasAttribute('disabled')).toBe(false);
-    expect(again.getAttribute('aria-disabled')).toBe('true');
+    expect(good.hasAttribute('disabled')).toBe(false);
+    expect(good.getAttribute('aria-disabled')).toBe('true');
     await screen.findByText('main window said no');
-    expect(again.getAttribute('aria-disabled')).not.toBe('true');
-    expect(document.activeElement).toBe(again);
+    expect(good.getAttribute('aria-disabled')).not.toBe('true');
+    expect(document.activeElement).toBe(good);
   });
 
   it('announces the grade intervals in words when the answer is shown', async () => {
@@ -73,9 +73,9 @@ describe('Quick review keyboard focus', () => {
 
   it('does not rate the card when Enter is held on a grade button', async () => {
     fireEvent.click(await open());
-    const again = await screen.findByRole('button', { name: /Again/ });
-    expect(fireEvent.keyDown(again, { key: 'Enter', repeat: true })).toBe(false);
-    expect(fireEvent.keyDown(again, { key: 'Enter' })).toBe(true);
+    const good = await screen.findByRole('button', { name: /Good/ });
+    expect(fireEvent.keyDown(good, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(good, { key: 'Enter' })).toBe(true);
   });
 });
 

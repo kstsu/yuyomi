@@ -103,7 +103,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
     return () => window.removeEventListener('keydown', onKey);
   }, [view, reveal, rate]);
 
-  // Enter on Show answer reveals and moves focus to Again; the key repeat would then click Again and rate the card.
+  // Enter on Show answer reveals and moves focus to Good, the usual answer; the key repeat would then click it and rate the card.
   const doneId = useId();
   const holdingEnter = (e: ReactKeyboardEvent<HTMLButtonElement>) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
 
@@ -163,13 +163,13 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
         {!shown ? (
           <MotionButton className="btn primary wide" autoFocus onClick={reveal}>Show answer <kbd>Space</kbd></MotionButton>
         ) : (
-          <div className="grades mini-grades" role="group" aria-label="How well did you remember it?">
-            {GRADES.map((g, i) => (
-              <MotionButton key={g.g} className={`btn grade ${g.cls}`} autoFocus={i === 0} aria-disabled={busy} onClick={() => void rate(g.g)} onKeyDown={holdingEnter} aria-keyshortcuts={String(g.g)}>
+          <Reveal className="grades mini-grades" role="group" aria-label="How well did you remember it?">
+            {GRADES.map((g) => (
+              <MotionButton key={g.g} className={`btn grade ${g.cls}`} autoFocus={g.g === 3} aria-disabled={busy} onClick={() => void rate(g.g)} onKeyDown={holdingEnter} aria-keyshortcuts={String(g.g)}>
                 <span className="g-label">{g.label}</span><small>{card.intervals[g.g]}</small><kbd>{g.g}</kbd>
               </MotionButton>
             ))}
-          </div>
+          </Reveal>
         )}
       </div>
     </>

@@ -1,30 +1,23 @@
-/* ---------- Study now: the block on Today and the session page (features/session) ---------- */
+/* ---------- Study now: the session page (features/session). Its block on Today is .hero in styles.css. ---------- */
 
-/* Today: the one big action, first on the page. */
-.study-now { margin: 0 0 var(--space-7); }
-.study-now-lead { font-size: var(--text-md); margin: 0 0 var(--space-3); }
-.study-now-row { display: flex; align-items: center; gap: var(--space-3) var(--space-5); flex-wrap: wrap; }
-.btn.large.study-now-btn { height: 56px; padding: 0 var(--space-6); font-size: var(--text-md); }
-.study-now-hint { color: var(--color-text-muted); max-width: 46ch; }
-/* The Begin row used to separate the counts from the study record; keep that breathing room. */
-.today-line + .today-record { margin-top: var(--space-7); }
-
-/* Session page: the three parts, the current one underlined in the accent like the sub-page links. */
-.session-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); list-style: none; padding: 0; margin: 0 0 var(--space-5); font-size: var(--text-sm); color: var(--color-text-muted); }
+/* The steps and "Finish later", at the top of the right half. */
+.session-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-6); }
+.session-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); list-style: none; padding: 0; margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.session-steps li + li { margin: 0; }
 .session-step-item { display: inline-flex; align-items: center; gap: var(--space-1); padding-bottom: var(--space-1); border-bottom: 2px solid transparent; }
 .session-step-item.current { color: var(--color-text); font-weight: 500; border-bottom-color: var(--color-accent-solid); }
 .session-step-item.done svg { color: var(--color-ok); }
 .session-step-note { font-size: var(--text-xs); }
-.session-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; max-width: 680px; margin-top: var(--space-4); }
+.session-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-4); }
 .session-foot .shortcut-hint { margin: 0; }
 .quiz > .session-skip { margin-top: var(--space-4); }
 
 /* The summary at the end. */
-.session-summary { max-width: var(--reading-max); }
+.session-summary { max-width: 720px; margin-inline: auto; padding: var(--space-5) 0; }
 .summary-head { display: flex; align-items: flex-start; gap: var(--space-4); margin-bottom: var(--space-5); }
 .summary-head h2 { font-size: var(--text-lg); font-weight: 500; margin: 0 0 var(--space-1); }
 .summary-head p { margin: 0; }
-.summary-seal { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1.5px solid var(--color-accent-solid); border-radius: var(--radius-sm); color: var(--color-accent); font-size: 22px; }
+.summary-seal { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--color-accent-solid); color: var(--color-on-accent); font-size: 22px; }
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-5) var(--space-7); }
 .summary-grid h3 { margin-top: 0; }
 .summary-grid .big { margin-top: 0; }

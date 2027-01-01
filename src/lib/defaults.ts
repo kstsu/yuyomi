@@ -1,5 +1,5 @@
-import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangProgress, Level, Mistake, ScriptStat, Settings, StoredCard, Theme } from './types';
-import { DEFAULT_ACCENT, normalizeHex } from './color';
+import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangProgress, Level, MenuLabels, Mistake, ScriptStat, Settings, StoredCard, Theme } from './types';
+import { DEFAULT_ACCENT, SEAL_RED, normalizeHex } from './color';
 import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './notebook';
 import { MILESTONES_CAP, MILESTONE_ID_RE } from './milestones';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY, parseHotkey } from './hotkeys';
@@ -28,8 +28,9 @@ export function defaultState(): AppState {
       voices: { ja: 0, ko: 0 },
       onboarded: false,
       theme: 'dark',
+      menuLabels: 'characters',
       accent: DEFAULT_ACCENT,
-      heatmapStyle: 'stamps',
+      heatmapStyle: 'squares',
       sounds: true,
       soundVolume: 60,
       quickReviewEnabled: true,
@@ -58,7 +59,8 @@ const LEVELS: readonly Level[] = ['beginner', 'intermediate', 'advanced'];
 const AUDIO_SOURCES: readonly Settings['audioSource'][] = ['auto', 'engine', 'system'];
 const WHISPER_MODELS: readonly Settings['whisperModel'][] = ['base', 'small'];
 export const THEMES: readonly Theme[] = ['system', 'dark', 'light'];
-export const HEATMAP_STYLES: readonly HeatmapStyle[] = ['stamps', 'squares'];
+export const HEATMAP_STYLES: readonly HeatmapStyle[] = ['squares', 'stamps'];
+export const MENU_LABELS: readonly MenuLabels[] = ['characters', 'english'];
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Highest save-file version this build understands. */
@@ -239,6 +241,15 @@ function hotkeys(v: Record<string, unknown>): Pick<Settings, 'quickReviewHotkey'
   return { quickReviewHotkey, lookupHotkey };
 }
 
+/**
+ * Seal red was the default before ink. Files from that time have no menuLabels, so red there means "never changed"
+ * and becomes the new default; red picked since then is kept.
+ */
+function savedAccent(v: Record<string, unknown>): string | null {
+  const hex = normalizeHex(v.accent);
+  return hex === SEAL_RED && v.menuLabels === undefined ? null : hex;
+}
+
 function normalizeSettings(v: unknown): Settings {
   const d = defaultState().settings;
   if (!isRecord(v)) return d;
@@ -262,8 +273,10 @@ function normalizeSettings(v: unknown): Settings {
     voices: { ...d.voices, ...voices },
     onboarded: typeof v.onboarded === 'boolean' ? v.onboarded : d.onboarded,
     theme: oneOf(v.theme, THEMES, d.theme),
-    accent: normalizeHex(v.accent) ?? d.accent,
-    heatmapStyle: oneOf(v.heatmapStyle, HEATMAP_STYLES, d.heatmapStyle),
+    menuLabels: oneOf(v.menuLabels, MENU_LABELS, d.menuLabels),
+    accent: savedAccent(v) ?? d.accent,
+    // Stamps were the default before squares, in the same files that had red as the default (see above).
+    heatmapStyle: v.menuLabels === undefined ? d.heatmapStyle : oneOf(v.heatmapStyle, HEATMAP_STYLES, d.heatmapStyle),
     sounds: typeof v.sounds === 'boolean' ? v.sounds : d.sounds,
     soundVolume: Math.round(clampNum(v.soundVolume, 0, MAX_VOLUME, d.soundVolume)),
     quickReviewEnabled: bool(v.quickReviewEnabled, d.quickReviewEnabled),

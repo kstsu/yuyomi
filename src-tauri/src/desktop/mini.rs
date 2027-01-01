@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Physical
 
 pub const LABEL: &str = "mini";
 const WIDTH: f64 = 380.0;
-const HEIGHT: f64 = 300.0;
+const HEIGHT: f64 = 360.0;
 /// Distance from the screen edge (corner placement) or from the cursor, in logical pixels.
 const MARGIN: f64 = 16.0;
 /// Blurs right after opening are focus churn, not the user leaving.

@@ -9,13 +9,13 @@ import type { Vocab } from '../../lib/types';
 import { VoiceCheck } from '../../components/VoiceCheck';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
 import { CaretLeft, Check, Play, Plus, SealCheck, SpeakerHigh, Stop, WarningCircle } from '../../components/icons';
-import { WordPopover } from './WordPopover';
+import { Split } from '../../components/Split';
 import {
   finishStory, isStudied, levelLabel, readiness, romanizeSentence, rubyParts, spokenText,
   type Story, type StorySentence, type StoryToken,
 } from './stories';
 
-interface OpenWord { key: string; el: HTMLElement; token: StoryToken & { v: string } }
+interface OpenWord { key: string; token: StoryToken & { v: string } }
 
 /** A token with its furigana over the kanji only (when furigana are on). */
 function TokenText({ token, furigana }: { token: StoryToken; furigana: boolean }) {
@@ -96,27 +96,19 @@ export function StoryReader({ story, onBack }: { story: Story; onBack: () => voi
     return next;
   });
 
-  const openRef = useRef<OpenWord | null>(null);
-  useEffect(() => { openRef.current = open; }, [open]);
-  const closeWord = useCallback((returnFocus: boolean) => {
-    if (returnFocus) openRef.current?.el.focus();
-    setOpen(null);
-  }, []);
-
   const finish = () => {
     updateProgress((p) => finishStory(p, story.id, dayKey()));
     playSound('goal');
   };
 
-  /** `start` is the index of tokens[0] in its sentence, so every word has one key (`sentence-token`) for the popover. */
+  /** `start` is the index of tokens[0] in its sentence, so every word has one key (`sentence-token`). */
   const renderTokens = (tokens: StoryToken[], si: number, start: number) => tokens.map((t, k) => {
     const key = `${si}-${start + k}`;
     if (!t.v || !vocab.has(t.v)) return <span key={key}><TokenText token={t} furigana={furigana && isJa} /></span>;
     const token = t as StoryToken & { v: string };
     return (
       <MotionButton key={key} kind="tab" type="button" className={`story-word${open?.key === key ? ' is-open' : ''}`}
-        aria-haspopup="dialog" aria-expanded={open?.key === key}
-        onClick={(e) => { const el = e.currentTarget; setOpen((cur) => (cur?.key === key ? null : { key, el, token })); }}>
+        aria-pressed={open?.key === key} onClick={() => setOpen((cur) => (cur?.key === key ? null : { key, token }))}>
         <TokenText token={t} furigana={furigana && isJa} />
       </MotionButton>
     );
@@ -138,8 +130,21 @@ export function StoryReader({ story, onBack }: { story: Story; onBack: () => voi
 
   const openVocab = open ? vocab.get(open.token.v) : undefined;
 
+  const side = (
+    <div className="word-side" aria-live="polite">
+      {open && openVocab ? (
+        <WordCard key={open.key} v={openVocab} written={open.token.t} romaji={romaji} onPlay={() => playWord(openVocab)}
+          onAdd={(cardId) => updateProgress((p) => withNewCard(p, cardId))}
+          studied={isStudied(progress.cards[vocabCardId(openVocab)])}
+          inCards={Object.hasOwn(progress.cards, vocabCardId(openVocab))}
+          inStudy={isInStudy(lang.decks, state.settings.level, vocabCardId(openVocab))} />
+      ) : <p className="muted">Pick a word in the story to see what it means.</p>}
+    </div>
+  );
+
   return (
     <section className="story">
+      <Split top className="wide-main" side={side}>
       <MotionButton className="btn small ghost back-link" onClick={onBack}><CaretLeft />All stories</MotionButton>
       <header className="page-head story-head">
         <div>
@@ -171,7 +176,7 @@ export function StoryReader({ story, onBack }: { story: Story; onBack: () => voi
         <div className="banner error" role="alert">
           <WarningCircle />
           <span className="banner-body">This could not be played: {audioErr}</span>
-          <MotionButton className="btn small" onClick={() => nav('settings')}>Audio settings</MotionButton>
+          <MotionButton className="btn small" onClick={() => nav('settings', { settingsTab: 'sound' })}>Audio settings</MotionButton>
           <MotionButton className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</MotionButton>
         </div>
       )}
@@ -212,29 +217,12 @@ export function StoryReader({ story, onBack }: { story: Story; onBack: () => voi
         )}
       </div>
 
-      {open && openVocab && (
-        <WordPopover key={open.key} anchor={open.el} onClose={closeWord}
-          heading={<WordHeading v={openVocab} langId={lang.id} />}>
-          <WordCard v={openVocab} written={open.token.t} romaji={romaji} onPlay={() => playWord(openVocab)}
-            onAdd={(cardId) => updateProgress((p) => withNewCard(p, cardId))}
-            studied={isStudied(progress.cards[vocabCardId(openVocab)])}
-            inCards={Object.hasOwn(progress.cards, vocabCardId(openVocab))}
-            inStudy={isInStudy(lang.decks, state.settings.level, vocabCardId(openVocab))} />
-        </WordPopover>
-      )}
+      </Split>
     </section>
   );
 }
 
-function WordHeading({ v, langId }: { v: Vocab; langId: string }) {
-  return (
-    <>
-      <span className="word-pop-word jp" lang={langId}>{v.w}</span>
-      {v.r !== v.w && <span className="jp muted" lang={langId}>{v.r}</span>}
-    </>
-  );
-}
-
+/** The word picked in the story: how it is read, what it means, and a way to add it to the cards. */
 function WordCard({ v, written, romaji, onPlay, onAdd, studied, inCards, inStudy }: {
   v: Vocab; written: string; romaji: boolean; onPlay: () => void; onAdd: (cardId: string) => void;
   studied: boolean; inCards: boolean; inStudy: boolean;
@@ -244,29 +232,28 @@ function WordCard({ v, written, romaji, onPlay, onAdd, studied, inCards, inStudy
   const status = useRef<HTMLSpanElement>(null);
   const cardId = vocabCardId(v);
   const exam = lang.id === 'ja' ? `JLPT N${v.level}` : levelLabel(lang.id, v.level).exam;
-  // The Add button is replaced by a status line: keep focus inside the popover.
+  // The Add button is replaced by a status line: keep focus there.
   useEffect(() => { if (added) status.current?.focus(); }, [added]);
 
   return (
-    <div className="word-pop-body">
-      {romaji && <p className="romaji">{lang.romanize(v.r.split(/[;(]/)[0]!.trim())}</p>}
-      <p className="word-pop-meaning">{v.m}</p>
-      {written !== v.w && <p className="muted small">In this story: <span className="jp" lang={lang.id}>{written}</span></p>}
-      <p className="word-pop-meta">
-        <span className="chip">{exam}</span>
-        {studied && <span className="chip ok"><Check />Studied</span>}
-      </p>
-      <div className="row">
+    <Reveal className="detail">
+      <div className={`fc-front jp ${[...v.w].length > 4 ? 'len-l' : 'len-m'}`} lang={lang.id}>{v.w}</div>
+      <div className="fc-reading">
+        {v.r !== v.w && <span lang={lang.id}>{v.r}</span>}
+        {romaji && <span>{lang.romanize(v.r.split(/[;(]/)[0]!.trim())}</span>}
         <MotionButton type="button" className="icon-btn" aria-label={`Play audio: ${v.w}`} title="Play audio" onClick={onPlay}><SpeakerHigh /></MotionButton>
-        {added ? (
-          <span ref={status} tabIndex={-1} className="small word-pop-have" role="status"><Check />Added to your cards</span>
-        ) : inCards ? (
-          <span className="muted small word-pop-have"><Check />In your cards</span>
-        ) : (
-          <MotionButton type="button" className="btn small" onClick={() => { onAdd(cardId); setAdded(true); }}><Plus />Add to my cards</MotionButton>
-        )}
       </div>
+      <p className="meaning">{v.m}</p>
+      {written !== v.w && <p className="muted small">In this story: <span className="jp" lang={lang.id}>{written}</span></p>}
+      <p className="muted small">{exam}{studied && ', studied'}</p>
+      {added ? (
+        <span ref={status} tabIndex={-1} className="small word-have" role="status"><Check />Added to your cards</span>
+      ) : inCards ? (
+        <span className="muted small word-have"><Check />In your cards</span>
+      ) : (
+        <MotionButton type="button" className="btn small" onClick={() => { onAdd(cardId); setAdded(true); }}><Plus />Add to my cards</MotionButton>
+      )}
       {added && !inStudy && <p className="muted small">Flashcards shows it once your level in Settings includes {exam}.</p>}
-    </div>
+    </Reveal>
   );
 }

@@ -3,7 +3,7 @@ import { useApp, useLang } from '../../lib/store';
 import { VoiceCheck } from '../../components/VoiceCheck';
 import { ArrowRight, Headphones } from '../../components/icons';
 import { EmptyState, PageHeader } from '../../components/common';
-import { AnimatePresence, MotionButton } from '../../components/motion';
+import { AnimatePresence, MotionButton, TabItem } from '../../components/motion';
 import { playSound } from '../../lib/sounds';
 import { answerOptions, listeningMistake, listeningPool, type ListenMode } from './quiz';
 import { ChoiceOptions, ListenFeedback, PlayButtons, playItem } from './ListenParts';
@@ -58,7 +58,7 @@ export function ListeningPage() {
       <VoiceCheck />
       <div className="tabs" role="group" aria-label="Exercise type">
         {([['meaning', 'Pick the meaning'], ['type', 'Type what you hear'], ['sentence', 'Sentences']] as [ListenMode, string][]).map(([m, l]) => (
-          <MotionButton key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'tab active' : 'tab'} onClick={() => { touch(); setMode(m); setPick(randomPick); setResult(null); setInput(''); }}>{l}</MotionButton>
+          <TabItem key={m} aria-pressed={mode === m} row="listen" active={mode === m} onClick={() => { touch(); setMode(m); setPick(randomPick); setResult(null); setInput(''); }}>{l}</TabItem>
         ))}
       </div>
       <div className="card quiz">

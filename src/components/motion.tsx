@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { AnimatePresence, LazyMotion, MotionConfig, m, type HTMLMotionProps, type Transition } from 'motion/react';
 
 /**
- * All UI movement lives here, in React, using Motion. CSS only fades colours (background, border, shadow).
+ * All UI movement lives here, in React, using Motion. CSS fades colours (background, border, shadow) and slides the tint of split pages.
  * Motion is told to ignore the operating system's reduced-motion setting, so animations are always on.
  */
 
@@ -63,7 +63,14 @@ export function MotionButton({ kind, disabled, className, ...rest }: HTMLMotionP
 export const IconButton = (props: HTMLMotionProps<'button'>) => <MotionButton kind="icon" {...props} />;
 export const MotionTile = (props: HTMLMotionProps<'button'>) => <MotionButton kind="tile" {...props} />;
 export const NavButton = (props: HTMLMotionProps<'button'>) => <MotionButton kind="nav" {...props} />;
-export const TabButton = (props: HTMLMotionProps<'button'>) => <MotionButton kind="tab" {...props} />;
+
+/** The line under the chosen word of a row; it glides to the next one chosen. `row` names the row. */
+export const ChosenLine = ({ row }: { row: string }) => <m.span layoutId={`${row}-line`} className="chosen-line" aria-hidden="true" transition={SPRING} />;
+
+/** One word of an in-page tab row. Pass the aria state (aria-selected or aria-pressed) that fits the row. */
+export function TabItem({ row, active, children, ...rest }: HTMLMotionProps<'button'> & { row: string; active: boolean; children: ReactNode }) {
+  return <MotionButton type="button" className={active ? 'tab active' : 'tab'} {...rest}>{children}{active && <ChosenLine row={row} />}</MotionButton>;
+}
 
 const rise = {
   initial: { opacity: 0, y: 6 },
@@ -131,28 +138,20 @@ export function PageTransition({ id, children }: { id: string; children: ReactNo
   );
 }
 
-/** The seal-red frame around the active rail character; glides to the clicked section (shared layoutId). */
-export function RailSeal() {
-  return <m.span layoutId="rail-seal" className="rail-seal" aria-hidden="true" transition={SPRING} />;
-}
-
-/** Accent underline of the active sub-page link; glides between links (shared layoutId). */
-export function SubUnderline() {
-  return <m.span layoutId="subnav-underline" className="subnav-line" aria-hidden="true" transition={SPRING} />;
-}
-
-/** A floating label that slides in from the side, e.g. the rail's section name. Wrap in AnimatePresence. */
-export function SideTip({ top, children, className = 'rail-tip' }: { top: number; children: ReactNode; className?: string }) {
+/** The menu: slides in a little from the left edge it sits on. Wrap in AnimatePresence. */
+export function MenuPanel(props: HTMLMotionProps<'nav'>) {
   return (
-    <m.div className={className} aria-hidden="true" style={{ top, y: '-50%' }}
-      initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}
-      exit={{ opacity: 0, x: 4, transition: { duration: 0.08 } }}>
-      {children}
-    </m.div>
+    <m.nav initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0, transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] } }}
+      exit={{ opacity: 0, transition: { duration: 0.1 } }} {...props} />
   );
 }
 
-/** A small floating panel (menus, popovers) that fades and drops in. Wrap in AnimatePresence. */
+/** One entry of the menu: entries arrive one after the other (`index`), quickly enough to never be waited for. */
+export function MenuItem({ index, ...rest }: HTMLMotionProps<'li'> & { index: number }) {
+  return <m.li initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0, transition: { duration: 0.2, delay: index * 0.022, ease: [0.16, 1, 0.3, 1] } }} {...rest} />;
+}
+
+/** A small floating panel (the language list) that fades and drops in. Wrap in AnimatePresence. */
 export function Pop(props: HTMLMotionProps<'div'>) {
   return (
     <m.div initial={{ opacity: 0, scale: 0.97, x: 6 }} animate={{ opacity: 1, scale: 1, x: 0, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}

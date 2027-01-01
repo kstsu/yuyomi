@@ -16,8 +16,9 @@ export type Page =
   | 'listening' | 'pronunciation' | 'journal' | 'mistakes' | 'activity' | 'settings' | 'help' | 'about' | (string & {});
 
 export interface PronTarget { text: string; reading: string; meaning?: string; alternatives?: string[] }
+export type SettingsTab = 'language' | 'goals' | 'appearance' | 'sound' | 'desktop' | 'backup';
 /** vocabId and kanji come from search: the page scrolls to that item and marks it. */
-export interface NavParams { target?: PronTarget; lessonId?: string; vocabId?: string; kanji?: string }
+export interface NavParams { target?: PronTarget; lessonId?: string; vocabId?: string; kanji?: string; settingsTab?: SettingsTab }
 
 /** Set when saved progress could not be loaded; saving stays blocked until the user decides. */
 export interface LoadProblem { message: string; copyName: string | null; hasBackup: boolean }

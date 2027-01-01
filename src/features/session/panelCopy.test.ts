@@ -12,22 +12,22 @@ const session = (due: string[] = ['d1']): SessionState => createSession({
 describe('the Study now block on Today', () => {
   it('says how long the session takes and what is in it', () => {
     expect(panelCopy(8, 5, null)).toEqual({
+      title: 'About 4 minutes', lines: ['8 reviews and 5 new cards', 'One listening question and a sentence to say'],
       button: 'Study now', action: 'session',
-      hint: 'About 4 minutes: 8 reviews, 5 new cards, a listening question and a sentence to say.',
     });
-    expect(panelCopy(1, 0, null).hint).toBe('About 2 minutes: 1 review, a listening question and a sentence to say.');
+    expect(panelCopy(1, 0, null)).toMatchObject({ title: 'About 2 minutes', lines: ['1 review', 'One listening question and a sentence to say'] });
   });
 
   it('is calm about a day with no cards left, and still offers the short round', () => {
     expect(panelCopy(0, 0, null)).toEqual({
-      button: 'Study now', action: 'session', lead: 'You are all caught up on cards today.',
-      hint: 'About 2 minutes: a listening question and a sentence to say.',
+      title: 'All caught up', lines: ['No cards are waiting. About 2 minutes:', 'one listening question and a sentence to say'],
+      button: 'Study now', action: 'session',
     });
   });
 
   it('offers to continue an unfinished session', () => {
     const started = sessionReducer(session(['d1', 'd2']), { type: 'card', action: { type: 'rated', id: 'd1', grade: Rating.Good } });
-    expect(panelCopy(1, 0, started)).toMatchObject({ button: 'Continue session', hint: 'You stopped at cards. Everything so far is saved.' });
+    expect(panelCopy(1, 0, started)).toMatchObject({ button: 'Continue session', lines: ['You stopped at cards. Everything so far is saved.'] });
   });
 
   it('does not say "continue" for a session that was opened but not touched', () => {
@@ -36,8 +36,8 @@ describe('the Study now block on Today', () => {
 
   it('after the session, suggests shadowing when nothing is waiting, or a little more when cards are', () => {
     const done = { ...session(), step: 'summary' as const };
-    expect(panelCopy(0, 0, done)).toMatchObject({ button: 'Try shadowing', action: 'shadowing', lead: 'Today\'s session is done. Nice work.' });
-    expect(panelCopy(2, 1, done)).toMatchObject({ button: 'Study a little more', action: 'session', hint: '3 more cards are ready if you want them.' });
+    expect(panelCopy(0, 0, done)).toMatchObject({ title: 'Done for today', button: 'Try shadowing', action: 'shadowing' });
+    expect(panelCopy(2, 1, done)).toMatchObject({ button: 'Study a little more', action: 'session', lines: ['Nice work. 3 more cards are ready if you want them.'] });
   });
 });
 

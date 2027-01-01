@@ -113,7 +113,7 @@ describe('normalizeState', () => {
     d.progress.ja!.journal['2026-03-04'] = { text: '水を飲みます。' };
     d.progress.ja!.mistakes = [{ id: 'quiz:か', date: '2026-03-04', source: 'quiz', item: 'か', answer: 'ka', given: 'ga', count: 2 }];
     d.settings.accent = '#3f63ad';
-    d.settings.heatmapStyle = 'squares';
+    d.settings.heatmapStyle = 'stamps';
     d.settings.sounds = false;
     d.settings.soundVolume = 35;
     d.settings.quickReviewHotkey = 'Alt+Shift+R';
@@ -167,10 +167,11 @@ describe('desktop settings', () => {
 describe('appearance and sound settings', () => {
   const settings = (v: Record<string, unknown>) => normalizeState({ settings: v }).settings;
 
-  it('defaults to seal red, stamps and sounds on', () => {
+  it('defaults to ink, characters in the menu, squares and sounds on', () => {
     const d = defaultState().settings;
-    expect(d.accent).toBe('#c8372d');
-    expect(d.heatmapStyle).toBe('stamps');
+    expect(d.accent).toBe('#1b1c1e');
+    expect(d.menuLabels).toBe('characters');
+    expect(d.heatmapStyle).toBe('squares');
     expect(d.sounds).toBe(true);
     expect(d.soundVolume).toBe(60);
   });
@@ -179,13 +180,25 @@ describe('appearance and sound settings', () => {
     expect(settings({ accent: '#3F63AD' }).accent).toBe('#3f63ad');
     expect(settings({ accent: '#abc' }).accent).toBe('#aabbcc');
     for (const bad of ['red', 'url(x)', '#12345g', '#1234567', 12, null, 'expression(alert(1))']) {
-      expect(settings({ accent: bad }).accent, String(bad)).toBe('#c8372d');
+      expect(settings({ accent: bad }).accent, String(bad)).toBe('#1b1c1e');
     }
   });
 
+  it('moves the old default red to ink once, and keeps red or any other color that was chosen', () => {
+    expect(settings({ accent: '#c8372d' }).accent).toBe('#1b1c1e');
+    expect(settings({ accent: '#c8372d', menuLabels: 'characters' }).accent).toBe('#c8372d');
+    expect(settings({ accent: '#3f63ad' }).accent).toBe('#3f63ad');
+  });
+
+  it('keeps a valid menu names choice', () => {
+    expect(settings({ menuLabels: 'english' }).menuLabels).toBe('english');
+    expect(settings({ menuLabels: 'french' }).menuLabels).toBe('characters');
+  });
+
   it('validates the heatmap style, sounds flag and volume', () => {
-    expect(settings({ heatmapStyle: 'squares' }).heatmapStyle).toBe('squares');
-    expect(settings({ heatmapStyle: 'circles' }).heatmapStyle).toBe('stamps');
+    expect(settings({ heatmapStyle: 'stamps', menuLabels: 'characters' }).heatmapStyle).toBe('stamps');
+    expect(settings({ heatmapStyle: 'stamps' }).heatmapStyle, 'the old default').toBe('squares');
+    expect(settings({ heatmapStyle: 'circles', menuLabels: 'characters' }).heatmapStyle).toBe('squares');
     expect(settings({ sounds: false }).sounds).toBe(false);
     expect(settings({ sounds: 'no' }).sounds).toBe(true);
     expect(settings({ soundVolume: 150 }).soundVolume).toBe(100);
