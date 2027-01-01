@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { cacheNative, clearNativeCache, deleteEngine, play, PlayCancelled, ttsStatus, type TtsStatus } from '../../lib/audio';
+import { clearNativeCache, deleteEngine, play, PlayCancelled, ttsStatus, type TtsStatus } from '../../lib/audio';
 import { isTauri } from '../../lib/env';
+import { downloadRecordings, type PackProgress } from '../../lib/recordingPack';
 import { EngineSetup } from '../../components/VoiceCheck';
 import { DownloadSimple, Play, Trash, WarningCircle, ArrowClockwise } from '../../components/icons';
 import { LineSkeleton, ProgressBar } from '../../components/common';
@@ -13,7 +14,9 @@ import { useNativeAudio } from '../../languages/useNativeAudio';
 const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-interface PackState { done: number; total: number; errors: { rec: NativeRecording; message: string }[]; cancelled: boolean; running: boolean }
+interface PackState extends PackProgress { cancelled: boolean; running: boolean }
+
+const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** Inline two-step confirmation (replaces window.confirm): the destructive action needs a second, explicit click. */
 function ConfirmButton({ label, question, confirmLabel, onConfirm, disabled }: {
@@ -56,29 +59,18 @@ export function AudioSettings() {
   const packBytes = recs.reduce((n, r) => n + (r.b ?? 150_000), 0);
   const voice = s.voices[lang.id] ?? 0;
 
-  /** Download `list` one by one; failures are collected per file so they can be retried. */
   const downloadPack = async (list: NativeRecording[]) => {
     if (running.current || !list.length) return;
     running.current = true;
     const ctl = new AbortController();
     abort.current = ctl;
-    const errors: PackState['errors'] = [];
-    let done = 0;
-    const publish = (extra: Partial<PackState> = {}) => {
-      if (alive.current) setPack({ done, total: list.length, errors: [...errors], cancelled: false, running: true, ...extra });
-    };
-    publish();
+    let last: PackProgress = { done: 0, total: list.length, errors: [], resumesAt: null };
     try {
-      for (const rec of list) {
-        if (ctl.signal.aborted) break;
-        try { await cacheNative(rec.url); } catch (e) { errors.push({ rec, message: errText(e) }); }
-        done++;
-        publish();
-      }
+      await downloadRecordings(list, ctl.signal, (p) => { last = p; if (alive.current) setPack({ ...p, cancelled: false, running: true }); });
     } finally {
       running.current = false;
       abort.current = null;
-      publish({ running: false, cancelled: ctl.signal.aborted });
+      if (alive.current) setPack({ ...last, running: false, cancelled: ctl.signal.aborted });
       if (alive.current) refresh();
     }
   };
@@ -142,6 +134,7 @@ export function AudioSettings() {
             <>
               <p>Downloading {pack.done} of {pack.total}…{pack.errors.length > 0 && ` (${pack.errors.length} failed so far)`}</p>
               <ProgressBar value={pack.done} max={pack.total} label="Audio pack progress" />
+              {pack.resumesAt !== null && <p className="muted small" role="status">Wikimedia limits how fast recordings can be downloaded. The download continues by itself at {clock(pack.resumesAt)}. Keep this page open.</p>}
               <MotionButton type="button" className="btn small" onClick={() => abort.current?.abort()}>Cancel download</MotionButton>
             </>
           ) : (

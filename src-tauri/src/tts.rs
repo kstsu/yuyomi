@@ -347,7 +347,7 @@ fn mime_for(url: &Url) -> &'static str {
 
 /// Fetch a native recording (Lingua Libre / Tatoeba), caching it on disk.
 #[tauri::command]
-pub async fn audio_fetch(app: AppHandle, http: State<'_, Http>, url: String, cache_only: Option<bool>) -> Result<Option<NativeAudio>, String> {
+pub async fn audio_fetch(app: AppHandle, http: State<'_, Http>, url: String, cache_only: Option<bool>) -> Result<Option<NativeAudio>, net::FetchError> {
     let parsed = allowed_audio_url(&url).ok_or("audio URL not allowed")?;
     let dir = native_dir(&app)?;
     let file = dir.join(hash(&[&url]));

@@ -49,7 +49,24 @@ export async function setupEngine(onProgress: (p: TtsProgress) => void): Promise
 }
 export async function deleteEngine(): Promise<void> { await invoke('tts_delete'); engineInstalled = false; }
 export async function clearNativeCache(): Promise<void> { await invoke('audio_clear_native'); }
-export async function cacheNative(url: string): Promise<void> { await invoke('audio_fetch', { url, cacheOnly: true }); }
+/** The server asked the app to wait `seconds` before it downloads more. */
+export class SlowDown extends Error {
+  constructor(message: string, readonly seconds: number) { super(message); this.name = 'SlowDown'; }
+}
+
+/** Shape of `FetchError` in src-tauri/src/net.rs. */
+interface FetchError { message: string; retryAfter: number | null }
+const isFetchError = (e: unknown): e is FetchError => typeof e === 'object' && e !== null && 'retryAfter' in e;
+
+async function fetchNative(url: string, cacheOnly: boolean): Promise<{ base64: string; mime: string } | null> {
+  try {
+    return await invoke('audio_fetch', { url, cacheOnly });
+  } catch (e) {
+    if (!isFetchError(e)) throw e;
+    throw e.retryAfter === null ? new Error(e.message) : new SlowDown(e.message, e.retryAfter);
+  }
+}
+export async function cacheNative(url: string): Promise<void> { await fetchNative(url, true); }
 
 /** Thrown by play() when a newer play() call superseded it. Not an error to show the user. */
 export class PlayCancelled extends Error {
@@ -189,7 +206,7 @@ export async function play(req: PlayRequest, ctx: PlayContext): Promise<AudioSou
   for (const src of chain) {
     try {
       if (src === 'native') {
-        const r = await invoke<{ base64: string; mime: string } | null>('audio_fetch', { url: recs![0].url });
+        const r = await fetchNative(recs![0].url, false);
         if (stale()) throw new PlayCancelled();
         if (!r) throw new Error('The recording could not be loaded.');
         await playBase64(r.base64, r.mime, rate);
