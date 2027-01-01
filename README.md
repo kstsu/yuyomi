@@ -27,8 +27,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/assets/yuyomi-trailer.mp4"><img src="docs/assets/yuyomi-trailer.webp" width="100%" alt="yuyomi trailer: three sounds in Japanese and Korean, short stories, look up, flashcards, and speaking practice"></a><br>
-  <sub><a href="docs/assets/yuyomi-trailer.mp4">Watch the trailer with sound</a> (46 seconds)</sub>
+  <a href="docs/assets/yuyomi-trailer.mp4"><img src="docs/assets/yuyomi-trailer.webp" width="100%" alt="yuyomi trailer: one word, cat, learned in Japanese and Korean through the app, until both words become the cat logo"></a><br>
+  <sub><a href="docs/assets/yuyomi-trailer.mp4">Watch the trailer with sound</a> (1 minute)</sub>
 </p>
 
 yuyomi is for complete beginners in Japanese or Korean. You study offline without an account, and your progress stays on your PC.
