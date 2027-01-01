@@ -67,7 +67,7 @@ fn redirect_policy() -> reqwest::redirect::Policy {
 
 fn client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
-        .user_agent(concat!("learn-languages-desktop/", env!("CARGO_PKG_VERSION"), " (open-source study app)"))
+        .user_agent(concat!("yuyomi/", env!("CARGO_PKG_VERSION"), " (https://github.com/kstsu/yuyomi)"))
         .connect_timeout(CONNECT_TIMEOUT)
         .redirect(redirect_policy())
 }
