@@ -48,7 +48,10 @@ Under **Best available**, [chooseSource](../src/lib/audio.ts) builds a list in p
 
 Keep the Tauri identifier and the [storage key](../src/lib/storage.ts) stable.
 Changing the identifier hides existing progress and models. Changing the key hides the saved state.
-The desktop app uses `tauri-plugin-store` with `progress.json`. The browser uses `localStorage`.
+[The Rust progress store](../src-tauri/src/progress_store.rs) reads and writes `progress.json`. The browser uses `localStorage`.
+A save writes a temporary file and then renames it over the old one, so a crash cannot leave half a file.
+At each start, the app copies the progress it loaded to `progress.backup.json`.
+If `progress.json` is damaged, the app keeps a copy as `progress.unreadable-<time>.json`, blocks saving, and offers the backup.
 
 Each `state.progress[lang]` holds card schedules, script statistics, grammar results, and daily activity.
 The `decks` list holds each deck ID, name, enabled state, and card count.

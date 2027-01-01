@@ -265,6 +265,7 @@ input[type=range] { accent-color: var(--color-accent-solid); width: min(280px, 1
 .field-help { font-size: var(--text-xs); color: var(--color-text-muted); }
 .field-error { font-size: var(--text-sm); color: var(--color-danger); display: flex; gap: var(--space-2); align-items: center; margin: var(--space-2) 0 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-4); max-width: 640px; margin-bottom: var(--space-4); }
+.field.wide { grid-column: span 2; }
 .toolbar { display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap; margin-bottom: var(--space-5); }
 .toolbar .grow { flex: 1 1 260px; }
 .toolbar .grow .input { width: 100%; }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { LANG_IDS, clampNum, normalizeState } from '../../lib/defaults';
+import { LANG_IDS, clampNum, parseProgressFile } from '../../lib/defaults';
 import { LANGUAGES } from '../../languages';
 import type { AppState, LangId, Level, Settings } from '../../lib/types';
 import { type RestorableDecks, langList, readDeckFiles, withDeckFiles } from '../../lib/deckBackup';
@@ -56,7 +56,7 @@ export function SettingsPage() {
     let raw: unknown;
     try { raw = JSON.parse(text); } catch { setMsg({ kind: 'error', text: 'Import failed: this is not a progress file from this app. Your current progress was not changed.' }); return; }
     try {
-      const next = normalizeState(raw);
+      const next = parseProgressFile(raw);
       const decks = readDeckFiles(raw, next);
       if (decks.failed.length) {
         setMsg({ kind: 'error', text: `Import stopped: the deck cards for ${langList(decks.failed)} in this file could not be read. Your current progress was not changed.` });
@@ -171,7 +171,7 @@ export function SettingsPage() {
         <h2>Speech recognition</h2>
         <p className="section-desc">The model that listens to you in Pronunciation practice. It runs on your computer.</p>
         <div className="fields">
-          <div className="field"><span className="field-label" id="whisper-label">Whisper model</span>
+          <div className="field wide"><span className="field-label" id="whisper-label">Whisper model</span>
             <Select value={s.whisperModel} onChange={(whisperModel) => set({ whisperModel })} aria-labelledby="whisper-label" options={[
               { value: 'base', label: 'Base (about 148 MB, faster)' },
               { value: 'small', label: 'Small (about 488 MB, more accurate)' },

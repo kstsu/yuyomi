@@ -302,3 +302,12 @@ export function normalizeState(raw: unknown): AppState {
   if (typeof raw.notifiedOn === 'string' && DAY_RE.test(raw.notifiedOn)) out.notifiedOn = raw.notifiedOn;
   return out;
 }
+
+/**
+ * normalizeState for a file the user picked. Every exported file has a `progress` object (format 1 kept it at the
+ * top level). Without this check any JSON object would pass as empty progress and replace everything.
+ */
+export function parseProgressFile(raw: unknown): AppState {
+  if (!isRecord(raw) || (raw.version !== 1 && !isRecord(raw.progress))) throw new Error('This is not a progress file.');
+  return normalizeState(raw);
+}

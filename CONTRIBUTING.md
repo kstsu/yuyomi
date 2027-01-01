@@ -53,6 +53,15 @@ Other tests check script detection, dictionary forms, mini window placement, and
 
 </details>
 
+## Publish a release
+
+1. Set the same version in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`. Run `npm install` and `cargo check` to update both lock files.
+2. Merge the change, then tag it on `main` and push the tag, for example `git tag v0.1.0` and `git push origin v0.1.0`.
+3. The [release workflow](.github/workflows/release.yml) runs the checks, builds the installers, and attaches them to a draft release.
+4. Install the `.exe` from the draft, try the app, and then publish the release.
+
+To build the installers without a release, run the workflow by hand from the **Actions** tab.
+
 ## Rebuild course data
 
 For a rebuild, connect to the internet. Put `curl`, `tar`, and `bzip2` on `PATH` for the Tatoeba step.

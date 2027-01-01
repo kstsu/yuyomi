@@ -5,6 +5,7 @@
 //! streams to a `.part` file, and only renamed into place once both match.
 
 use futures_util::{Stream, StreamExt};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::fmt::Display;
@@ -18,6 +19,8 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub const RESPONSE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Time allowed between two body chunks before a download is treated as stalled.
 pub const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
+/// Seconds to wait when the server says "too many requests" without saying for how long. Wikimedia asks for at least 5.
+const DEFAULT_RETRY_AFTER: u64 = 5;
 const MAX_REDIRECTS: usize = 5;
 const PROGRESS_STEP: u64 = 512 * 1024;
 const WRITE_BUFFER: usize = 1 << 20;
@@ -101,16 +104,54 @@ pub fn part_path(dest: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
-async fn send(client: &reqwest::Client, url: &Url) -> Result<reqwest::Response, String> {
+/// Why a download failed. `retry_after` (seconds) is set when the server asked the app to slow down.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FetchError {
+    pub message: String,
+    pub retry_after: Option<u64>,
+}
+
+impl From<String> for FetchError {
+    fn from(message: String) -> Self {
+        FetchError { message, retry_after: None }
+    }
+}
+
+impl From<&str> for FetchError {
+    fn from(message: &str) -> Self {
+        message.to_string().into()
+    }
+}
+
+impl From<FetchError> for String {
+    fn from(e: FetchError) -> Self {
+        e.message
+    }
+}
+
+/// The wait a "too many requests" answer asks for, or None for any other answer.
+fn retry_after(resp: &reqwest::Response) -> Option<u64> {
+    if resp.status() != reqwest::StatusCode::TOO_MANY_REQUESTS {
+        return None;
+    }
+    let header = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+    Some(header.and_then(|v| v.trim().parse().ok()).unwrap_or(DEFAULT_RETRY_AFTER))
+}
+
+async fn send(client: &reqwest::Client, url: &Url) -> Result<reqwest::Response, FetchError> {
     if !host_allowed(url) {
-        return Err(format!("refusing to download from {} (not an allowed HTTPS host)", url.host_str().unwrap_or("?")));
+        return Err(format!("refusing to download from {} (not an allowed HTTPS host)", url.host_str().unwrap_or("?")).into());
     }
     let resp = tokio::time::timeout(RESPONSE_TIMEOUT, client.get(url.clone()).send())
         .await
         .map_err(|_| "the server did not respond in time".to_string())?
         .map_err(|e| format!("download failed: {e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("download failed: HTTP {} from {}", resp.status(), url.host_str().unwrap_or("?")));
+        return Err(FetchError {
+            message: format!("download failed: HTTP {} from {}", resp.status(), url.host_str().unwrap_or("?")),
+            retry_after: retry_after(&resp),
+        });
     }
     Ok(resp)
 }
@@ -212,13 +253,13 @@ where
 }
 
 /// Fetches a small resource into memory, refusing anything larger than `cap` bytes.
-pub async fn fetch_capped(client: &reqwest::Client, url: &Url, cap: u64) -> Result<Vec<u8>, String> {
+pub async fn fetch_capped(client: &reqwest::Client, url: &Url, cap: u64) -> Result<Vec<u8>, FetchError> {
     let resp = send(client, url).await?;
     let total = resp.content_length().unwrap_or(0);
     if total > cap {
         return Err("the file is too large".into());
     }
-    collect_capped(resp.bytes_stream(), cap, total).await
+    Ok(collect_capped(resp.bytes_stream(), cap, total).await?)
 }
 
 async fn collect_capped<S, B, E>(mut stream: S, cap: u64, total: u64) -> Result<Vec<u8>, String>
@@ -319,6 +360,22 @@ mod tests {
             let err = tauri::async_runtime::block_on(client.get(format!("http://{addr}/")).send()).unwrap_err();
             assert!(err.is_redirect(), "{target}: {err}");
         }
+    }
+
+    fn answer(status: u16, retry_after: Option<&str>) -> reqwest::Response {
+        let mut b = tauri::http::Response::builder().status(status);
+        if let Some(v) = retry_after {
+            b = b.header("retry-after", v);
+        }
+        b.body("").unwrap().into()
+    }
+
+    #[test]
+    fn too_many_requests_says_how_long_to_wait() {
+        assert_eq!(retry_after(&answer(429, Some("600"))), Some(600));
+        assert_eq!(retry_after(&answer(429, None)), Some(DEFAULT_RETRY_AFTER));
+        assert_eq!(retry_after(&answer(429, Some("Fri, 01 Jan 2027 15:00:00 GMT"))), Some(DEFAULT_RETRY_AFTER));
+        assert_eq!(retry_after(&answer(404, Some("600"))), None);
     }
 
     #[test]

@@ -63,9 +63,12 @@ In Korean, 유요미 sounds like a cute nickname, as in 귀요미 ("cutie").
 
 ## Install
 
-1. Open the [releases page](https://github.com/kstsu/yuyomi/releases) and download the latest installer for Windows 11.
+1. Open the [releases page](https://github.com/kstsu/yuyomi/releases) and download the latest `.exe` installer for Windows 11.
 2. Run the installer and open yuyomi from the Start menu.
 3. Choose your language and level on the welcome screen.
+
+The installer is not code-signed yet, so Windows may show **Windows protected your PC**.
+If you downloaded it from the releases page above, choose **More info**, then **Run anyway**.
 
 To run the newest code instead, [build yuyomi from source](#build-from-source).
 

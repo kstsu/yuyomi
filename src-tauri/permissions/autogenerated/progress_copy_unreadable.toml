@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-progress-copy-unreadable"
+description = "Enables the progress_copy_unreadable command without any pre-configured scope."
+commands.allow = ["progress_copy_unreadable"]
+
+[[permission]]
+identifier = "deny-progress-copy-unreadable"
+description = "Denies the progress_copy_unreadable command without any pre-configured scope."
+commands.deny = ["progress_copy_unreadable"]
