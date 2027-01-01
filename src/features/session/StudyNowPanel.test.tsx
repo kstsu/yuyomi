@@ -15,12 +15,13 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
 );
 
 describe('Study now on Today', () => {
-  it('is one button, described by how long it takes, that opens the session', async () => {
+  it('says how long it takes, and has one button, described by what is in the session, that opens it', async () => {
     const onOpen = vi.fn();
     render(<Shell><StudyNowPanel copy={panelCopy(3, 2, null)} onOpen={onOpen} /></Shell>);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^About \d+ minutes?$/);
     const button = screen.getByRole('button', { name: 'Study now' });
     expect(button).toHaveProperty('className', expect.stringContaining('primary'));
-    expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(/^About \d+ minutes?: 3 reviews, 2 new cards/);
+    expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toContain('3 reviews and 2 new cards');
     await userEvent.click(button);
     expect(onOpen).toHaveBeenCalledWith('session');
   });
@@ -29,7 +30,7 @@ describe('Study now on Today', () => {
     const onOpen = vi.fn();
     const done = { ...createSession({ due: [], newCards: [], sessionWords: [], listenPool: [], sentences: [], rng: () => 0 }), step: 'summary' as const };
     render(<Shell><StudyNowPanel copy={panelCopy(0, 0, done)} onOpen={onOpen} /></Shell>);
-    expect(screen.getByText('Today\'s session is done. Nice work.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Done for today' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try shadowing' }));
     expect(onOpen).toHaveBeenCalledWith('shadowing');
   });

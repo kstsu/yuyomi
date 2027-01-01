@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { buildHeatmap, type HeatCell } from '../../lib/activity';
 import { dayKey } from '../../lib/dates';
+import { plural } from '../../lib/plural';
 import type { DayActivity, HeatmapStyle } from '../../lib/types';
 
 const CELL = 11, GAP = 3, LEFT = 30, TOP = 18;
@@ -13,8 +14,6 @@ export const STAMP: Record<1 | 2 | 3 | 4, { r: number; opacity: number }> = {
   4: { r: 5.5, opacity: 1 },
 };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 /** One line describing a day, used by the tooltip and by each mark's <title>. */
 export function dayLine(a: DayActivity | undefined): string {
   if (!a) return 'No study';
@@ -25,11 +24,7 @@ export function dayLine(a: DayActivity | undefined): string {
   return parts.join(', ');
 }
 
-/**
- * A year of study. Stamps: each studied day is a small round seal whose size and ink show how much was done.
- * Squares: the GitHub-style grid. Both are tinted with the accent. Hovering a day shows what was learned.
- */
-export function Heatmap({ activity, end, onSelect, variant = 'stamps', lang }: {
+export function Heatmap({ activity, end, onSelect, variant = 'squares', lang }: {
   activity: Record<string, DayActivity>; end?: Date; onSelect?: (key: string) => void; variant?: HeatmapStyle; lang?: string;
 }) {
   const hm = useMemo(() => buildHeatmap(activity, end ?? new Date()), [activity, end]);
@@ -37,6 +32,7 @@ export function Heatmap({ activity, end, onSelect, variant = 'stamps', lang }: {
   const width = LEFT + hm.weeks.length * PITCH;
   const height = TOP + 7 * PITCH;
   const today = dayKey();
+  const monthsWithRoomForName = hm.months.filter((m) => m.col < hm.weeks.length - 1);
 
   const date = (c: HeatCell) => c.date.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' });
   const hover = (c: HeatCell) => ({
@@ -54,7 +50,7 @@ export function Heatmap({ activity, end, onSelect, variant = 'stamps', lang }: {
       <div className="heatmap-scroll">
         <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="heatmap-svg" role="img"
           aria-label={`Study record for the last year: ${studied} days studied, ${hm.total} study actions`}>
-          {hm.months.map((m) => (
+          {monthsWithRoomForName.map((m) => (
             <text key={m.col + m.label} x={LEFT + m.col * PITCH} y={10} className="hm-label">{m.label}</text>
           ))}
           {['Mon', 'Wed', 'Fri'].map((d, i) => (
@@ -65,7 +61,7 @@ export function Heatmap({ activity, end, onSelect, variant = 'stamps', lang }: {
             const x = LEFT + col * PITCH, y = TOP + row * PITCH;
             const title = <title>{`${date(c)}: ${dayLine(activity[c.key])}`}</title>;
             if (variant === 'squares') {
-              return <rect key={c.key} x={x} y={y} width={CELL} height={CELL} rx={2} className={`hm-cell l${c.level}`} {...hover(c)}>{title}</rect>;
+              return <rect key={c.key} x={x} y={y} width={CELL} height={CELL} rx={2} className={`hm-cell l${c.level}${c.key === today ? ' today' : ''}`} {...hover(c)}>{title}</rect>;
             }
             const cx = x + CELL / 2, cy = y + CELL / 2;
             return (

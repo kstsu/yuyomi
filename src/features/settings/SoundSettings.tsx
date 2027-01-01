@@ -6,7 +6,6 @@ import { MotionButton } from '../../components/motion';
 
 const SAMPLES: [SoundName, string][] = [['correct', 'Correct'], ['wrong', 'Wrong'], ['flip', 'Card flip'], ['goal', 'Daily goal']];
 
-/** Settings > Sounds: on/off, volume and a preview of each sound. */
 export function SoundSettings() {
   const { state, update } = useApp();
   const s = state.settings;

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, useLang, type NavParams } from '../../../lib/store';
 import { KANJI, formatKun, kanjiCardId, kanjiFor, kanjiSpeakReading } from '../content';
-import { MagnifyingGlass, Plus, Check, PencilSimpleLine, Play } from '../../../components/icons';
-import { EmptyState, JpText, PageHeader, PracticeButton, SpeakButton } from '../../../components/common';
+import { MagnifyingGlass, Plus, Check } from '../../../components/icons';
+import { EmptyState, JpText, PracticeButton, SpeakButton } from '../../../components/common';
+import { Split } from '../../../components/Split';
+import { LetterPad } from '../../../components/LetterPad';
 import { StrokeOrder } from '../../../components/StrokeOrder';
-import { DrawingCanvas } from '../../../components/DrawingCanvas';
 import { JA_STROKES } from '../strokes';
 import { newCard, isLearned } from '../../../lib/srs';
 import type { Kanji } from '../../../lib/types';
@@ -42,56 +43,52 @@ export function KanjiPage() {
 
   return (
     <section>
-      <PageHeader title="Kanji" sub="Characters that carry meaning. Pick one to see its readings, example words and stroke order." />
-      <div className="toolbar">
-        <div className="field">
-          <span className="field-label" id="kanji-filter-label">Show</span>
-          <Select value={filter} onChange={setFilter} aria-labelledby="kanji-filter-label"
-            options={[{ value: 'level', label: 'My level' }, { value: '5', label: 'JLPT N5' }, { value: '4', label: 'JLPT N4' }]} />
+      <h1 className="sr-only">Kanji</h1>
+      <Split top side={<KanjiDetail k={sel} />}>
+        <div className="toolbar">
+          <div className="field">
+            <span className="field-label" id="kanji-filter-label">Show</span>
+            <Select value={filter} onChange={setFilter} aria-labelledby="kanji-filter-label"
+              options={[{ value: 'level', label: 'My level' }, { value: '5', label: 'JLPT N5' }, { value: '4', label: 'JLPT N4' }]} />
+          </div>
+          <label className="field grow">
+            <span className="field-label">Search</span>
+            <input className="input" type="search" placeholder="Meaning or reading" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <span className="muted small count">{list.length} kanji</span>
         </div>
-        <label className="field grow">
-          <span className="field-label">Search</span>
-          <input className="input" type="search" placeholder="Meaning or reading, for example: water" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        <span className="muted small count">{list.length} kanji</span>
-      </div>
-      <div className="kana-layout">
         {list.length === 0 ? (
           <EmptyState icon={<MagnifyingGlass />} title="No kanji match your search">Try an English meaning such as "water", or a reading in hiragana.</EmptyState>
         ) : (
-        <div className="kanji-grid">
-          {list.map((k) => (
-            <MotionButton key={k.k} className={`kanji-cell jp ${sel.k === k.k ? 'sel' : ''} ${isLearned(progress.cards[kanjiCardId(k)]) ? 'learned' : ''}`}
-              data-kanji={k.k} onClick={() => setSel(k)} aria-label={`${k.k}: ${k.meanings[0]}`} aria-pressed={sel.k === k.k} lang="ja">{k.k}</MotionButton>
-          ))}
-        </div>
+          <div className="kanji-grid">
+            {list.map((k) => (
+              <MotionButton key={k.k} className={`kanji-cell jp ${sel.k === k.k ? 'sel' : ''} ${isLearned(progress.cards[kanjiCardId(k)]) ? 'learned' : ''}`}
+                data-kanji={k.k} onClick={() => setSel(k)} aria-label={`${k.k}: ${k.meanings[0]}`} aria-pressed={sel.k === k.k} lang="ja">{k.k}</MotionButton>
+            ))}
+          </div>
         )}
-        <KanjiDetail k={sel} />
-      </div>
+      </Split>
     </section>
   );
 }
 
 function KanjiDetail({ k }: { k: Kanji }) {
   const { progress, updateProgress } = useLang();
-  const [mode, setMode] = useState<'view' | 'write'>('view');
   const id = kanjiCardId(k);
   const inDeck = !!progress.cards[id];
   return (
-    <aside className="card kana-detail">
-      <div className="row between"><span className="chip">JLPT N{k.level}</span><span className="muted small">{k.strokes} strokes</span></div>
-      <div className="glyph" lang="ja">{k.k}</div>
+    <div className="detail">
+      <LetterPad text={k.k} data={JA_STROKES} />
       <p className="meaning">{k.meanings.join(', ')}</p>
+      <p className="muted small">JLPT N{k.level}, {k.strokes} strokes</p>
       <KanjiReadings k={k} />
       <div className="row center">
-        <MotionButton className="btn small" onClick={() => setMode(mode === 'view' ? 'write' : 'view')}>{mode === 'view' ? <><PencilSimpleLine />Practice writing</> : <><Play />Show stroke order</>}</MotionButton>
         <MotionButton className="btn small primary" disabled={inDeck} onClick={() => updateProgress((p) => ({ ...p, cards: { ...p.cards, [id]: newCard() } }))}>
           {inDeck ? <><Check />In flashcards</> : <><Plus />Add to flashcards</>}
         </MotionButton>
+        <PracticeButton text={k.k} reading={kanjiSpeakReading(k)} meaning={k.meanings[0]} />
       </div>
-      {mode === 'view' ? <StrokeOrder text={k.k} data={JA_STROKES} size={150} /> : <DrawingCanvas char={k.k} data={JA_STROKES} size={240} />}
-      <PracticeButton text={k.k} reading={kanjiSpeakReading(k)} meaning={k.meanings[0]} />
-    </aside>
+    </div>
   );
 }
 

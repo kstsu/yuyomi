@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MAIN_SECTIONS, landingPage, navTarget, railSections, sectionOf } from './nav';
+import { SHORTCUT_SECTIONS, landingPage, menuSections, navTarget, pageTitle, sectionOf } from './nav';
 
-const JA = railSections([{ id: 'ja-kana', label: 'Kana trainer' }, { id: 'ja-kanji', label: 'Kanji' }]);
-const KO = railSections([{ id: 'ko-hangul', label: 'Hangul trainer' }]);
-const PAGES = ['dashboard', 'path', 'flashcards', 'decks', 'vocab', 'reading', 'grammar', 'conjugation', 'listening', 'pronunciation', 'shadowing', 'journal', 'mistakes', 'activity', 'settings', 'help', 'about'];
+const JA = menuSections([{ id: 'ja-kana', label: 'Kana trainer' }, { id: 'ja-kanji', label: 'Kanji' }]);
+const KO = menuSections([{ id: 'ko-hangul', label: 'Hangul trainer' }]);
+const PAGES = ['dashboard', 'path', 'study-now', 'flashcards', 'decks', 'vocab', 'reading', 'grammar', 'conjugation', 'listening', 'pronunciation', 'shadowing', 'journal', 'mistakes', 'activity', 'settings', 'help', 'about'];
 
-describe('rail sections', () => {
-  it('puts every page in exactly one section', () => {
+describe('menu areas', () => {
+  it('puts every page in exactly one area', () => {
     for (const sections of [JA, KO]) {
       const all = sections.flatMap((s) => s.pages.map((p) => p.id));
       expect(new Set(all).size).toBe(all.length);
@@ -20,9 +20,9 @@ describe('rail sections', () => {
     expect(sectionOf(KO, 'reading').id).toBe('study');
   });
 
-  it('has a glyph for each main section in each language, and distinct ones', () => {
+  it('has a word for each numbered area in each language, and distinct ones', () => {
     for (const lang of ['ja', 'ko'] as const) {
-      const glyphs = MAIN_SECTIONS.map((id) => JA.find((s) => s.id === id)!.glyph[lang]);
+      const glyphs = SHORTCUT_SECTIONS.map((id) => JA.find((s) => s.id === id)!.glyph[lang]);
       expect(glyphs.every((g) => g && g.length > 0), lang).toBe(true);
       expect(new Set(glyphs).size).toBe(glyphs.length);
     }
@@ -33,12 +33,22 @@ describe('rail sections', () => {
     expect(sectionOf(JA, 'nope').id).toBe('today');
   });
 
-  it('opens the last visited page of a section, if it still exists', () => {
+  it('names the page in the toolbar, also when the menu does not list it', () => {
+    expect(pageTitle(sectionOf(JA, 'path'), 'path')).toBe('Learning path');
+    expect(pageTitle(sectionOf(JA, 'study-now'), 'study-now')).toBe('Study now');
+  });
+
+  it('opens the last visited page of an area, if it still exists', () => {
     const study = sectionOf(JA, 'vocab');
     expect(landingPage(study, {})).toBe('flashcards');
     expect(landingPage(study, { study: 'ja-kanji' })).toBe('ja-kanji');
     // Switched to Korean: the Japanese kanji page is not in Korean's Study section.
     expect(landingPage(sectionOf(KO, 'vocab'), { study: 'ja-kanji' })).toBe('flashcards');
+  });
+
+  it('opens Today itself after a page that is only reached from Today', () => {
+    expect(landingPage(sectionOf(JA, 'dashboard'), { today: 'study-now' })).toBe('dashboard');
+    expect(landingPage(sectionOf(JA, 'dashboard'), { today: 'path' })).toBe('dashboard');
   });
 });
 

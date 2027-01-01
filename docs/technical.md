@@ -108,9 +108,9 @@ Use `-Watch -IntervalSec 10` for samples and `-RootPid <id>` to select one insta
 The following directories contain the main parts of the app.
 
 - [src/lib](../src/lib) contains scheduling with `ts-fsrs`, scoring, activity, storage, speech, and recording.
-  The files `nav.ts`, `color.ts`, and `sounds.ts` define the rail, palette and contrast, and feedback sounds.
+  The files `nav.ts`, `color.ts`, and `sounds.ts` define the menu, palette and contrast, and feedback sounds.
   The optional tutor interface has an inactive implementation.
-- [src/components](../src/components) contains the title bar, rail, page navigation, motion helpers, icons, stroke animation, drawing canvas, and voice check.
+- [src/components](../src/components) contains the title bar, menu, two-half page layout, motion helpers, icons, stroke animation, drawing canvas, and voice check.
 - [src/features](../src/features) contains the shared study pages, onboarding, settings, help, and app information.
 - [src/languages](../src/languages) contains the language interface, lazy loaders, script trainers, and pronunciation rules.
   Japanese includes the kanji browser. Korean includes jamo rules and romanization.

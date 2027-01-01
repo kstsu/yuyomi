@@ -2,10 +2,6 @@ import { useState } from 'react';
 import { useApp } from '../lib/store';
 import { MotionButton } from './motion';
 
-/**
- * Shown instead of the app when saved progress could not be loaded. Saving is blocked while this is visible,
- * so nothing the user does can overwrite the old data. The unreadable data was already copied.
- */
 export function Recovery() {
   const { loadProblem, retryLoad, startFresh, restoreBackup } = useApp();
   const [confirming, setConfirming] = useState(false);

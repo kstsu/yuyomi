@@ -4,10 +4,9 @@ import { MotionButton } from '../../components/motion';
 import { useStudyCounts } from '../flashcards/queue';
 import { enabledDeckIds, keepSchedule } from '../../lib/customDecks';
 import { currentStage } from '../path/currentStage';
+import { plural } from '../../lib/plural';
 import type { LangProgress } from '../../lib/types';
 import { STEPS, reviewsDueTomorrow, skipNote, summarize, type SessionState } from './session';
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The end of the session: what was done, how it went, and what comes next. Calm, short, kind. */
 export function SessionSummary({ session }: { session: SessionState }) {
@@ -51,7 +50,7 @@ export function SessionSummary({ session }: { session: SessionState }) {
             <li key={n.text} className="quiet-line">
               <Info />
               <span>{n.text}</span>
-              {n.fix === 'audio' && <MotionButton className="btn small" onClick={() => nav('settings')}>Audio settings</MotionButton>}
+              {n.fix === 'audio' && <MotionButton className="btn small" onClick={() => nav('settings', { settingsTab: 'sound' })}>Audio settings</MotionButton>}
               {n.fix === 'speech' && <MotionButton className="btn small" onClick={() => nav('pronunciation')}>Set up the speech check</MotionButton>}
             </li>
           ))}

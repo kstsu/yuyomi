@@ -1,13 +1,15 @@
 # Studying with yuyomi
 
 The welcome screen sets your language and level. **Today** shows your daily counts, study record, and next step.
-The language switch sits at the top of the right rail. **Settings**, **Help**, and **About** sit at the bottom.
+The language switch sits at the top of the window, left of the window buttons.
+**Settings**, **Help**, and **About** sit under **More** in the menu.
 **Help** answers common questions.
 
 ## Navigation
 
-Hover over a character or focus it to see the section name. The arrow keys move between sections.
-Press `Enter` to open one. Use `Tab` to reach controls and the links above each page.
+Press **Menu** at the top left. It opens a column of characters, one for each section.
+Hover over a character or focus it to see its English name. To show English words instead, choose **English** for **Menu names** in **Settings**, under **Appearance**.
+The arrow keys move between sections and `Enter` opens one. A section with several pages lists them beside it. `Esc` closes the menu.
 Drag the title bar to move the window or double-click it to maximize.
 
 | Keys | Japanese | Korean | Section | Pages |
@@ -74,7 +76,7 @@ Replay the example and your recording to compare them.
 The daily journal suggests recent words for one sentence and highlights words you know.
 The mistakes notebook (間違いノート in Japanese and 오답 노트 in Korean) groups missed answers by day for practice.
 
-**Record** shows a year of seal stamps or plain squares. Hover over a stamp for the day's work.
+**Record** shows a year of study as plain squares or round stamps. Hover over a day to see its work.
 Month and day views show more detail. You can view one language or both together.
 The record includes goals, totals, streaks, a seven-day review forecast, and milestones such as learning all hiragana or 100 words.
 
@@ -82,7 +84,7 @@ The record includes goals, totals, streaks, a seven-day review forecast, and mil
 
 ## Appearance and sound
 
-Choose **System**, **Dark**, or **Light** in **Settings**. The default accent is seal red (`#c8372d`).
+Choose **Match my computer**, **Light**, or **Dark** in **Settings**, under **Appearance**. The default accent is ink: black on the light theme and off-white on the dark one.
 Five other presets and custom hex colors are available. The app adjusts text contrast.
 Under **Sounds**, adjust the volume or mute feedback for correct answers, mistakes, card flips, and daily goals.
 Web Audio generates these sounds without audio files.

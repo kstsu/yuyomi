@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { dayKey } from '../../lib/dates';
 import { canSpeak } from '../../lib/audioProbe';
@@ -12,9 +12,10 @@ import { usePronunciationCheck, type EngineState } from '../pronunciation/usePro
 import { PronError, PronResult, RecordPanel, playTarget } from '../pronunciation/PronParts';
 import { ShadowTarget } from '../shadowing/ShadowTarget';
 import { useAudioProbe } from '../../components/VoiceCheck';
-import { LineSkeleton, PageHeader } from '../../components/common';
+import { LineSkeleton } from '../../components/common';
+import { Split } from '../../components/Split';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
-import { ArrowRight, SkipForward } from '../../components/icons';
+import { ArrowClockwise, ArrowRight, SkipForward, WarningCircle } from '../../components/icons';
 import { SESSION_CARD_CAP, STEP_LABEL, planCards, stepsOf, wantsCardsOnlyRound, sessionReducer, type SessionAction, type SessionState, type SkipReason } from './session';
 import { rememberSession, recalledSession, sessionKey } from './sessionMemory';
 import { SessionSteps } from './SessionSteps';
@@ -23,7 +24,6 @@ import './session.css';
 import { newSession } from './start';
 import { useStudySource } from '../../lib/useDecks';
 import type { StudySource } from '../../lib/customDecks';
-import { ArrowClockwise, WarningCircle } from '../../components/icons';
 
 /**
  * Study now: today's session, opened from the big button on Today (or "Study now" in the tray menu). An unfinished
@@ -35,9 +35,9 @@ export function StudyNowPage() {
   const study = useStudySource();
   if (study.loading) {
     return (
-      <section className="session">
-        <PageHeader title="Study now" />
-        <div className="card"><LineSkeleton lines={3} label="Loading your decks" /></div>
+      <section>
+        <h1 className="sr-only">Study now</h1>
+        <LineSkeleton lines={3} label="Loading your decks" />
       </section>
     );
   }
@@ -60,11 +60,8 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
   const { probe } = useAudioProbe();
   const [firstStep] = useState(session.step);
 
-  return (
-    <section className="session">
-      <PageHeader title="Study now"
-        sub={session.step === 'summary' ? undefined : session.cardsOnly ? 'A few more cards. Everything you do is saved as you go.' : 'One short session: your cards, one listening question and one sentence to say. Everything you do is saved as you go.'}
-        actions={session.step === 'summary' ? undefined : <MotionButton className="btn ghost" onClick={() => nav('dashboard')}>Finish later</MotionButton>} />
+  const top = (
+    <div className="session-top">
       {study.error && (
         <div className="banner error" role="alert">
           <WarningCircle />
@@ -73,13 +70,20 @@ function StudyNowSession({ study }: { study: ReturnType<typeof useStudySource> }
         </div>
       )}
       <SessionSteps session={session} />
+      <MotionButton className="btn small ghost" title="What you did is saved" onClick={() => nav('dashboard')}>Finish later</MotionButton>
+    </div>
+  );
+
+  return (
+    <section className="session">
+      <h1 className="sr-only">Study now</h1>
       <p className="sr-only" role="status">{session.step === 'summary' ? 'Today\'s session is done' : `${STEP_LABEL[session.step]}, step ${stepsOf(session).indexOf(session.step) + 1} of ${stepsOf(session).length}`}</p>
       <AnimatePresence mode="wait" initial={false}>
-        <Reveal key={session.step} className="session-step">
+        <Reveal key={session.step}>
           {session.step !== 'summary' && <StepHeading focusOnShow={session.step !== firstStep}>{STEP_LABEL[session.step]}</StepHeading>}
-          {session.step === 'cards' ? <CardsStep session={session} dispatch={dispatch} cardView={study.cardView} />
-            : session.step === 'listen' ? <ListenStep session={session} dispatch={dispatch} audioOk={probe ? canSpeak(probe) : null} />
-              : session.step === 'speak' ? <SpeakStep session={session} dispatch={dispatch} />
+          {session.step === 'cards' ? <CardsStep top={top} session={session} dispatch={dispatch} cardView={study.cardView} />
+            : session.step === 'listen' ? <ListenStep top={top} session={session} dispatch={dispatch} audioOk={probe ? canSpeak(probe) : null} />
+              : session.step === 'speak' ? <SpeakStep top={top} session={session} dispatch={dispatch} />
                 : <SessionSummary session={session} />}
         </Reveal>
       </AnimatePresence>
@@ -93,27 +97,22 @@ function StepHeading({ focusOnShow, children }: { focusOnShow: boolean; children
   return <h2 ref={el} tabIndex={-1} className="sr-only">{children}</h2>;
 }
 
-type StepProps = { session: SessionState; dispatch: (a: SessionAction) => void };
+type StepProps = { session: SessionState; dispatch: (a: SessionAction) => void; top: ReactNode };
 
 function SkipButton({ label, onSkip }: { label: string; onSkip: () => void }) {
   return <MotionButton className="btn ghost small session-skip" onClick={onSkip}><SkipForward />{label}</MotionButton>;
 }
 
-function CardsStep({ session, dispatch, cardView }: StepProps & { cardView: StudySource['cardView'] }) {
+function CardsStep({ session, dispatch, cardView, top }: StepProps & { cardView: StudySource['cardView'] }) {
   const cardDispatch = useCallback((action: ReviewAction) => dispatch({ type: 'card', action }), [dispatch]);
   return (
-    <>
-      <CardReview run={session.run} dispatch={cardDispatch} cardView={cardView} />
-      <div className="session-foot">
-        <p className="shortcut-hint"><kbd>Space</kbd> shows the answer, then <kbd>1</kbd> to <kbd>4</kbd> rate the card.</p>
-        <SkipButton label="Stop the cards here" onSkip={() => dispatch({ type: 'skip', reason: 'byUser', step: 'cards' })} />
-      </div>
-    </>
+    <CardReview run={session.run} dispatch={cardDispatch} cardView={cardView} top={top}
+      foot={<SkipButton label="Stop the cards here" onSkip={() => dispatch({ type: 'skip', reason: 'byUser', step: 'cards' })} />} />
   );
 }
 
 /** One "pick the meaning" question; skipped with a note when nothing can speak. */
-function ListenStep({ session, dispatch, audioOk }: StepProps & { audioOk: boolean | null }) {
+function ListenStep({ session, dispatch, audioOk, top }: StepProps & { audioOk: boolean | null }) {
   const { logActivity, logMistake } = useLang();
   const q = session.listen;
   const answered = session.listenAnswer;
@@ -138,9 +137,8 @@ function ListenStep({ session, dispatch, audioOk }: StepProps & { audioOk: boole
   };
 
   return (
-    <div className="card quiz">
-      <p className="quiz-meta">Listen, then pick what it means.</p>
-      <PlayButtons item={q.item} />
+    <Split side={<div className="listen-side"><p>Listen, then pick what it means.</p><PlayButtons item={q.item} /></div>}>
+      {top}
       <ChoiceOptions options={q.options} answer={q.item.answer} answered={!!answered} onPick={pickAnswer} />
       <AnimatePresence>
         {answered ? (
@@ -150,7 +148,7 @@ function ListenStep({ session, dispatch, audioOk }: StepProps & { audioOk: boole
         ) : null}
       </AnimatePresence>
       {!answered && <SkipButton label="Skip listening" onSkip={() => dispatch({ type: 'skip', reason: 'byUser', step: 'listen' })} />}
-    </div>
+    </Split>
   );
 }
 
@@ -159,7 +157,7 @@ const ENGINE_SKIP: Partial<Record<EngineState, SkipReason>> = {
 };
 
 /** One shadowing attempt; skipped with a note when the speech check is not available, never blocking. */
-function SpeakStep({ session, dispatch }: StepProps) {
+function SpeakStep({ session, dispatch, top }: StepProps) {
   const target = session.speak;
   const onScored = useCallback((r: { score: number }) => dispatch({ type: 'spoken', score: r.score }), [dispatch]);
   const check = usePronunciationCheck({ onScored });
@@ -175,8 +173,8 @@ function SpeakStep({ session, dispatch }: StepProps) {
   if (check.engine === 'checking') return <div className="card"><LineSkeleton label="Checking the speech engine" /></div>;
 
   return (
-    <>
-      <ShadowTarget target={target} recording={check.recording} />
+    <Split side={<ShadowTarget target={target} recording={check.recording} />}>
+      {top}
       <RecordPanel check={check} target={target}
         idleHint={tried ? 'Want another go? Record again, or carry on.' : 'Listen, then press Record and say it. Press Stop when you finish.'}
         recordingHint="Recording. Say the sentence, then press Stop." />
@@ -187,6 +185,6 @@ function SpeakStep({ session, dispatch }: StepProps) {
           ? <MotionButton className="btn primary" onClick={() => dispatch({ type: 'next' })} disabled={check.recording || check.busy}>See how it went<ArrowRight /></MotionButton>
           : <SkipButton label="Skip speaking" onSkip={() => dispatch({ type: 'skip', reason: 'byUser', step: 'speak' })} />}
       </div>
-    </>
+    </Split>
   );
 }

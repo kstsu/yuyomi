@@ -3,7 +3,6 @@ import tauriConfig from '../../src-tauri/tauri.conf.json';
 import { defaultState } from './defaults';
 
 const STATE_KEY = 'learn-japanese-state';
-/** The app data folder, and a hook to hold a save in flight. */
 const disk: { files: Record<string, string>; holdSave: Promise<void> | null } = { files: {}, holdSave: null };
 const savedState = (file = 'progress.json'): unknown => (file in disk.files ? JSON.parse(disk.files[file])[STATE_KEY] : undefined);
 

@@ -5,7 +5,6 @@ const MODES = [
   { on: false, title: 'Use my own Japanese or Korean keyboard', desc: 'For the Windows Japanese IME or Korean keyboard. Answers are typed exactly as your keyboard writes them.' },
 ] as const;
 
-/** Settings > Typing: the converter used in answer fields, also switchable under each field. */
 export function TypingSettings() {
   const { state, update } = useApp();
   const on = state.settings.typingConverter;

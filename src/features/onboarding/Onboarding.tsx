@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import { LANGUAGES } from '../../languages';
+import { Cat } from '../../components/Cat';
 import { VoiceCheck } from '../../components/VoiceCheck';
 import { speak } from '../../lib/tts';
 import { ArrowRight, Play } from '../../components/icons';
@@ -23,7 +24,7 @@ export function Onboarding() {
   const steps = ['Language', 'Your level', 'How to learn', 'Daily goal', 'Audio check'];
 
   return (
-    <div className="modal-backdrop">
+    <div className="modal-backdrop below-titlebar welcome">
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="ob-title">
         <ol className="steps" aria-label="Progress">
           {steps.map((t, i) => <li key={t} className={i === step ? 'active' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>{t}</li>)}
@@ -31,8 +32,9 @@ export function Onboarding() {
 
         {step === 0 && (
           <>
-            <h1 id="ob-title">Welcome! Which language do you want to start with?</h1>
-            <p className="muted">You can study both. Each language keeps its own progress, and you can switch at any time with the language button at the top of the character rail, or in Settings.</p>
+            <Cat />
+            <h1 id="ob-title">Welcome to yuyomi</h1>
+            <p className="muted">Which language do you want to start with? You can study both, and switch at any time at the top of the window.</p>
             <div className="radio-cards">
               {LANGUAGES.map((l) => (
                 <label key={l.id} className={`radio-card ${s.language === l.id ? 'sel' : ''} ${l.available ? '' : 'disabled'}`}>

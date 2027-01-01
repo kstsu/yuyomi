@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CopySimple, Minus, Square, X } from './icons';
+import { Cat } from './Cat';
 import { isTauri } from '../lib/env';
 
 type Win = Awaited<ReturnType<typeof loadWindow>>;
@@ -11,12 +12,7 @@ function withWindow(fn: (w: Win) => Promise<unknown>) {
   loadWindow().then(fn).catch((e) => console.error('Window action failed', e));
 }
 
-/**
- * The window's title bar, drawn by the app (tauri.conf.json sets decorations: false) so it follows the theme.
- * The bar is the drag region (double-click maximizes); the buttons on the right are the usual Windows controls.
- * Closing hides the window to the tray, like before (see src-tauri/src/lib.rs).
- */
-export function TitleBar({ title }: { title: string }) {
+export function TitleBar({ title, children }: { title: string; children?: ReactNode }) {
   const [maximized, setMaximized] = useState(false);
   useEffect(() => {
     if (!isTauri()) return;
@@ -33,7 +29,8 @@ export function TitleBar({ title }: { title: string }) {
 
   return (
     <header className="titlebar" data-tauri-drag-region>
-      <span className="titlebar-title" data-tauri-drag-region>{title}</span>
+      <span className="titlebar-title" data-tauri-drag-region><Cat />{title}</span>
+      {children}
       <div className="titlebar-controls">
         <button type="button" className="tb-btn" aria-label="Minimize" title="Minimize" onClick={() => withWindow((w) => w.minimize())}><Minus /></button>
         <button type="button" className="tb-btn" aria-label={maximized ? 'Restore' : 'Maximize'} title={maximized ? 'Restore' : 'Maximize'}

@@ -21,9 +21,8 @@ export interface Settings {
   onboarded: boolean;
   /** Color theme: follow the operating system, or force dark / light. */
   theme: Theme;
-  /** The one accent color, "#rrggbb" (seal red by default). Everything tinted derives from it. */
+  menuLabels: MenuLabels;
   accent: string;
-  /** Study record drawing: round seals (stamps) or GitHub-style squares. */
   heatmapStyle: HeatmapStyle;
   /** Soft feedback sounds (synthesized, see lib/sounds.ts). */
   sounds: boolean;
@@ -49,7 +48,8 @@ export interface Settings {
 }
 
 export type Theme = 'system' | 'dark' | 'light';
-export type HeatmapStyle = 'stamps' | 'squares';
+export type HeatmapStyle = 'squares' | 'stamps';
+export type MenuLabels = 'characters' | 'english';
 
 export interface DayActivity {
   reviews: number;

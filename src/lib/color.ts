@@ -13,12 +13,15 @@ export const PAPER = { light: '#f6f7f8', dark: '#141517' } as const;
 /** Ink (body text) of each theme. Keep in sync with --color-text in tokens.css. */
 export const INK = { light: '#1b1c1e', dark: '#e9eaec' } as const;
 
-export const DEFAULT_ACCENT = '#c8372d';
+export const NO_ACCENT = INK.light;
+export const SEAL_RED = '#c8372d';
+export const DEFAULT_ACCENT: string = NO_ACCENT;
 
 export interface AccentPreset { id: string; label: string; native: string; hex: string }
 /** Traditional Japanese color names. All pass 3:1 against both papers. */
 export const ACCENT_PRESETS: AccentPreset[] = [
-  { id: 'shu', label: 'Seal red', native: '朱', hex: DEFAULT_ACCENT },
+  { id: 'sumi', label: 'Ink', native: '墨', hex: NO_ACCENT },
+  { id: 'shu', label: 'Seal red', native: '朱', hex: SEAL_RED },
   { id: 'ai', label: 'Indigo', native: '藍', hex: '#3f63ad' },
   { id: 'matcha', label: 'Matcha', native: '抹茶', hex: '#557a36' },
   { id: 'kincha', label: 'Gold', native: '金茶', hex: '#b5852f' },
@@ -82,34 +85,31 @@ export function textOn(fill: string): string {
 export interface AccentCheck { light: number; dark: number; ok: boolean }
 /** UI-component contrast (WCAG 1.4.11) of the raw accent against both papers. */
 export function checkAccent(hex: string): AccentCheck {
-  const light = contrast(hex, PAPER.light), dark = contrast(hex, PAPER.dark);
+  const light = contrast(hex, PAPER.light), dark = contrast(hex === NO_ACCENT ? INK.dark : hex, PAPER.dark);
   return { light, dark, ok: light >= 3 && dark >= 3 };
 }
 
 /** The accent as a fill (3:1) and as text (4.5:1) on one theme's paper, e.g. for drawing the year poster. */
 export function accentFor(input: string, theme: 'light' | 'dark'): { solid: string; text: string; on: string } {
   const hex = normalizeHex(input) ?? DEFAULT_ACCENT;
+  if (hex === NO_ACCENT) return { solid: INK[theme], text: INK[theme], on: PAPER[theme] };
   const solid = ensureContrast(hex, PAPER[theme], 3, INK[theme]);
   return { solid, text: ensureContrast(solid, PAPER[theme], 4.5, INK[theme]), on: textOn(solid) };
 }
 
-/**
- * CSS custom properties for an accent, written as light-dark(light, dark) so the "system" theme keeps working.
- * Applied inline on <html> by the app; tokens.css holds the same values for the default seal red.
- */
 export function accentVars(input: string): Record<string, string> {
   const ld = (l: string, d: string) => `light-dark(${l}, ${d})`;
   // Filled shapes (buttons, stamps): the color itself, made just distinct enough from the paper if needed.
   // Text and icons: 4.5:1 on the paper.
-  const { solid: solidL, text: textL } = accentFor(input, 'light');
-  const { solid: solidD, text: textD } = accentFor(input, 'dark');
-  const hoverL = mix(solidL, INK.light, 0.14);
-  const hoverD = mix(solidD, INK.dark, 0.14);
+  const { solid: solidL, text: textL, on: onL } = accentFor(input, 'light');
+  const { solid: solidD, text: textD, on: onD } = accentFor(input, 'dark');
+  const hoverL = mix(solidL, solidL === INK.light ? PAPER.light : INK.light, 0.14);
+  const hoverD = mix(solidD, solidD === INK.dark ? PAPER.dark : INK.dark, 0.14);
   return {
     '--color-accent': ld(textL, textD),
     '--color-accent-solid': ld(solidL, solidD),
     '--color-accent-solid-hover': ld(hoverL, hoverD),
-    '--color-on-accent': ld(textOn(solidL), textOn(solidD)),
+    '--color-on-accent': ld(onL, onD),
     '--color-on-accent-hover': ld(textOn(hoverL), textOn(hoverD)),
     '--color-accent-subtle': ld(mix(PAPER.light, solidL, 0.1), mix(PAPER.dark, solidD, 0.16)),
     '--color-accent-muted': ld(mix(PAPER.light, solidL, 0.45), mix(PAPER.dark, solidD, 0.5)),

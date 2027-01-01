@@ -16,9 +16,9 @@ import { ImportPanel, type ImportTarget } from './ImportPanel';
 import { ConfirmDelete } from './ConfirmDelete';
 import { canPickWithDialog, pickWithDialog, readTextFile, type PickResult } from './pickFile';
 import './decks.css';
+import { plural } from '../../lib/plural';
 
 type Message = { kind: 'ok' | 'error'; text: string };
-const plural = (x: number, one: string) => `${x.toLocaleString('en-US')} ${x === 1 ? one : `${one}s`}`;
 
 /**
  * Study > Decks: the learner's own decks next to the built-in lists (which stay read-only). Make a deck, write

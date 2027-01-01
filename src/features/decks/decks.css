@@ -1,7 +1,7 @@
 /* Study > Decks (issue #18). Loaded with the Decks page chunk only. Tokens from tokens.css; no colours of its own. */
 
 /* ---- deck lists (own and built in) ---- */
-.deck-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; max-width: 640px; }
+.deck-list { list-style: none; margin: 0 auto var(--space-4); padding: 0; max-width: 640px; }
 .deck-row {
   display: flex; align-items: center; gap: var(--space-4);
   border-bottom: 1px solid var(--color-rule);

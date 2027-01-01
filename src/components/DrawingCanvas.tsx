@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { checkStroke, samplePath, type Pt, type StrokeData, type StrokeGrade } from '../lib/strokes';
 import { finishMessage, strokeMessage } from '../lib/strokeFeedback';
 import { STROKE_SPACE, backingSize, movePoints, segmentStart, toStrokePoint } from '../lib/drawing';
 import { watchLook } from '../lib/lookWatch';
 import { MotionButton } from './motion';
 
-interface Props { char: string; data: StrokeData; size?: number; onComplete?: (mistakes: number) => void }
+interface Props { char: string; data: StrokeData; size?: number; onComplete?: (mistakes: number) => void; actions?: ReactNode }
 
 type Palette = Record<'guide' | 'ghost' | 'accent' | 'danger' | 'text', string>;
 
@@ -36,8 +36,7 @@ function usePaletteVersion() {
   return version;
 }
 
-/** Draw a character stroke by stroke; each stroke is checked against the reference data. */
-export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: Props) {
+export function DrawingCanvas({ char, data: STROKES, size = 440, onComplete, actions }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [done, setDone] = useState<{ pts: Pt[]; ok: boolean; grade: StrokeGrade }[]>([]);
   const [msg, setMsg] = useState('Draw the first stroke.');
@@ -160,6 +159,7 @@ export function DrawingCanvas({ char, data: STROKES, size = 300, onComplete }: P
         <MotionButton type="button" className="btn small" onClick={() => setDone((d) => d.slice(0, -1))} disabled={!done.length}>Undo</MotionButton>
         <MotionButton type="button" className="btn small" onClick={() => { setDone([]); setMistakes(0); setMsg('Draw the first stroke.'); }}>Clear</MotionButton>
         <label className="check"><input type="checkbox" checked={guide} onChange={(e) => setGuide(e.target.checked)} /> Show guide</label>
+        {actions}
       </div>
     </div>
   );

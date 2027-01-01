@@ -1,17 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useApp, useLang } from '../../../lib/store';
 import { JAMO, JAMO_LEARNED_THRESHOLD, rrMatches, type JamoEntry, type JamoGroup } from '../jamo';
 import { FINALS, INITIALS, VOWELS, compose, romanize } from '../hangul';
 import { KO_STROKES } from '../strokes';
-import { ArrowRight, CaretLeft, CaretRight, CheckCircle, XCircle } from '../../../components/icons';
-import { PageHeader, PracticeButton, SpeakButton } from '../../../components/common';
-import { StrokeOrder } from '../../../components/StrokeOrder';
-import { DrawingCanvas } from '../../../components/DrawingCanvas';
+import { ArrowRight, CheckCircle, XCircle } from '../../../components/icons';
+import { PracticeButton, SpeakButton } from '../../../components/common';
+import { SideNote, Split } from '../../../components/Split';
+import { LetterPad } from '../../../components/LetterPad';
+import { LetterWrite } from '../../../components/LetterWrite';
+import { Tabs } from '../../../components/Tabs';
 import { speak } from '../../../lib/tts';
 import { AnimatePresence, MotionButton, RevealText } from '../../../components/motion';
 import { playSound } from '../../../lib/sounds';
 
 type Tab = 'letters' | 'quiz' | 'build' | 'write';
+const TABS: readonly [Tab, string][] = [['letters', 'Letters'], ['quiz', 'Quiz'], ['build', 'Build syllables'], ['write', 'Write']];
 const GROUP_TITLE: Record<JamoGroup, string> = {
   consonant: 'Basic consonants (14)', vowel: 'Basic vowels (10)', double: 'Double (tense) consonants (5)', compound: 'Compound vowels (11)',
 };
@@ -19,61 +22,53 @@ const GROUP_TITLE: Record<JamoGroup, string> = {
 export function HangulTrainer() {
   const [tab, setTab] = useState<Tab>('letters');
   const [sel, setSel] = useState<JamoEntry>(JAMO[0]);
+  const tabs = <Tabs id="trainer" label="Hangul trainer" options={TABS} value={tab} onChange={setTab} />;
   return (
     <section>
-      <PageHeader title="Hangul trainer" sub={<>Learn the Korean alphabet, <span lang="ko">한글</span>. Pick a letter to hear it and see how it is written.</>} />
-      <div className="tabs" role="tablist">
-        {([['letters', 'Letters'], ['quiz', 'Quiz'], ['build', 'Build syllables'], ['write', 'Write']] as [Tab, string][]).map(([t, l]) => (
-          <MotionButton key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>{l}</MotionButton>
-        ))}
-      </div>
-      {tab === 'letters' && <Letters sel={sel} onSelect={setSel} />}
-      {tab === 'quiz' && <Quiz />}
-      {tab === 'build' && <Builder />}
-      {tab === 'write' && <Write sel={sel} onSelect={setSel} />}
+      <h1 className="sr-only">Hangul trainer</h1>
+      {tab === 'letters' && <Letters tabs={tabs} sel={sel} onSelect={setSel} />}
+      {tab === 'quiz' && <Quiz tabs={tabs} />}
+      {tab === 'build' && <Builder tabs={tabs} />}
+      {tab === 'write' && <Write tabs={tabs} sel={sel} onSelect={setSel} />}
     </section>
   );
 }
 
 function Detail({ e }: { e: JamoEntry }) {
+  const { logActivity } = useLang();
   return (
-    <aside className="card kana-detail">
-      <div className="glyph" lang="ko">{e.jamo}</div>
-      <p className="romaji big">{e.rr[0]}</p>
-      <p className="muted">Name: <span lang="ko">{e.name}</span></p>
-      {e.note && <p className="small">{e.note}</p>}
-      <div className="row center">
-        <span>Sound: <span lang="ko">{e.sound}</span></span><SpeakButton text={e.sound} />
-        <PracticeButton text={e.sound} reading={e.sound} />
-      </div>
-      <StrokeOrder text={e.jamo} data={KO_STROKES} size={140} />
-    </aside>
+    <div className="detail">
+      <LetterPad text={e.jamo} data={KO_STROKES} onDrawn={() => logActivity({ reviews: 1 })} />
+      <div className="fc-reading"><span lang="ko">{e.name}</span><span>{e.rr[0]}</span><SpeakButton text={e.sound} /></div>
+      {e.note && <p className="muted small">{e.note}</p>}
+      <PracticeButton text={e.sound} reading={e.sound} />
+    </div>
   );
 }
 
-function Letters({ sel, onSelect }: { sel: JamoEntry; onSelect: (e: JamoEntry) => void }) {
+interface TabProps { tabs: ReactNode }
+
+function Letters({ tabs, sel, onSelect }: TabProps & { sel: JamoEntry; onSelect: (e: JamoEntry) => void }) {
   const { progress } = useLang();
   return (
-    <div className="kana-layout">
-      <div>
-        <p className="lead intro">Hangul is an alphabet: each block is one syllable built from letters, so 가 = ㄱ (g) + ㅏ (a). Learn the 14 basic consonants and 10 basic vowels first. Most people can read hangul within a few days.</p>
-        {(['consonant', 'vowel', 'double', 'compound'] as JamoGroup[]).map((g) => (
-          <div key={g} className="kana-section">
-            <h3>{GROUP_TITLE[g]}</h3>
-            <div className="kana-grid" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
-              {JAMO.filter((j) => j.group === g).map((j) => (
-                <MotionButton key={j.jamo} lang="ko" className={`kana-cell ${sel.jamo === j.jamo ? 'sel' : ''} ${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? 'learned' : ''}`}
-                  onClick={() => { onSelect(j); speak(j.sound); }} aria-label={`${j.jamo} ${j.rr[0]}${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? ', learned' : ''}`} aria-pressed={sel.jamo === j.jamo}>
-                  <span className="jp">{j.jamo}</span><small>{j.rr[0]}</small>
-                </MotionButton>
-              ))}
-            </div>
+    <Split top side={<Detail e={sel} />}>
+      {tabs}
+      <p className="muted small">Hangul is an alphabet: each block is one syllable built from letters, so 가 = ㄱ (g) + ㅏ (a). Learn the 14 basic consonants and 10 basic vowels first. Most people can read hangul within a few days.</p>
+      {(['consonant', 'vowel', 'double', 'compound'] as JamoGroup[]).map((g) => (
+        <div key={g} className="kana-section">
+          <h3>{GROUP_TITLE[g]}</h3>
+          <div className="kana-grid" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
+            {JAMO.filter((j) => j.group === g).map((j) => (
+              <MotionButton key={j.jamo} lang="ko" className={`kana-cell ${sel.jamo === j.jamo ? 'sel' : ''} ${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? 'learned' : ''}`}
+                onClick={() => { onSelect(j); speak(j.sound); }} aria-label={`${j.jamo} ${j.rr[0]}${(progress.script[j.jamo]?.correct ?? 0) >= JAMO_LEARNED_THRESHOLD ? ', learned' : ''}`} aria-pressed={sel.jamo === j.jamo}>
+                <span className="jp">{j.jamo}</span><small>{j.rr[0]}</small>
+              </MotionButton>
+            ))}
           </div>
-        ))}
-        <p className="tile-note"><i aria-hidden="true" />A green border means learned: you answered it correctly {JAMO_LEARNED_THRESHOLD} or more times in quizzes.</p>
-      </div>
-      <Detail e={sel} />
-    </div>
+        </div>
+      ))}
+      <p className="tile-note"><i aria-hidden="true" />A line under a letter means learned: you answered it correctly {JAMO_LEARNED_THRESHOLD} or more times in quizzes.</p>
+    </Split>
   );
 }
 
@@ -83,7 +78,7 @@ function shuffle<T>(a: T[]): T[] {
   return b;
 }
 
-function Quiz() {
+function Quiz({ tabs }: TabProps) {
   const { progress, updateProgress, logActivity, logMistake } = useLang();
   const [groups, setGroups] = useState<JamoGroup[]>(['consonant', 'vowel']);
   const [mode, setMode] = useState<'j2r' | 'r2j'>('j2r');
@@ -117,9 +112,8 @@ function Quiz() {
   const next = () => { setFb(null); setAnswer(''); if (round && i + 1 >= round.length) logActivity({ lessons: 1 }); setI(i + 1); };
 
   if (!round) return (
-    <div className="card">
-      <h2>Letter quiz</h2>
-      <p className="muted">Ten questions. Letters you miss come back more often.</p>
+    <Split top side={<SideNote title="Letter quiz">Ten questions. Letters you miss come back more often.</SideNote>}>
+      {tabs}
       <fieldset className="row"><legend>Letters to include</legend>
         {(Object.keys(GROUP_TITLE) as JamoGroup[]).map((g) => (
           <label key={g} className="check"><input type="checkbox" checked={groups.includes(g)} onChange={(e) => setGroups((gs) => e.target.checked ? [...gs, g] : gs.filter((x) => x !== g))} /> {GROUP_TITLE[g]}</label>
@@ -131,29 +125,26 @@ function Quiz() {
       </fieldset>
       {!pool.length && <p className="field-error" role="alert">Choose at least one group of letters.</p>}
       <MotionButton className="btn primary" onClick={start} disabled={!pool.length}>Start 10 questions</MotionButton>
-    </div>
+    </Split>
   );
   if (!item) return (
-    <div className="card quiz">
-      <p className="quiz-meta">Round complete</p>
-      <p className="big">{score} / {round.length}</p>
-      <p>{score === round.length ? 'Perfect score.' : 'Good work. The ones you missed will come up more often.'}</p>
-      <div className="row center"><MotionButton className="btn primary" onClick={start}>Another round</MotionButton><MotionButton className="btn" onClick={() => setRound(null)}>Change quiz options</MotionButton></div>
-    </div>
+    <Split top side={<SideNote title={`${score} of ${round.length}`}>{score === round.length ? 'Perfect score.' : 'Good work. The ones you missed will come up more often.'}</SideNote>}>
+      {tabs}
+      <div className="row"><MotionButton className="btn primary" onClick={start}>Another round</MotionButton><MotionButton className="btn" onClick={() => setRound(null)}>Change quiz options</MotionButton></div>
+    </Split>
   );
   return (
-    <div className="card quiz">
+    <Split top className="quiz" side={mode === 'j2r' ? <div className="glyph" lang="ko">{item.jamo}</div> : <div className="glyph latin">{item.rr[0]}</div>}>
+      {tabs}
       <p className="quiz-meta">Question {i + 1} of {round.length}. Score: {score}</p>
       {mode === 'j2r' ? (
         <form onSubmit={(e) => { e.preventDefault(); if (fb) next(); else submit(rrMatches(item, answer), answer); }}>
-          <div className="quiz-prompt" lang="ko">{item.jamo}</div>
           <label className="field" htmlFor="jamo-answer"><span className="field-label">Type its sound in Latin letters</span></label>
           <input id="jamo-answer" autoFocus className="input center" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="for example: g, eo, ng" readOnly={!!fb} autoComplete="off" />
           <MotionButton className="btn primary" type="submit">{fb ? <>Next<ArrowRight /></> : 'Check'}</MotionButton>
         </form>
       ) : (
         <>
-          <div className="quiz-prompt latin">{item.rr[0]}</div>
           <div className="options">
             {options.map((o) => <MotionButton key={o.jamo} lang="ko" className={`btn option ${fb && o.jamo === item.jamo ? 'right' : ''}`} disabled={!!fb} onClick={() => submit(o.jamo === item.jamo, o.jamo)}>{o.jamo}</MotionButton>)}
           </div>
@@ -161,11 +152,11 @@ function Quiz() {
         </>
       )}
       <AnimatePresence>{fb && <RevealText key="fb" className={`feedback ${fb.ok ? 'ok' : 'bad'}`} role="status">{fb.ok ? <><CheckCircle />Correct</> : <><XCircle />Not quite. It is <span lang="ko">{item.jamo}</span> = {item.rr.join(' / ')}, as in <span lang="ko">{item.sound}</span>.</>}</RevealText>}</AnimatePresence>
-    </div>
+    </Split>
   );
 }
 
-function Builder() {
+function Builder({ tabs }: TabProps) {
   const { state } = useApp();
   const [l, setL] = useState('ㅎ');
   const [v, setV] = useState('ㅏ');
@@ -180,41 +171,27 @@ function Builder() {
     </div>
   );
   return (
-    <div className="kana-layout">
-      <div className="card">
-        <p className="prose">Every syllable block is a <b>first consonant</b> + a <b>vowel</b> + an optional <b>final consonant</b> (<span lang="ko">받침</span>, batchim). A vowel is never written alone: the silent ㅇ takes the first spot, so 아 = ㅇ + ㅏ.</p>
-        {pick(INITIALS, l, setL, 'First consonant')}
-        {pick(VOWELS, v, setV, 'Vowel')}
-        {pick(FINALS, t, setT, 'Final consonant (optional)')}
-      </div>
-      <aside className="card kana-detail">
+    <Split top side={
+      <div className="detail">
         <div className="glyph" lang="ko">{syl}</div>
-        {state.settings.showRomaji && <p className="romaji big">{romanize(syl)}</p>}
+        <div className="fc-reading">{state.settings.showRomaji && <span>{romanize(syl)}</span>}<SpeakButton text={syl} /></div>
         <p className="muted" lang="ko">{l} + {v}{t ? ` + ${t}` : ''}</p>
-        <div className="row center"><SpeakButton text={syl} /><PracticeButton text={syl} reading={syl} /></div>
-      </aside>
-    </div>
+        <PracticeButton text={syl} reading={syl} />
+      </div>
+    }>
+      {tabs}
+      <p className="muted small">Every syllable block is a <b>first consonant</b> + a <b>vowel</b> + an optional <b>final consonant</b> (<span lang="ko">받침</span>, batchim). A vowel is never written alone: the silent ㅇ takes the first spot, so 아 = ㅇ + ㅏ.</p>
+      {pick(INITIALS, l, setL, 'First consonant')}
+      {pick(VOWELS, v, setV, 'Vowel')}
+      {pick(FINALS, t, setT, 'Final consonant (optional)')}
+    </Split>
   );
 }
 
-function Write({ sel, onSelect }: { sel: JamoEntry; onSelect: (e: JamoEntry) => void }) {
-  const { logActivity } = useLang();
-  const idx = JAMO.indexOf(sel);
+function Write({ tabs, sel, onSelect }: TabProps & { sel: JamoEntry; onSelect: (e: JamoEntry) => void }) {
+  const go = (step: number) => onSelect(JAMO[(JAMO.indexOf(sel) + step + JAMO.length) % JAMO.length]);
   return (
-    <div className="kana-layout">
-      <div className="card">
-        <div className="write-head">
-          <MotionButton className="btn small" onClick={() => onSelect(JAMO[(idx - 1 + JAMO.length) % JAMO.length])}><CaretLeft />Previous</MotionButton>
-          <h2><span lang="ko">{sel.jamo}</span> <small className="romaji">{sel.rr[0]}</small></h2>
-          <MotionButton className="btn small" onClick={() => onSelect(JAMO[(idx + 1) % JAMO.length])}>Next<CaretRight /></MotionButton>
-        </div>
-        <DrawingCanvas char={sel.jamo} data={KO_STROKES} onComplete={() => logActivity({ reviews: 1 })} />
-      </div>
-      <aside className="card kana-detail">
-        <h3>Stroke order</h3>
-        <StrokeOrder text={sel.jamo} data={KO_STROKES} size={160} />
-        <p className="muted small">Hangul is written from top to bottom and left to right. ㅇ is drawn counter-clockwise, starting at the top.</p>
-      </aside>
-    </div>
+    <LetterWrite tabs={tabs} text={sel.jamo} sound={sel.rr[0]} data={KO_STROKES} onPrevious={() => go(-1)} onNext={() => go(1)}
+      hint="Hangul is written from top to bottom and left to right. ㅇ is drawn counter-clockwise, starting at the top." />
   );
 }

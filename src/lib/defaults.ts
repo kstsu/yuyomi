@@ -1,5 +1,5 @@
-import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangProgress, Level, Mistake, ScriptStat, Settings, StoredCard, Theme } from './types';
-import { DEFAULT_ACCENT, normalizeHex } from './color';
+import type { AppState, DayActivity, HeatmapStyle, JournalEntry, LangId, LangProgress, Level, MenuLabels, Mistake, ScriptStat, Settings, StoredCard, Theme } from './types';
+import { DEFAULT_ACCENT, SEAL_RED, normalizeHex } from './color';
 import { JOURNAL_MAX, LEARNED_PER_DAY, MISTAKES_CAP, MISTAKE_SOURCES } from './notebook';
 import { MILESTONES_CAP, MILESTONE_ID_RE } from './milestones';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY, parseHotkey } from './hotkeys';
@@ -28,8 +28,9 @@ export function defaultState(): AppState {
       voices: { ja: 0, ko: 0 },
       onboarded: false,
       theme: 'dark',
+      menuLabels: 'characters',
       accent: DEFAULT_ACCENT,
-      heatmapStyle: 'stamps',
+      heatmapStyle: 'squares',
       sounds: true,
       soundVolume: 60,
       quickReviewEnabled: true,
@@ -58,7 +59,8 @@ const LEVELS: readonly Level[] = ['beginner', 'intermediate', 'advanced'];
 const AUDIO_SOURCES: readonly Settings['audioSource'][] = ['auto', 'engine', 'system'];
 const WHISPER_MODELS: readonly Settings['whisperModel'][] = ['base', 'small'];
 export const THEMES: readonly Theme[] = ['system', 'dark', 'light'];
-export const HEATMAP_STYLES: readonly HeatmapStyle[] = ['stamps', 'squares'];
+export const HEATMAP_STYLES: readonly HeatmapStyle[] = ['squares', 'stamps'];
+export const MENU_LABELS: readonly MenuLabels[] = ['characters', 'english'];
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Highest save-file version this build understands. */
@@ -239,9 +241,17 @@ function hotkeys(v: Record<string, unknown>): Pick<Settings, 'quickReviewHotkey'
   return { quickReviewHotkey, lookupHotkey };
 }
 
-function normalizeSettings(v: unknown): Settings {
+function withoutOldDefaults(v: Record<string, unknown>): Record<string, unknown> {
+  const savedBeforeRedesign = v.menuLabels === undefined;
+  if (!savedBeforeRedesign) return v;
+  const { accent, heatmapStyle, ...rest } = v;
+  return { ...rest, ...(normalizeHex(accent) !== SEAL_RED && { accent }), ...(heatmapStyle !== 'stamps' && { heatmapStyle }) };
+}
+
+function normalizeSettings(saved: unknown): Settings {
   const d = defaultState().settings;
-  if (!isRecord(v)) return d;
+  if (!isRecord(saved)) return d;
+  const v = withoutOldDefaults(saved);
   const voices: Settings['voices'] = {};
   if (isRecord(v.voices)) {
     for (const id of LANG_IDS) if (isNum(v.voices[id])) voices[id] = clampNum(Math.round(v.voices[id]), 0, MAX_VOICE, 0);
@@ -262,6 +272,7 @@ function normalizeSettings(v: unknown): Settings {
     voices: { ...d.voices, ...voices },
     onboarded: typeof v.onboarded === 'boolean' ? v.onboarded : d.onboarded,
     theme: oneOf(v.theme, THEMES, d.theme),
+    menuLabels: oneOf(v.menuLabels, MENU_LABELS, d.menuLabels),
     accent: normalizeHex(v.accent) ?? d.accent,
     heatmapStyle: oneOf(v.heatmapStyle, HEATMAP_STYLES, d.heatmapStyle),
     sounds: typeof v.sounds === 'boolean' ? v.sounds : d.sounds,
@@ -303,10 +314,6 @@ export function normalizeState(raw: unknown): AppState {
   return out;
 }
 
-/**
- * normalizeState for a file the user picked. Every exported file has a `progress` object (format 1 kept it at the
- * top level). Without this check any JSON object would pass as empty progress and replace everything.
- */
 export function parseProgressFile(raw: unknown): AppState {
   if (!isRecord(raw) || (raw.version !== 1 && !isRecord(raw.progress))) throw new Error('This is not a progress file.');
   return normalizeState(raw);

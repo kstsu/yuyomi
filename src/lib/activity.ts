@@ -1,10 +1,14 @@
 import { addDays, dayKey, parseDayKey } from './dates';
-import type { DayActivity } from './types';
+import type { DayActivity, Settings } from './types';
 
 /** Activity score for a day = reviews + lessons + pronunciation attempts + journal sentences + stories read + minutes studied. */
 export function activityCount(d: DayActivity | undefined): number {
   if (!d) return 0;
   return d.reviews + d.lessons + d.pron + (d.writing ?? 0) + (d.reading ?? 0) + Math.floor(d.seconds / 60);
+}
+
+export function goalMet(d: DayActivity | undefined, goal: Pick<Settings, 'dailyGoalReviews' | 'dailyGoalMinutes'>): boolean {
+  return (d?.reviews ?? 0) >= goal.dailyGoalReviews || Math.floor((d?.seconds ?? 0) / 60) >= goal.dailyGoalMinutes;
 }
 
 export interface HeatCell {

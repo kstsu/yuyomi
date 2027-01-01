@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCENT_PRESETS, DEFAULT_ACCENT, INK, ON_FILL_LIGHT, PAPER, accentVars, checkAccent, contrast, mix, normalizeHex, textOn } from './color';
+import { ACCENT_PRESETS, DEFAULT_ACCENT, INK, NO_ACCENT, ON_FILL_LIGHT, PAPER, SEAL_RED, accentVars, checkAccent, contrast, mix, normalizeHex, textOn } from './color';
 
 /** Pulls the light and dark values out of "light-dark(#aaaaaa, #bbbbbb)". */
 const pair = (v: string) => v.match(/#[0-9a-f]{6}/g)!;
@@ -30,7 +30,7 @@ describe('color helpers', () => {
   });
 
   it('seal red is readable as text on the light paper without adjustment', () => {
-    expect(contrast(DEFAULT_ACCENT, PAPER.light)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(SEAL_RED, PAPER.light)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('picks the better text color on a fill', () => {
@@ -61,12 +61,18 @@ describe('color helpers', () => {
     }
   });
 
+  it('ink is the text color of each theme, with paper-colored text on fills', () => {
+    const v = accentVars(NO_ACCENT);
+    expect(pair(v['--color-accent-solid'])).toEqual([INK.light, INK.dark]);
+    expect(pair(v['--color-on-accent'])).toEqual([PAPER.light, PAPER.dark]);
+  });
+
   it('flags a custom color that disappears into a paper', () => {
     expect(checkAccent('#fafafa').ok).toBe(false);
     expect(checkAccent('#101010').ok).toBe(false);
   });
 
-  it('falls back to seal red for invalid input', () => {
+  it('falls back to the default for invalid input', () => {
     expect(accentVars('nope')).toEqual(accentVars(DEFAULT_ACCENT));
   });
 });

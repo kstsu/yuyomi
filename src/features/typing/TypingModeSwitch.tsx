@@ -20,10 +20,6 @@ const STATUS: Record<TypingScript, string> = {
   hangul: 'Romanization turns into Hangul as you type.',
 };
 
-/**
- * The small line under a converting field: what the converter does, a quick switch to the system keyboard
- * (the same setting as Settings > Typing) and short typing rules.
- */
 export function TypingModeSwitch({ lang, script, statusId }: { lang: LangId; script: TypingScript; statusId: string }) {
   const { state, update } = useApp();
   const on = state.settings.typingConverter;

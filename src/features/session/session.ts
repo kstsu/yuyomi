@@ -5,6 +5,7 @@ import { addDays } from '../../lib/dates';
 import { pickSentence, sentenceTarget, type Sentence } from '../../lib/sentences';
 import { answerOptions, type ListenItem } from '../listening/quiz';
 import { cardsLeft, newCardsSeen, reviewReducer, startRun, type ReviewAction, type ReviewRun } from '../flashcards/review';
+import { plural } from '../../lib/plural';
 
 /**
  * "Study now": one calm daily session that runs the existing parts in order. Cards (due reviews first, then new
@@ -181,7 +182,6 @@ export function stepStatus(s: SessionState, step: StepId): StepStatus {
   return 'todo';
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const percent = (part: number, whole: number) => Math.round((100 * part) / whole);
 
 export interface Summary {

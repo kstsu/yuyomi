@@ -8,7 +8,7 @@ import { defaultState } from '../../lib/defaults';
 vi.mock('../../lib/store', () => {
   const state = defaultState();
   return {
-    useApp: () => ({ state, update: vi.fn() }),
+    useApp: () => ({ state, params: { settingsTab: 'backup' }, update: vi.fn() }),
     useLang: () => ({ lang: { id: 'ja', levels: [] } }),
   };
 });

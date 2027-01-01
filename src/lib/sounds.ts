@@ -1,15 +1,3 @@
-/**
- * Soft feedback sounds, synthesized with the Web Audio API (no audio files, nothing to license).
- *
- *  correct  a quiet wood-block tap
- *  wrong    a soft, low tone
- *  flip     a paper swish (card flip, answer reveal)
- *  goal     a small seal "thunk" when the daily goal is reached
- *
- * Every sound is under half a second and peaks well below full scale. The app sets the on/off switch and the
- * volume from Settings > Sounds with setSoundConfig().
- */
-
 export type SoundName = 'correct' | 'wrong' | 'flip' | 'goal';
 export const SOUND_NAMES: readonly SoundName[] = ['correct', 'wrong', 'flip', 'goal'];
 

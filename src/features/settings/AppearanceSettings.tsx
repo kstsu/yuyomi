@@ -1,24 +1,36 @@
-import { useState } from 'react';
-import { useApp } from '../../lib/store';
-import type { HeatmapStyle, Settings, Theme } from '../../lib/types';
-import { ACCENT_PRESETS, checkAccent, normalizeHex } from '../../lib/color';
-import { Check, Desktop, Moon, Sun, WarningCircle, type Icon } from '../../components/icons';
-import { MotionButton } from '../../components/motion';
+import { useState, type ReactNode } from 'react';
+import { useApp, useLang } from '../../lib/store';
+import type { HeatmapStyle, LangId, MenuLabels, Settings, Theme } from '../../lib/types';
+import { ACCENT_PRESETS, NO_ACCENT, checkAccent, normalizeHex } from '../../lib/color';
+import { Check, WarningCircle } from '../../components/icons';
+import { ChosenLine, MotionButton } from '../../components/motion';
 
-const THEMES: [Theme, string, string, Icon][] = [
-  ['system', 'Match my computer', 'Follows the Windows light or dark setting', Desktop],
-  ['dark', 'Dark', 'Off-white text on ink-black paper', Moon],
-  ['light', 'Light', 'Ink on off-white paper', Sun],
-];
+const THEMES: [Theme, string][] = [['system', 'Match my computer'], ['light', 'Light'], ['dark', 'Dark']];
+const HEATMAPS: [HeatmapStyle, string][] = [['squares', 'Squares'], ['stamps', 'Stamps']];
+const MENUS: [MenuLabels, string][] = [['characters', 'Characters'], ['english', 'English']];
 
-const HEATMAPS: [HeatmapStyle, string, string][] = [
-  ['stamps', 'Stamps', 'A round seal for every day you studied'],
-  ['squares', 'Squares', 'A grid of squares, like a contribution graph'],
-];
+const MENU_WORDS: Record<LangId, string> = { ja: '今 学 文', ko: '오늘 공부 문법' };
 
-/** Settings > Appearance: theme, the accent color and how the study record is drawn. */
+function ChoiceRow<T extends string>({ name, label, help, options, value, onChange }: {
+  name: string; label: string; help?: ReactNode; options: [T, string][]; value: T; onChange: (value: T) => void;
+}) {
+  return (
+    <div className="set-row">
+      <span id={`${name}-label`}>{label}{help && <small>{help}</small>}</span>
+      <div className="choices" role="radiogroup" aria-labelledby={`${name}-label`}>
+        {options.map(([id, text]) => (
+          <label key={id} className={`choice${value === id ? ' sel' : ''}`}>
+            <input type="radio" name={name} checked={value === id} onChange={() => onChange(id)} />{text}{value === id && <ChosenLine row={name} />}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AppearanceSettings() {
   const { state, update } = useApp();
+  const { lang } = useLang();
   const s = state.settings;
   const set = (patch: Partial<Settings>) => update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
   const isPreset = ACCENT_PRESETS.some((p) => p.hex === s.accent);
@@ -40,29 +52,21 @@ export function AppearanceSettings() {
 
   return (
     <div className="section form">
-      <h2>Appearance</h2>
-      <p className="section-desc">Theme, accent color and how your study record looks.</p>
+      <h2 className="sr-only">Appearance</h2>
+      <ChoiceRow name="theme" label="Theme" options={THEMES} value={s.theme} onChange={(theme) => set({ theme })} />
+      <ChoiceRow name="menu-labels" label="Menu names" options={MENUS} value={s.menuLabels} onChange={(menuLabels) => set({ menuLabels })}
+        help={s.menuLabels === 'characters' ? <><span lang={lang.id}>{MENU_WORDS[lang.id]}</span>, with English when you point at one</> : 'Today, Study, Grammar'} />
+      <ChoiceRow name="heatmap" label="Study record" options={HEATMAPS} value={s.heatmapStyle} onChange={(heatmapStyle) => set({ heatmapStyle })}
+        help={s.heatmapStyle === 'stamps' ? 'A round stamp for every day you studied' : 'A grid of squares, one for each day'} />
 
-      <fieldset>
-        <legend>Theme</legend>
-        <div className="radio-cards" role="radiogroup" aria-label="Theme">
-          {THEMES.map(([id, label, desc, ThemeIcon]) => (
-            <label key={id} className={`radio-card ${s.theme === id ? 'sel' : ''}`}>
-              <input type="radio" name="theme" checked={s.theme === id} onChange={() => set({ theme: id })} />
-              <span className="rc-title"><ThemeIcon />{label}</span><small>{desc}</small>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset>
+      <fieldset className="accent-field">
         <legend>Accent color</legend>
-        <p className="field-help accent-help">Used for buttons, links, the active section and your study stamps.</p>
+        <p className="field-help accent-help">Used for buttons, links and your study record. Ink means no color: black on light, off-white on dark.</p>
         <div className="swatches" role="radiogroup" aria-label="Accent color">
           {ACCENT_PRESETS.map((p) => (
             <label key={p.id} className={`swatch ${s.accent === p.hex ? 'sel' : ''}`}>
               <input type="radio" name="accent" checked={s.accent === p.hex} onChange={() => { resetDraft(); set({ accent: p.hex }); }} />
-              <span className="swatch-chip" style={{ background: p.hex }} aria-hidden="true">{s.accent === p.hex && <Check />}</span>
+              <span className="swatch-chip" style={{ background: p.hex === NO_ACCENT ? 'var(--color-text)' : p.hex, color: p.hex === NO_ACCENT ? 'var(--color-bg)' : undefined }} aria-hidden="true">{s.accent === p.hex && <Check />}</span>
               <span className="swatch-name">{p.label} <span lang="ja" className="muted">{p.native}</span></span>
             </label>
           ))}
@@ -92,18 +96,6 @@ export function AppearanceSettings() {
           <MotionButton className="btn primary small" tabIndex={-1}>Begin</MotionButton>
           <a href="#accent-hex" tabIndex={-1} onClick={(e) => e.preventDefault()}>A link</a>
           <span className="stamp-row">{[1, 2, 3, 4].map((l) => <i key={l} className={`stamp-dot l${l}`} />)}</span>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Study record style</legend>
-        <div className="radio-cards" role="radiogroup" aria-label="Study record style">
-          {HEATMAPS.map(([id, label, desc]) => (
-            <label key={id} className={`radio-card ${s.heatmapStyle === id ? 'sel' : ''}`}>
-              <input type="radio" name="heatmap" checked={s.heatmapStyle === id} onChange={() => set({ heatmapStyle: id })} />
-              <span className="rc-title">{label}</span><small>{desc}</small>
-            </label>
-          ))}
         </div>
       </fieldset>
     </div>

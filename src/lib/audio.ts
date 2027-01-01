@@ -49,12 +49,10 @@ export async function setupEngine(onProgress: (p: TtsProgress) => void): Promise
 }
 export async function deleteEngine(): Promise<void> { await invoke('tts_delete'); engineInstalled = false; }
 export async function clearNativeCache(): Promise<void> { await invoke('audio_clear_native'); }
-/** The server asked the app to wait `seconds` before it downloads more. */
 export class SlowDown extends Error {
   constructor(message: string, readonly seconds: number) { super(message); this.name = 'SlowDown'; }
 }
 
-/** Shape of `FetchError` in src-tauri/src/net.rs. */
 interface FetchError { message: string; retryAfter: number | null }
 const isFetchError = (e: unknown): e is FetchError => typeof e === 'object' && e !== null && 'retryAfter' in e;
 
@@ -219,7 +217,7 @@ export async function play(req: PlayRequest, ctx: PlayContext): Promise<AudioSou
       } else if (src === 'system') {
         speakSystem(req.text, req.locale, rate * 0.9);
       } else {
-        throw new Error('No audio available: download the offline voice in Settings → Audio.');
+        throw new Error('No audio available: download the offline voice in Settings > Sound.');
       }
       if (stale()) throw new PlayCancelled(); // e.g. play() was aborted because a newer one paused it
       return src;

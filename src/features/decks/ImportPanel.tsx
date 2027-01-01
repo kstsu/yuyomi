@@ -6,13 +6,13 @@ import { isImeKey } from '../../lib/imeKey';
 import { Info, UploadSimple, WarningCircle } from '../../components/icons';
 import { MotionButton, Reveal } from '../../components/motion';
 import { Select } from '../../components/Select';
+import { plural } from '../../lib/plural';
 
 export type ImportTarget = { kind: 'new'; name: string } | { kind: 'existing'; deckId: string };
 
 const PREVIEW_ROWS = 5;
 const NEW = '__new__';
 const n = (x: number) => x.toLocaleString('en-US');
-const plural = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 ? one : many}`;
 
 /** What happened to the file, in plain sentences (only the ones that apply). */
 function facts(p: ImportPreview): string[] {
