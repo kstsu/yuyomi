@@ -36,10 +36,6 @@ function usePaletteVersion() {
   return version;
 }
 
-/**
- * Draw a character stroke by stroke; each stroke is checked against the reference data. `size` is the largest size:
- * the canvas shrinks with a small window (.draw-canvas). `actions` sit beside Undo and Clear.
- */
 export function DrawingCanvas({ char, data: STROKES, size = 440, onComplete, actions }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [done, setDone] = useState<{ pts: Pt[]; ok: boolean; grade: StrokeGrade }[]>([]);

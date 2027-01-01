@@ -4,6 +4,7 @@ import { AppProvider, useApp, useLang, updateLangProgress } from './lib/store';
 import { LANGUAGES, loadNativeAudio } from './languages';
 import { setAudioContext } from './lib/tts';
 import { useStopAudioOnPageChange } from './lib/useStopAudioOnPageChange';
+import { goalMet } from './lib/activity';
 import { dayKey } from './lib/dates';
 import { emptyDay } from './lib/defaults';
 import { playSound, releaseSounds, setSoundConfig } from './lib/sounds';
@@ -49,7 +50,6 @@ const PAGES: Record<string, ComponentType> = {
   dashboard: Dashboard, path: LearningPath, flashcards: Flashcards, vocab: VocabPage, grammar: GrammarPage, conjugation: ConjugationPage,
   listening: ListeningPage, pronunciation: PronunciationPage, journal: JournalPage, mistakes: MistakesPage, activity: ActivityPage, settings: SettingsPage,
   help: HelpPage, about: AboutPage,
-  // Study now is opened from Today (and the tray); the menu does not list it and shows Today.
   'study-now': StudyNowPage,
   shadowing: ShadowingPage,
   decks: DecksPage,
@@ -61,7 +61,6 @@ const NON_STUDY = new Set(['settings', 'help', 'about', 'activity', 'path', 'das
 /** Icons inherit the text size and are hidden from screen readers (the visible label names the control). */
 const ICONS = { weight: 'regular', size: '1em', 'aria-hidden': true } as const;
 
-/** Before settings and language data are ready: the app's shape, without content. */
 const ShellSkeleton = () => (
   <div className="app" role="status" aria-label="Loading">
     <div className="topbar" />
@@ -123,7 +122,6 @@ function Loaded({ onSearch, searchFailed, onDismissSearchFailed }: { onSearch: (
     return () => window.removeEventListener('audio-error', on);
   }, []);
 
-  // Areas of the menu; pages this build does not have are left out.
   const sections = useMemo(() => menuSections(lang.modules)
     .map((s) => ({ ...s, pages: s.pages.filter((p) => p.id in PAGES || lang.modules.some((m) => m.id === p.id)) }))
     .filter((s) => s.pages.length > 0), [lang.modules]);
@@ -136,14 +134,14 @@ function Loaded({ onSearch, searchFailed, onDismissSearchFailed }: { onSearch: (
   const Comp = PAGES[page] ?? lang.modules.find((m) => m.id === page)?.component ?? Dashboard;
   const title = pageTitle(section, page);
   const main = useRef<HTMLElement>(null);
+  const openAndFocusPage = (id: string) => { nav(id); main.current?.focus({ preventScroll: true }); };
 
   return (
     <div className="app">
       <a className="skip-link btn small" href="#content" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to the page</a>
       <div className="topbar">
-        {/* Focus moves into the page, so Space and the number keys reach it right away. */}
         <Menu sections={sections} active={section} page={page} langId={lang.id} labels={state.settings.menuLabels}
-          onOpen={(id) => { nav(id); main.current?.focus({ preventScroll: true }); }} />
+          onOpen={openAndFocusPage} />
         <span className="topbar-title" aria-hidden="true">{title}</span>
         <button type="button" className="bar-btn icon" aria-label="Search" aria-keyshortcuts="Control+F" title="Search (Ctrl+F)" onClick={onSearch}><MagnifyingGlass /></button>
       </div>
@@ -181,15 +179,10 @@ function useReleaseWhenHidden() {
   }, []);
 }
 
-/**
- * The seal "thunk" when today's goal is reached (answers or minutes, as on Today). Only a change from not met
- * to met in the same language plays it: opening the app or switching languages never does.
- */
 function useGoalSound() {
   const { state } = useApp();
   const { lang, progress } = useLang();
-  const today = progress.activity[dayKey()];
-  const met = (today?.reviews ?? 0) >= state.settings.dailyGoalReviews || Math.floor((today?.seconds ?? 0) / 60) >= state.settings.dailyGoalMinutes;
+  const met = goalMet(progress.activity[dayKey()], state.settings);
   const prev = useRef({ lang: lang.id, met });
   useEffect(() => {
     if (prev.current.lang === lang.id && !prev.current.met && met) playSound('goal');
@@ -197,7 +190,6 @@ function useGoalSound() {
   }, [lang.id, met]);
 }
 
-/** Ctrl+1 to Ctrl+7 open the menu's areas from anywhere. */
 function useSectionShortcuts(sections: MenuSection[], pick: (s: MenuSection) => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

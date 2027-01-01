@@ -19,7 +19,6 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub const RESPONSE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Time allowed between two body chunks before a download is treated as stalled.
 pub const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
-/// Seconds to wait when the server says "too many requests" without saying for how long. Wikimedia asks for at least 5.
 const DEFAULT_RETRY_AFTER: u64 = 5;
 const MAX_REDIRECTS: usize = 5;
 const PROGRESS_STEP: u64 = 512 * 1024;
@@ -130,7 +129,6 @@ impl From<FetchError> for String {
     }
 }
 
-/// The wait a "too many requests" answer asks for, or None for any other answer.
 fn retry_after(resp: &reqwest::Response) -> Option<u64> {
     if resp.status() != reqwest::StatusCode::TOO_MANY_REQUESTS {
         return None;

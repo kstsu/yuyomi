@@ -1,8 +1,3 @@
-//! The learner's progress: `<app data>/progress.json`, and the last good copy in `progress.backup.json`.
-//!
-//! The JSON travels as raw bytes and the frontend validates it (src/lib/storage.ts). Saving goes through
-//! [`safe_file::replace`], because a file written in place can be cut off by a crash and lose everything.
-
 use crate::safe_file;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -13,20 +8,17 @@ use tokio::sync::Mutex;
 const FILE: &str = "progress.json";
 const BACKUP_FILE: &str = "progress.backup.json";
 
-/// A few MB at most in practice; anything near this is not ours.
 const MAX_BYTES: usize = 64 * 1024 * 1024;
 
-/// Keeps two writes from using the same temporary file at once.
 #[derive(Default)]
-pub struct ProgressFiles(Mutex<()>);
+pub struct ProgressWriteLock(Mutex<()>);
 
 fn path_of(app: &AppHandle, backup: bool) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|e| format!("no app data folder: {e}"))?;
     Ok(dir.join(if backup { BACKUP_FILE } else { FILE }))
 }
 
-/// The file's bytes. A file that does not exist yet reads as `{}`; an empty one stays empty, which is damage.
-async fn read_or_new(path: &Path) -> std::io::Result<Vec<u8>> {
+async fn read_missing_as_empty(path: &Path) -> std::io::Result<Vec<u8>> {
     match tokio::fs::read(path).await {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(b"{}".to_vec()),
         other => other,
@@ -43,8 +35,6 @@ fn check_body(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// Copies an unreadable progress file to `progress.unreadable-<time>.json` and returns that name. The time is when
-/// the file was last changed, so opening the app again with the same damaged file does not make another copy.
 async fn copy_unreadable(path: &Path) -> std::io::Result<String> {
     let changed = tokio::fs::metadata(path).await?.modified()?;
     let stamp = changed.duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -56,12 +46,12 @@ async fn copy_unreadable(path: &Path) -> std::io::Result<String> {
 #[tauri::command]
 pub async fn progress_read(app: AppHandle, backup: bool) -> Result<Response, String> {
     let path = path_of(&app, backup)?;
-    read_or_new(&path).await.map(Response::new).map_err(|e| e.to_string())
+    read_missing_as_empty(&path).await.map(Response::new).map_err(|e| e.to_string())
 }
 
 /// Replaces the progress file, or the backup when the header `x-backup` is present. Body: the JSON as raw bytes.
 #[tauri::command]
-pub async fn progress_write(app: AppHandle, files: State<'_, ProgressFiles>, request: Request<'_>) -> Result<(), String> {
+pub async fn progress_write(app: AppHandle, files: State<'_, ProgressWriteLock>, request: Request<'_>) -> Result<(), String> {
     let path = path_of(&app, request.headers().contains_key("x-backup"))?;
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("expected the progress as raw bytes".into());
@@ -72,7 +62,7 @@ pub async fn progress_write(app: AppHandle, files: State<'_, ProgressFiles>, req
 }
 
 #[tauri::command]
-pub async fn progress_copy_unreadable(app: AppHandle, files: State<'_, ProgressFiles>) -> Result<String, String> {
+pub async fn progress_copy_unreadable(app: AppHandle, files: State<'_, ProgressWriteLock>) -> Result<String, String> {
     let path = path_of(&app, false)?;
     let _guard = files.0.lock().await;
     copy_unreadable(&path).await.map_err(|e| format!("could not copy the unreadable progress file: {e}"))
@@ -87,9 +77,9 @@ mod tests {
     fn a_missing_file_is_a_new_learner_but_an_empty_one_is_damage() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE);
-        assert_eq!(block_on(read_or_new(&path)).unwrap(), b"{}");
+        assert_eq!(block_on(read_missing_as_empty(&path)).unwrap(), b"{}");
         std::fs::write(&path, b"").unwrap();
-        assert_eq!(block_on(read_or_new(&path)).unwrap(), b"");
+        assert_eq!(block_on(read_missing_as_empty(&path)).unwrap(), b"");
     }
 
     #[test]

@@ -12,9 +12,12 @@ import { activityCount, computeStreak, levelFor, mergeActivity, monthGrid } from
 import { dayKey, formatLong, parseDayKey } from '../../lib/dates';
 import { StatsRow } from '../dashboard/StatsRow';
 import { PageHeader } from '../../components/common';
-import { MotionButton, TabItem } from '../../components/motion';
+import { Tabs } from '../../components/Tabs';
+import { MotionButton } from '../../components/motion';
+import { plural } from '../../lib/plural';
 
 type View = 'year' | 'month' | 'day';
+const VIEWS: readonly [View, string][] = [['year', 'Year'], ['month', 'Month'], ['day', 'Day']];
 
 export function ActivityPage() {
   const { state } = useApp();
@@ -41,13 +44,7 @@ export function ActivityPage() {
             <MotionButton kind="tab" className={scope === 'all' ? 'active' : ''} onClick={() => setScope('all')}>All languages</MotionButton>
           </div>
         )} />
-      <div className="tabs" role="tablist">
-        {(['year', 'month', 'day'] as View[]).map((v) => (
-          <TabItem key={v} role="tab" aria-selected={view === v} row="record" active={view === v} onClick={() => setView(v)}>
-            {v[0].toUpperCase() + v.slice(1)}
-          </TabItem>
-        ))}
-      </div>
+      <Tabs id="record" label="Show by" options={VIEWS} value={view} onChange={setView} />
       <div className="record-view">
         {view === 'year' && <StudyRecord activity={activity} onSelect={openDay} />}
         {view === 'month' && <MonthView activity={activity} y={ym.y} m={ym.m} onChange={(y, m) => setYm({ y, m })} onSelect={openDay} />}
@@ -56,8 +53,8 @@ export function ActivityPage() {
       <div className="grid2">
         <div className="card">
           <h2>Streak</h2>
-          <p className="big">{streak.current} day{streak.current === 1 ? '' : 's'}</p>
-          <span className="muted small">Longest: {streak.longest} day{streak.longest === 1 ? '' : 's'}</span>
+          <p className="big">{plural(streak.current, 'day')}</p>
+          <span className="muted small">Longest: {plural(streak.longest, 'day')}</span>
         </div>
         <div className="card"><h2>What you know</h2><StatsRow /></div>
       </div>

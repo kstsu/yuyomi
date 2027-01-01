@@ -6,7 +6,6 @@ import { useApp, useLang } from '../lib/store';
 import { BarFill, MotionButton, Skel } from './motion';
 import { useNativeAudio } from '../languages/useNativeAudio';
 
-/** How a word that is already on screen is read: its reading, pronunciation and romanization, according to settings. */
 export function Reading({ w, r }: { w: string; r: string }) {
   const { state } = useApp();
   const { lang } = useLang();
@@ -130,24 +129,6 @@ export function PracticeButton({ text, reading, meaning, compact = false }: { te
     <MotionButton type="button" className="btn small" onClick={go}>
       <Microphone />Practice saying it
     </MotionButton>
-  );
-}
-
-export function Ring({ value, max, label, size = 96 }: { value: number; max: number; label: string; size?: number }) {
-  const pct = max > 0 ? Math.min(1, value / max) : 0;
-  const r = size / 2 - 6, c = 2 * Math.PI * r;
-  return (
-    <figure className="ring" aria-label={`${label}: ${value} of ${max}`}>
-      <div className="ring-wrap">
-      <svg width={size} height={size} aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} className="ring-bg" />
-        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - pct)}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`} />}
-      </svg>
-      <div className="ring-val"><span>{value}<small>/{max}</small></span></div>
-      </div>
-      <figcaption>{label}</figcaption>
-    </figure>
   );
 }
 

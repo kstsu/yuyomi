@@ -1,11 +1,8 @@
-//! Replaces a file so that a crash or a power cut leaves either the old file or the new one, never half of one.
-
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 
-/// `ja.json` -> `ja.json.tmp`
 fn tmp_path(path: &Path) -> PathBuf {
     let mut s: OsString = path.as_os_str().to_owned();
     s.push(".tmp");

@@ -21,11 +21,8 @@ export interface Settings {
   onboarded: boolean;
   /** Color theme: follow the operating system, or force dark / light. */
   theme: Theme;
-  /** How the menu names its areas: one Japanese or Korean word each (English on hover), or English words. */
   menuLabels: MenuLabels;
-  /** The one accent color, "#rrggbb" (ink, meaning no color, by default). Everything tinted derives from it. */
   accent: string;
-  /** Study record drawing: plain squares or round seals (stamps). */
   heatmapStyle: HeatmapStyle;
   /** Soft feedback sounds (synthesized, see lib/sounds.ts). */
   sounds: boolean;

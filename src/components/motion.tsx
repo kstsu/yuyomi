@@ -1,11 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { AnimatePresence, LazyMotion, MotionConfig, m, type HTMLMotionProps, type Transition } from 'motion/react';
 
-/**
- * All UI movement lives here, in React, using Motion. CSS fades colours (background, border, shadow) and slides the tint of split pages.
- * Motion is told to ignore the operating system's reduced-motion setting, so animations are always on.
- */
-
 /** Shared spring: quick, slightly bouncy, settles without wobble. */
 export const SPRING: Transition = { type: 'spring', stiffness: 460, damping: 27, mass: 0.9 };
 const PRESS: Transition = { type: 'spring', stiffness: 700, damping: 30 };
@@ -22,13 +17,12 @@ export function MotionRoot({ children }: { children: ReactNode }) {
   );
 }
 
-type Kind = 'btn' | 'icon' | 'tile' | 'nav' | 'tab';
+type Kind = 'btn' | 'icon' | 'tile' | 'tab';
 type Preset = { hover?: Record<string, number>; tap: Record<string, number> };
 const PRESETS: Record<Kind, Preset> = {
   btn: { hover: { y: -1 }, tap: { scale: 0.97, y: 1 } },
   icon: { hover: { scale: 1.06 }, tap: { scale: 0.92 } },
   tile: { hover: { y: -2 }, tap: { scale: 0.96 } },
-  nav: { hover: { x: 2 }, tap: { scale: 0.97 } },
   tab: { tap: { scale: 0.97 } },
 };
 
@@ -37,7 +31,6 @@ function kindOf(className: string | undefined): Kind {
   const c = ` ${className ?? ''} `;
   if (/ icon-btn /.test(c)) return 'icon';
   if (/ (kana-cell|kanji-cell|mcell|lesson-item) /.test(c)) return 'tile';
-  if (/ nav-item /.test(c)) return 'nav';
   if (/ (tab|chip) /.test(c)) return 'tab';
   return 'btn';
 }
@@ -59,18 +52,9 @@ export function MotionButton({ kind, disabled, className, ...rest }: HTMLMotionP
   );
 }
 
-/** Explicit variants for callers that prefer a named component. */
 export const IconButton = (props: HTMLMotionProps<'button'>) => <MotionButton kind="icon" {...props} />;
-export const MotionTile = (props: HTMLMotionProps<'button'>) => <MotionButton kind="tile" {...props} />;
-export const NavButton = (props: HTMLMotionProps<'button'>) => <MotionButton kind="nav" {...props} />;
 
-/** The line under the chosen word of a row; it glides to the next one chosen. `row` names the row. */
 export const ChosenLine = ({ row }: { row: string }) => <m.span layoutId={`${row}-line`} className="chosen-line" aria-hidden="true" transition={SPRING} />;
-
-/** One word of an in-page tab row. Pass the aria state (aria-selected or aria-pressed) that fits the row. */
-export function TabItem({ row, active, children, ...rest }: HTMLMotionProps<'button'> & { row: string; active: boolean; children: ReactNode }) {
-  return <MotionButton type="button" className={active ? 'tab active' : 'tab'} {...rest}>{children}{active && <ChosenLine row={row} />}</MotionButton>;
-}
 
 const rise = {
   initial: { opacity: 0, y: 6 },
@@ -138,7 +122,6 @@ export function PageTransition({ id, children }: { id: string; children: ReactNo
   );
 }
 
-/** The menu: slides in a little from the left edge it sits on. Wrap in AnimatePresence. */
 export function MenuPanel(props: HTMLMotionProps<'nav'>) {
   return (
     <m.nav initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0, transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] } }}
@@ -146,12 +129,10 @@ export function MenuPanel(props: HTMLMotionProps<'nav'>) {
   );
 }
 
-/** One entry of the menu: entries arrive one after the other (`index`), quickly enough to never be waited for. */
 export function MenuItem({ index, ...rest }: HTMLMotionProps<'li'> & { index: number }) {
   return <m.li initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0, transition: { duration: 0.2, delay: index * 0.022, ease: [0.16, 1, 0.3, 1] } }} {...rest} />;
 }
 
-/** A small floating panel (the language list) that fades and drops in. Wrap in AnimatePresence. */
 export function Pop(props: HTMLMotionProps<'div'>) {
   return (
     <m.div initial={{ opacity: 0, scale: 0.97, x: 6 }} animate={{ opacity: 1, scale: 1, x: 0, transition: { duration: 0.16, ease: [0.16, 1, 0.3, 1] } }}

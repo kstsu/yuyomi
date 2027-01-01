@@ -1,11 +1,3 @@
-/*
- * All values come from tokens.css. Plain CSS, grouped by component.
- *
- * Layout idea (ink on paper): one centred column for pages you read, and two halves for pages you study on: what you
- * are learning on a tinted left half, what you do with it on the right. The menu is a button at the top left that
- * opens a thin column of characters over the page. Content is grouped with space and thin rules, not boxes.
- */
-
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
@@ -67,13 +59,10 @@ div.prose { margin-inline: auto; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* ---------- window: custom title bar ---------- */
-/* Isolated, so the tint of a split page can sit behind everything in the window. */
 .window { --banner-h: 0px; --page-h: calc(100dvh - var(--titlebar-h) - var(--toolbar-h) - var(--banner-h)); position: relative; isolation: isolate; display: grid; grid-template-rows: var(--titlebar-h) minmax(0, 1fr); height: 100%; }
-/* The tint slides in from the left edge when a split page opens. CSS moves it, because only CSS knows which page is split. */
 .window::before { content: ''; position: absolute; inset: 0 50% 0 0; z-index: -1; background: var(--color-pane); transform: scaleX(0); transform-origin: left; transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1); }
 .window:has(.split)::before { transform: scaleX(1); }
 .window:has(.split.wide-main)::before { transform: scaleX(0.8); }
-/* Above the menu, so the language list can open over the bar below. */
 .titlebar { position: relative; z-index: calc(var(--z-menu) + 1); display: flex; align-items: center; height: var(--titlebar-h); padding-left: var(--space-5); user-select: none; -webkit-user-select: none; }
 .titlebar-title { flex: 1; align-self: stretch; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: 600; letter-spacing: -0.03em; }
 .titlebar-title .cat { width: 24px; height: 24px; pointer-events: none; }
@@ -87,7 +76,6 @@ div.prose { margin-inline: auto; }
 .tb-btn.close:hover { background: var(--color-titlebar-close); color: #fbfbfc; }
 .tb-btn:focus-visible { outline-offset: -2px; }
 
-/* the language being studied, left of the window buttons */
 .lang-switch { position: relative; margin-right: var(--space-2); }
 .lang-btn {
   display: inline-flex; align-items: center; gap: var(--space-2); height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
@@ -110,7 +98,6 @@ div.prose { margin-inline: auto; }
 .lang-native { font-size: var(--text-base); }
 .lang-check { color: var(--color-accent); }
 
-/* ---------- app shell: a bar with Menu, the page name and Search, then the page ---------- */
 .app { display: grid; grid-template-rows: var(--toolbar-h) minmax(0, 1fr); min-height: 0; }
 .topbar { position: relative; z-index: var(--z-menu); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-5); }
 .bar-btn {
@@ -120,13 +107,10 @@ div.prose { margin-inline: auto; }
 .bar-btn svg { font-size: 19px; }
 .bar-btn.icon { width: 40px; padding: 0; justify-content: center; }
 .bar-btn:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
-/* The name sits over the column it names: the whole window, or the left half of a split page (never on the edge between). */
 .topbar-title { position: absolute; left: 50%; translate: -50% 0; font-weight: 500; pointer-events: none; }
 .window:has(.split) .topbar-title { left: 25%; }
 .window:has(.split.wide-main) .topbar-title { left: 20%; }
 
-/* ---------- menu: a column of characters over the left edge of the page ---------- */
-/* No box and no background: the page's text fades out under it (see .content), so the window keeps one colour. */
 .menu-panel { --area-h: clamp(48px, (var(--page-h) - 40px) / 8, 62px); position: absolute; top: 100%; left: 0; width: 240px; height: var(--page-h); padding-left: var(--space-5); }
 .menu-panel ul { list-style: none; margin: 0; padding: 0; }
 .menu-panel li + li { margin: 0; }
@@ -140,7 +124,6 @@ div.prose { margin-inline: auto; }
 .menu-more > .menu-area { color: var(--color-text-muted); font-size: var(--text-sm); }
 .menu-more > .menu-area:is(:hover, .here, [aria-expanded='true']) { color: var(--color-text); }
 .menu-area.here, .menu-page.here { font-weight: 600; text-decoration: underline 2px; text-underline-offset: 7px; }
-/* The English name, beside the character you point at or opened. */
 .menu-name {
   position: absolute; left: 68px; top: 0; display: flex; align-items: center; gap: var(--space-2); height: var(--area-h); white-space: nowrap; pointer-events: none;
   font-weight: 500; opacity: 0; transition: opacity 120ms ease;
@@ -151,10 +134,7 @@ div.prose { margin-inline: auto; }
 .menu-more > .menu-pages { top: auto; bottom: 0; }
 .menu-page { display: block; height: 42px; padding: 0 var(--space-3); margin-left: calc(var(--space-3) * -1); white-space: nowrap; font-size: 0.9375rem; }
 .menu-page:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
-/* Pointing at another area hides the open list, so its name never lands on top of a page name. The list stays
-   clickable, and the delay keeps it while the pointer only crosses another character on its way there. */
 .menu-areas:has(> li > .menu-area:not([aria-expanded='true']):is(:hover, :focus-visible)) .menu-pages { opacity: 0; transition-delay: 90ms; }
-/* Settings > Appearance > Menu names: English words in the column, the pages beside them. */
 .menu-panel.english { --area-h: 46px; width: 300px; }
 .english .menu-areas { width: 108px; }
 .english .menu-area { place-items: center start; padding: 0 var(--space-3); font-size: var(--text-md); }
@@ -162,27 +142,21 @@ div.prose { margin-inline: auto; }
 .english .menu-pages { left: 124px; top: 2px; opacity: 1 !important; }
 .english .menu-more > .menu-pages { top: auto; bottom: 2px; }
 
-/* ---------- the page: one centred column ---------- */
 .content { overflow-y: auto; min-width: 0; padding: var(--space-5) var(--content-pad-x) var(--space-8); }
 .content:focus { outline: none; }
 @property --under-menu { syntax: '<length>'; inherits: false; initial-value: 0px; }
-/* The menu has no background of its own, because a fading one never matches the window exactly. The page's own text
-   fades out under it instead. */
 .content { transition: --under-menu 180ms cubic-bezier(0.16, 1, 0.3, 1); }
 .window:has(.menu-panel) .content { --under-menu: 240px; mask-image: linear-gradient(to right, transparent calc(var(--under-menu) * 0.8), #000 var(--under-menu)); }
 .window:has(.menu-panel.english) .content { --under-menu: 300px; }
 .content-inner { max-width: var(--content-max); margin-inline: auto; }
 .content:has(.split, .hero-page, .today) { padding: 0; }
 .content:has(.split, .hero-page, .today) .content-inner { max-width: none; }
-/* A message above a page that fills the window: the page gives it room. */
 .window:has(.content-inner > .banner) { --banner-h: 88px; }
 .content:has(.split, .hero-page, .today) .content-inner > .banner { margin: 0 var(--space-5) var(--space-3); }
 
-/* ---------- split page (components/Split.tsx): two halves, each scrolls on its own ---------- */
 .split { --half: 50vw; --column: 520px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: var(--page-h); }
 .split.wide-main { --half: 60vw; --column: 620px; grid-template-columns: 2fr 3fr; }
 .split > div { display: flex; flex-direction: column; justify-content: safe center; min-width: 0; overflow-y: auto; }
-/* The space below is as tall as the bar above, so what is centred sits in the middle of the window. */
 .split-side { align-items: center; text-align: center; padding: var(--space-4) var(--space-5) var(--toolbar-h); }
 .split-main { align-items: flex-start; padding: var(--space-4) max(var(--pane-pad-x), (var(--half) - var(--column)) / 2) var(--toolbar-h); }
 .split-main > :not(.btn) { width: 100%; }
@@ -198,7 +172,6 @@ div.prose { margin-inline: auto; }
 .side-note h2 { font-size: var(--text-xl); font-weight: 500; letter-spacing: -0.02em; margin-bottom: var(--space-2); }
 .side-note p { color: var(--color-text-muted); margin: 0; }
 
-/* page header: title, optional one-line description, optional actions under them */
 .page-head { display: grid; justify-items: center; gap: var(--space-4); margin-bottom: var(--space-6); text-align: center; }
 .page-head p { margin: var(--space-2) 0 0; color: var(--color-text-muted); max-width: 60ch; text-wrap: balance; }
 .page-actions { display: flex; justify-content: center; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
@@ -305,7 +278,6 @@ fieldset { border: 0; padding: 0; margin: 0 0 var(--space-5); min-width: 0; }
 legend { font-size: var(--text-sm); font-weight: 600; padding: 0; margin-bottom: var(--space-2); }
 fieldset.row legend { width: 100%; }
 
-/* in-page tabs: a quiet row of words, the open one underlined */
 .tabs { display: flex; justify-content: center; gap: var(--space-1) var(--space-2); margin-bottom: var(--space-6); flex-wrap: wrap; }
 .tab {
   position: relative; height: 40px; padding: 0 var(--space-3); background: none; border: 0; border-radius: 0;
@@ -336,11 +308,7 @@ fieldset.row legend { width: 100%; }
 .radio-card.sel { border-color: var(--color-accent-solid); box-shadow: inset 0 0 0 1px var(--color-accent-solid); }
 .radio-card.disabled { opacity: 0.5; cursor: not-allowed; }
 .radio-card small { color: var(--color-text-muted); font-size: var(--text-sm); }
-.radio-card .rc-title { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
-.radio-card .rc-title svg { font-size: 18px; color: var(--color-text-muted); }
-.radio-card.sel .rc-title svg { color: var(--color-accent); }
 
-/* chips: small labels */
 .chip {
   display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0 var(--space-2);
   border-radius: var(--radius-xs); border: 1px solid var(--color-rule); color: var(--color-text-muted);
@@ -367,15 +335,6 @@ fieldset.row legend { width: 100%; }
 .pbar { height: 3px; background: var(--color-rule); overflow: hidden; margin: var(--space-2) 0; }
 .pbar > div { height: 100%; width: 100%; background: var(--color-accent-solid); transform-origin: left center; }
 
-/* daily goal ring */
-.ring { position: relative; margin: 0; text-align: center; display: inline-flex; flex-direction: column; align-items: center; gap: var(--space-1); }
-.ring-bg { fill: none; stroke: var(--color-rule); stroke-width: 4; }
-.ring-fg { fill: none; stroke: var(--color-accent-solid); stroke-width: 4; stroke-linecap: butt; }
-.ring-wrap { position: relative; }
-.ring-wrap svg { display: block; }
-.ring-val { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; font-size: var(--text-md); font-variant-numeric: tabular-nums; }
-.ring-val small { color: var(--color-text-muted); font-weight: 400; font-size: var(--text-xs); }
-.ring figcaption { color: var(--color-text-muted); font-size: var(--text-sm); }
 
 /* stats */
 .stats { display: flex; gap: var(--space-3) var(--space-7); flex-wrap: wrap; margin: 0; }
@@ -396,7 +355,6 @@ fieldset.row legend { width: 100%; }
 .empty-state p { color: var(--color-text-muted); }
 .empty-state .row { justify-content: center; margin-top: var(--space-4); }
 
-/* ---------- Today, and the start and end of a card session: one thing in the middle of the window ---------- */
 .hero { display: grid; justify-items: center; text-align: center; }
 .hero > .cat { width: 72px; height: 72px; margin-bottom: var(--space-5); }
 .hero h1 { font-size: var(--text-hero); letter-spacing: -0.04em; line-height: 1.15; }
@@ -494,13 +452,12 @@ ol.path > li + li { margin: 0; }
 .xl { font-size: var(--cjk-xl); line-height: 1.2; }
 .xxl { font-size: var(--cjk-display); line-height: 1.1; font-weight: 400; }
 .jptext { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.center .jptext, .jptext.centered { align-items: center; }
+.center .jptext { align-items: center; }
 ruby { ruby-align: center; }
 ruby rt { font-size: 0.42em; color: var(--color-text-muted); letter-spacing: 0.04em; }
 .romaji { color: var(--color-text-muted); font-size: var(--text-sm); }
 .romaji.big { font-size: var(--text-lg); font-weight: 500; letter-spacing: 0; margin: 0; }
 
-/* ---------- script trainers: the letter on the left half, tiles on the right ---------- */
 .kana-section { margin-bottom: var(--space-6); }
 .kana-section h3 { margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); font-weight: 500; }
 .kana-grid { display: grid; gap: var(--space-1); }
@@ -537,7 +494,6 @@ ruby rt { font-size: 0.42em; color: var(--color-text-muted); letter-spacing: 0.0
 .stroke-svg .anim { stroke: var(--color-accent-solid); stroke-width: 3.5;  }
 .draw { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 .draw-canvas { background: var(--color-inset); border: 1px solid var(--color-rule); border-radius: var(--radius-sm); touch-action: none; cursor: crosshair; }
-/* As large as asked for, or smaller in a small window so its buttons stay near. */
 .draw-canvas, .split-side .stroke-svg { max-width: min(100%, var(--page-h) - 210px); height: auto; }
 .draw-msg { margin: 0; }
 .write-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); max-width: 420px; }
@@ -546,7 +502,6 @@ ruby rt { font-size: 0.42em; color: var(--color-text-muted); letter-spacing: 0.0
 .jamo-pick .btn { min-width: 38px; padding: 0 var(--space-2); font-size: var(--text-md); font-weight: 400; }
 .example-word { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: center; margin-bottom: var(--space-2); }
 
-/* ---------- quizzes: centred on a page of their own, left-aligned on the right half of a split page ---------- */
 .quiz { max-width: 560px; margin-inline: auto; text-align: center; }
 .quiz.split { max-width: none; text-align: left; }
 .card.quiz { padding: 0; border: 0; }
@@ -575,7 +530,6 @@ ruby rt { font-size: 0.42em; color: var(--color-text-muted); letter-spacing: 0.0
 .listen-side { display: grid; justify-items: center; gap: var(--space-5); }
 .listen-side p { margin: 0; font-size: var(--text-lg); max-width: 22ch; }
 
-/* ---------- flashcards: the word on the left half, its meaning and your rating on the right ---------- */
 .fc-stage { max-width: 560px; margin-inline: auto; }
 .fc-meta { display: flex; align-items: center; gap: var(--space-3); min-height: 24px; margin-bottom: var(--space-5); color: var(--color-text-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .flashcard { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-5) 0; text-align: center; }
@@ -583,7 +537,6 @@ ruby rt { font-size: 0.42em; color: var(--color-text-muted); letter-spacing: 0.0
 .fc-front.len-m { font-size: clamp(3.25rem, 5.6vw, 4.5rem); }
 .fc-front.len-l { font-size: clamp(2.25rem, 3.6vw, 2.75rem); }
 .fc-front.xxl { font-size: var(--cjk-glyph); line-height: 1.15; }
-/* Kept free before the answer shows, so the word does not jump up when its reading appears. */
 .fc-sound { min-height: 6rem; padding-top: var(--space-3); }
 .fc-sound .pitch { justify-content: center; }
 .fc-reading { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--cjk-md); color: var(--color-text-muted); }
@@ -689,7 +642,6 @@ audio { height: 36px; max-width: 100%; }
 .modal { position: relative; z-index: var(--z-modal); background: var(--color-bg); border: 1px solid var(--color-rule); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: var(--space-7); width: min(720px, 100%); max-height: 90vh; overflow-y: auto; }
 .modal h1 { margin-bottom: var(--space-3); }
 .modal-actions { margin-top: var(--space-6); }
-/* The welcome guide: a page of its own, not a box over the app. */
 .modal-backdrop.welcome { background: var(--color-bg); padding: 0; }
 .welcome .modal { display: grid; justify-items: center; align-content: safe center; width: 100%; height: 100%; max-height: none; padding: var(--space-6) max(var(--space-6), (100vw - 720px) / 2) var(--titlebar-h); border: 0; border-radius: 0; box-shadow: none; text-align: center; }
 .welcome .steps { width: 100%; }
@@ -733,7 +685,6 @@ audio { height: 36px; max-width: 100%; }
 .examples .example > .row .jp { font-size: var(--cjk-lg); }
 .lesson .page-head { justify-items: start; margin-bottom: var(--space-3); text-align: left; }
 .settings { max-width: 720px; margin-inline: auto; }
-/* one setting per line: its name on the left, its choices or control on the right */
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-5); flex-wrap: wrap; min-height: 72px; padding: var(--space-3) 0; margin: 0; border-bottom: 1px solid var(--color-rule); }
 .set-row > :first-child { flex: 1 1 12rem; }
 .set-row small { display: block; color: var(--color-text-muted); }

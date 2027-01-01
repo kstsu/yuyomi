@@ -7,12 +7,12 @@ import { EmptyState, PageHeader } from '../../components/common';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
 import { CardForm } from './CardForm';
 import { ConfirmDelete } from './ConfirmDelete';
+import { plural } from '../../lib/plural';
 
 /** Cards shown at once; more on request, so a 10,000-card deck stays light. */
 const PAGE = 50;
 
 const matches = (c: CustomCard, q: string) => [c.front, c.back, c.reading ?? '', c.notes ?? ''].some((f) => f.toLocaleLowerCase().includes(q));
-const plural = (x: number, one: string) => `${x.toLocaleString('en-US')} ${x === 1 ? one : `${one}s`}`;
 
 export interface DeckViewActions {
   addCard: (input: CardInput) => Promise<boolean>;

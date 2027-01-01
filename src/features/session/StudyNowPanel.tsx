@@ -5,7 +5,6 @@ import { ArrowRight } from '../../components/icons';
 import { MotionButton } from '../../components/motion';
 import type { PanelCopy } from './panelCopy';
 
-/** The middle of Today: how long today takes, what is in it, and one large button that starts it. */
 export function StudyNowPanel({ copy, onOpen }: { copy: PanelCopy; onOpen: (target: PanelCopy['action']) => void }) {
   const linesId = useId();
   return (

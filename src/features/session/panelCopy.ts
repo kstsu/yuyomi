@@ -1,11 +1,9 @@
+import { plural } from '../../lib/plural';
+import { cardsWaiting } from '../flashcards/queue';
 import { STEP_LABEL, estimateMinutes, hasProgress, planCards, type SessionState } from './session';
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 export interface PanelCopy {
-  /** The large line on Today. */
   title: string;
-  /** One or two short lines under it: what is in the session, or where it stopped. */
   lines: string[];
   /** The main button's label. */
   button: string;
@@ -13,10 +11,6 @@ export interface PanelCopy {
   action: 'session' | 'shadowing';
 }
 
-/**
- * What Today says, from today's queue and the remembered session (if any).
- * Continue an unfinished session; after a finished one, offer another round only when cards are waiting.
- */
 export function panelCopy(due: number, fresh: number, remembered: SessionState | null): PanelCopy {
   const plan = planCards(Array(due).fill(''), Array(fresh).fill(''));
   const cards = plan.due.length + plan.newCards.length;
@@ -35,9 +29,5 @@ export function panelCopy(due: number, fresh: number, remembered: SessionState |
   }
   const practice = 'One listening question and a sentence to say';
   if (!cards) return { title: 'All caught up', lines: [`No cards are waiting. ${time}:`, practice.replace('One', 'one')], button: 'Study now', action: 'session' };
-  const what = [
-    plan.due.length ? plural(plan.due.length, 'review') : '',
-    plan.newCards.length ? plural(plan.newCards.length, 'new card') : '',
-  ].filter(Boolean).join(' and ');
-  return { title: time, lines: [what, practice], button: 'Study now', action: 'session' };
+  return { title: time, lines: [cardsWaiting(plan.due.length, plan.newCards.length), practice], button: 'Study now', action: 'session' };
 }

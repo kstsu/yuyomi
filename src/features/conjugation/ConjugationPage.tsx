@@ -4,18 +4,15 @@ import { matchAnswer, type AnswerMatch } from '../../lib/answers';
 import { playSound } from '../../lib/sounds';
 import { ArrowClockwise, ArrowRight, CheckCircle, TextAa, WarningCircle, XCircle } from '../../components/icons';
 import { EmptyState, JpText, LineSkeleton, PageHeader } from '../../components/common';
-import { AnimatePresence, MotionButton, Reveal, TabItem } from '../../components/motion';
+import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
+import { Tabs } from '../../components/Tabs';
 import { TypingInput } from '../typing/TypingInput';
 import { loadEngine } from './engines';
 import { choices, formsForStep, isWeak, pickQuestion, recordAnswer, type FormStats, type Question } from './drill';
 import type { ConjugationEngine, FormDef, Step } from './types';
 import './conjugation.css';
 
-const STEPS: readonly { step: Step; label: string }[] = [
-  { step: 1, label: 'Basics' },
-  { step: 2, label: 'More forms' },
-  { step: 3, label: 'All forms' },
-];
+const STEPS: readonly [Step, string][] = [[1, 'Basics'], [2, 'More forms'], [3, 'All forms']];
 
 type AnswerMode = 'choose' | 'type';
 
@@ -129,11 +126,7 @@ function Drill({ engine }: { engine: ConjugationEngine }) {
   return (
     <>
       <div className="conj-controls">
-        <div className="tabs" role="group" aria-label="Forms to practise">
-          {STEPS.map(({ step: s, label }) => (
-            <TabItem key={s} aria-pressed={step === s} row="forms" active={step === s} onClick={() => chooseStep(s)}>{label}</TabItem>
-          ))}
-        </div>
+        <Tabs id="forms" as="choice" label="Forms to practise" options={STEPS} value={step} onChange={chooseStep} />
         <div className="seg" role="group" aria-label="How to answer">
           {([['choose', 'Choose'], ['type', 'Type']] as [AnswerMode, string][]).map(([m, label]) => (
             <button key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'active' : ''} onClick={() => { setMode(m); setResult(null); setInput(''); }}>{label}</button>

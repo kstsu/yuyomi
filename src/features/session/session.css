@@ -1,6 +1,3 @@
-/* ---------- Study now: the session page (features/session). Its block on Today is .hero in styles.css. ---------- */
-
-/* The steps and "Finish later", at the top of the right half. */
 .session-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-6); }
 .session-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); list-style: none; padding: 0; margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .session-steps li + li { margin: 0; }

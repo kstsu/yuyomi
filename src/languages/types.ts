@@ -56,7 +56,6 @@ export interface PathStage {
 
 export interface Faq { q: string; a: string }
 
-/** A language-specific page (script trainer, kanji browser…) added to the Study area of the menu. */
 export interface LangModule { id: string; label: string; component: ComponentType }
 
 export interface PronItem { text: string; reading: string; meaning?: string }

@@ -5,6 +5,7 @@ import { dayKey } from '../../lib/dates';
 import { customTodo } from '../../lib/customDecks';
 import type { LangProgress, Level } from '../../lib/types';
 import type { Deck } from '../../languages/types';
+import { plural } from '../../lib/plural';
 
 /** deckId 'all' = every deck of the language. New cards are interleaved across decks. */
 export function buildQueue(decks: Deck[], deckId: string, p: LangProgress, level: Level, newPerDay: number, now = new Date()) {
@@ -51,4 +52,8 @@ export function useStudyCounts() {
   const { lang, progress } = useLang();
   return useMemo(() => studyCounts(lang.decks, progress, state.settings.level, state.settings.newPerDay),
     [lang, progress, state.settings.level, state.settings.newPerDay]);
+}
+
+export function cardsWaiting(due: number, fresh: number): string {
+  return [due && plural(due, 'review'), fresh && plural(fresh, 'new card')].filter(Boolean).join(' and ');
 }

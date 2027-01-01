@@ -101,9 +101,8 @@ export function StoryReader({ story, onBack }: { story: Story; onBack: () => voi
     playSound('goal');
   };
 
-  /** `start` is the index of tokens[0] in its sentence, so every word has one key (`sentence-token`). */
-  const renderTokens = (tokens: StoryToken[], si: number, start: number) => tokens.map((t, k) => {
-    const key = `${si}-${start + k}`;
+  const renderTokens = (tokens: StoryToken[], si: number, firstIndex: number) => tokens.map((t, k) => {
+    const key = `${si}-${firstIndex + k}`;
     if (!t.v || !vocab.has(t.v)) return <span key={key}><TokenText token={t} furigana={furigana && isJa} /></span>;
     const token = t as StoryToken & { v: string };
     return (
@@ -145,84 +144,82 @@ export function StoryReader({ story, onBack }: { story: Story; onBack: () => voi
   return (
     <section className="story">
       <Split top className="wide-main" side={side}>
-      <MotionButton className="btn small ghost back-link" onClick={onBack}><CaretLeft />All stories</MotionButton>
-      <header className="page-head story-head">
-        <div>
-          <h1 ref={heading} tabIndex={-1} lang={lang.id} className="story-title">
-            {story.title.map((t, i) => <TokenText key={i} token={t} furigana={furigana && isJa} />)}
-          </h1>
-          <p>{story.en}</p>
-          <p className="story-meta"><span className="chip">{level.name} ({level.exam})</span><span>You know {ready.pct}% of these words ({ready.known} of {ready.total})</span></p>
-        </div>
-      </header>
+        <MotionButton className="btn small ghost back-link" onClick={onBack}><CaretLeft />All stories</MotionButton>
+        <header className="page-head story-head">
+          <div>
+            <h1 ref={heading} tabIndex={-1} lang={lang.id} className="story-title">
+              {story.title.map((t, i) => <TokenText key={i} token={t} furigana={furigana && isJa} />)}
+            </h1>
+            <p>{story.en}</p>
+            <p className="story-meta"><span className="chip">{level.name} ({level.exam})</span><span>You know {ready.pct}% of these words ({ready.known} of {ready.total})</span></p>
+          </div>
+        </header>
 
-      <VoiceCheck />
-      <div className="story-tools" role="group" aria-label="Reading options">
-        {playing?.whole
-          ? <MotionButton className="btn primary" onClick={stop}><Stop />Stop</MotionButton>
-          : <MotionButton className="btn primary" onClick={() => void playRange(0, story.sentences.length, true)}><Play />Play the story</MotionButton>}
-        <div className="story-toggles">
-          {isJa && (
-            <MotionButton kind="tab" type="button" className="btn small toggle" aria-pressed={furigana} onClick={() => setFurigana((v) => !v)}>
-              {furigana && <Check />}Furigana
+        <VoiceCheck />
+        <div className="story-tools" role="group" aria-label="Reading options">
+          {playing?.whole
+            ? <MotionButton className="btn primary" onClick={stop}><Stop />Stop</MotionButton>
+            : <MotionButton className="btn primary" onClick={() => void playRange(0, story.sentences.length, true)}><Play />Play the story</MotionButton>}
+          <div className="story-toggles">
+            {isJa && (
+              <MotionButton kind="tab" type="button" className="btn small toggle" aria-pressed={furigana} onClick={() => setFurigana((v) => !v)}>
+                {furigana && <Check />}Furigana
+              </MotionButton>
+            )}
+            <MotionButton kind="tab" type="button" className="btn small toggle" aria-pressed={romaji} onClick={() => setRomaji((v) => !v)}>
+              {romaji && <Check />}{isJa ? 'Romaji' : 'Romanization'}
             </MotionButton>
-          )}
-          <MotionButton kind="tab" type="button" className="btn small toggle" aria-pressed={romaji} onClick={() => setRomaji((v) => !v)}>
-            {romaji && <Check />}{isJa ? 'Romaji' : 'Romanization'}
-          </MotionButton>
+          </div>
         </div>
-      </div>
-      {audioErr && (
-        <div className="banner error" role="alert">
-          <WarningCircle />
-          <span className="banner-body">This could not be played: {audioErr}</span>
-          <MotionButton className="btn small" onClick={() => nav('settings', { settingsTab: 'sound' })}>Audio settings</MotionButton>
-          <MotionButton className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</MotionButton>
-        </div>
-      )}
-
-      <ol className="story-text" lang={lang.id}>
-        {story.sentences.map((s, si) => {
-          const isPlaying = playing?.index === si;
-          return (
-            <li key={si} ref={(el) => { sentenceEls.current[si] = el; }} className={`story-sentence${isPlaying ? ' is-playing' : ''}`}
-              aria-current={isPlaying ? 'true' : undefined}>
-              <p className="story-line jp">{sentenceLine(s, si)}</p>
-              {romaji && <p className="romaji story-romaji" lang="en">{romanizeSentence(lang.id, s, lang.romanize)}</p>}
-              <div className="story-actions" lang="en">
-                <MotionButton type="button" className="icon-btn" aria-label={`Play sentence ${si + 1}`} title="Play this sentence"
-                  onClick={() => void playRange(si, si + 1, false)}>
-                  <SpeakerHigh />
-                </MotionButton>
-                <MotionButton type="button" className="btn small ghost" aria-expanded={shown.has(si)} onClick={() => toggleTranslation(si)}>
-                  {shown.has(si) ? 'Hide translation' : 'Show translation'}
-                </MotionButton>
-              </div>
-              <AnimatePresence initial={false}>
-                {shown.has(si) && <Reveal key="en" className="story-en" lang="en">{s.en}</Reveal>}
-              </AnimatePresence>
-            </li>
-          );
-        })}
-      </ol>
-
-      <div className="story-end">
-        {readOn === today ? (
-          <p className="quiet-line" role="status"><SealCheck />Story finished. It counts toward today's study.</p>
-        ) : (
-          <>
-            <MotionButton className="btn primary" onClick={finish}><Check />I finished this story</MotionButton>
-            {readOn && <p className="muted small">You last read it on {formatLong(parseDayKey(readOn))}.</p>}
-          </>
+        {audioErr && (
+          <div className="banner error" role="alert">
+            <WarningCircle />
+            <span className="banner-body">This could not be played: {audioErr}</span>
+            <MotionButton className="btn small" onClick={() => nav('settings', { settingsTab: 'sound' })}>Audio settings</MotionButton>
+            <MotionButton className="btn small ghost" onClick={() => setAudioErr(null)}>Dismiss</MotionButton>
+          </div>
         )}
-      </div>
 
+        <ol className="story-text" lang={lang.id}>
+          {story.sentences.map((s, si) => {
+            const isPlaying = playing?.index === si;
+            return (
+              <li key={si} ref={(el) => { sentenceEls.current[si] = el; }} className={`story-sentence${isPlaying ? ' is-playing' : ''}`}
+                aria-current={isPlaying ? 'true' : undefined}>
+                <p className="story-line jp">{sentenceLine(s, si)}</p>
+                {romaji && <p className="romaji story-romaji" lang="en">{romanizeSentence(lang.id, s, lang.romanize)}</p>}
+                <div className="story-actions" lang="en">
+                  <MotionButton type="button" className="icon-btn" aria-label={`Play sentence ${si + 1}`} title="Play this sentence"
+                    onClick={() => void playRange(si, si + 1, false)}>
+                    <SpeakerHigh />
+                  </MotionButton>
+                  <MotionButton type="button" className="btn small ghost" aria-expanded={shown.has(si)} onClick={() => toggleTranslation(si)}>
+                    {shown.has(si) ? 'Hide translation' : 'Show translation'}
+                  </MotionButton>
+                </div>
+                <AnimatePresence initial={false}>
+                  {shown.has(si) && <Reveal key="en" className="story-en" lang="en">{s.en}</Reveal>}
+                </AnimatePresence>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="story-end">
+          {readOn === today ? (
+            <p className="quiet-line" role="status"><SealCheck />Story finished. It counts toward today's study.</p>
+          ) : (
+            <>
+              <MotionButton className="btn primary" onClick={finish}><Check />I finished this story</MotionButton>
+              {readOn && <p className="muted small">You last read it on {formatLong(parseDayKey(readOn))}.</p>}
+            </>
+          )}
+        </div>
       </Split>
     </section>
   );
 }
 
-/** The word picked in the story: how it is read, what it means, and a way to add it to the cards. */
 function WordCard({ v, written, romaji, onPlay, onAdd, studied, inCards, inStudy }: {
   v: Vocab; written: string; romaji: boolean; onPlay: () => void; onAdd: (cardId: string) => void;
   studied: boolean; inCards: boolean; inStudy: boolean;
@@ -232,7 +229,6 @@ function WordCard({ v, written, romaji, onPlay, onAdd, studied, inCards, inStudy
   const status = useRef<HTMLSpanElement>(null);
   const cardId = vocabCardId(v);
   const exam = lang.id === 'ja' ? `JLPT N${v.level}` : levelLabel(lang.id, v.level).exam;
-  // The Add button is replaced by a status line: keep focus there.
   useEffect(() => { if (added) status.current?.focus(); }, [added]);
 
   return (

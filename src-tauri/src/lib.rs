@@ -137,7 +137,7 @@ pub fn run() {
         .manage(Quitting::default())
         .manage(desktop::Desktop::default())
         .manage(deck_store::DeckFiles::default())
-        .manage(progress_store::ProgressFiles::default())
+        .manage(progress_store::ProgressWriteLock::default())
         .manage(desktop::mini::MiniTiming::default())
         .invoke_handler(tauri::generate_handler![
             whisper::whisper_status,

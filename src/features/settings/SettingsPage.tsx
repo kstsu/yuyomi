@@ -15,7 +15,8 @@ import { DesktopSettings } from './DesktopSettings';
 import { TypingSettings } from './TypingSettings';
 import { ArrowCounterClockwise, Bell, CheckCircle, DownloadSimple, UploadSimple, WarningCircle } from '../../components/icons';
 import { PageHeader } from '../../components/common';
-import { MotionButton, RevealText, TabItem } from '../../components/motion';
+import { MotionButton, RevealText } from '../../components/motion';
+import { Tabs } from '../../components/Tabs';
 import { Select } from '../../components/Select';
 
 const TABS: readonly [SettingsTab, string][] = [
@@ -113,11 +114,7 @@ export function SettingsPage() {
   return (
     <section>
       <PageHeader title="Settings" sub="Changes are saved automatically." />
-      <div className="tabs" role="tablist" aria-label="Settings">
-        {TABS.map(([id, label]) => (
-          <TabItem key={id} role="tab" aria-selected={tab === id} row="settings" active={tab === id} onClick={() => setTab(id)}>{label}</TabItem>
-        ))}
-      </div>
+      <Tabs id="settings" label="Settings" options={TABS} value={tab} onChange={setTab} />
       <div className="settings">
       {tab === 'language' && <>
       <div className="section form">

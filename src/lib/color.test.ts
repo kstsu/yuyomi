@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCENT_PRESETS, DEFAULT_ACCENT, INK, INK_ACCENT, ON_FILL_LIGHT, PAPER, SEAL_RED, accentVars, checkAccent, contrast, mix, normalizeHex, textOn } from './color';
+import { ACCENT_PRESETS, DEFAULT_ACCENT, INK, NO_ACCENT, ON_FILL_LIGHT, PAPER, SEAL_RED, accentVars, checkAccent, contrast, mix, normalizeHex, textOn } from './color';
 
 /** Pulls the light and dark values out of "light-dark(#aaaaaa, #bbbbbb)". */
 const pair = (v: string) => v.match(/#[0-9a-f]{6}/g)!;
@@ -62,7 +62,7 @@ describe('color helpers', () => {
   });
 
   it('ink is the text color of each theme, with paper-colored text on fills', () => {
-    const v = accentVars(INK_ACCENT);
+    const v = accentVars(NO_ACCENT);
     expect(pair(v['--color-accent-solid'])).toEqual([INK.light, INK.dark]);
     expect(pair(v['--color-on-accent'])).toEqual([PAPER.light, PAPER.dark]);
   });

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useApp, useLang } from '../../lib/store';
 import type { HeatmapStyle, LangId, MenuLabels, Settings, Theme } from '../../lib/types';
-import { ACCENT_PRESETS, INK_ACCENT, checkAccent, normalizeHex } from '../../lib/color';
+import { ACCENT_PRESETS, NO_ACCENT, checkAccent, normalizeHex } from '../../lib/color';
 import { Check, WarningCircle } from '../../components/icons';
 import { ChosenLine, MotionButton } from '../../components/motion';
 
@@ -9,10 +9,8 @@ const THEMES: [Theme, string][] = [['system', 'Match my computer'], ['light', 'L
 const HEATMAPS: [HeatmapStyle, string][] = [['squares', 'Squares'], ['stamps', 'Stamps']];
 const MENUS: [MenuLabels, string][] = [['characters', 'Characters'], ['english', 'English']];
 
-/** What the menu holds for each choice, in the language being studied. */
 const MENU_WORDS: Record<LangId, string> = { ja: '今 学 文', ko: '오늘 공부 문법' };
 
-/** One setting on a line: its name on the left, its choices on the right with the chosen one underlined. */
 function ChoiceRow<T extends string>({ name, label, help, options, value, onChange }: {
   name: string; label: string; help?: ReactNode; options: [T, string][]; value: T; onChange: (value: T) => void;
 }) {
@@ -30,7 +28,6 @@ function ChoiceRow<T extends string>({ name, label, help, options, value, onChan
   );
 }
 
-/** Settings > Appearance: theme, the menu's names, the accent color and how the study record is drawn. */
 export function AppearanceSettings() {
   const { state, update } = useApp();
   const { lang } = useLang();
@@ -69,7 +66,7 @@ export function AppearanceSettings() {
           {ACCENT_PRESETS.map((p) => (
             <label key={p.id} className={`swatch ${s.accent === p.hex ? 'sel' : ''}`}>
               <input type="radio" name="accent" checked={s.accent === p.hex} onChange={() => { resetDraft(); set({ accent: p.hex }); }} />
-              <span className="swatch-chip" style={{ background: p.hex === INK_ACCENT ? 'var(--color-text)' : p.hex, color: p.hex === INK_ACCENT ? 'var(--color-bg)' : undefined }} aria-hidden="true">{s.accent === p.hex && <Check />}</span>
+              <span className="swatch-chip" style={{ background: p.hex === NO_ACCENT ? 'var(--color-text)' : p.hex, color: p.hex === NO_ACCENT ? 'var(--color-bg)' : undefined }} aria-hidden="true">{s.accent === p.hex && <Check />}</span>
               <span className="swatch-name">{p.label} <span lang="ja" className="muted">{p.native}</span></span>
             </label>
           ))}

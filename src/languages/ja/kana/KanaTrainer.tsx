@@ -3,17 +3,18 @@ import { useLang } from '../../../lib/store';
 import { BASIC_ROWS, COMBO_ROWS, DAKUTEN_ROWS, allKana, convert, romajiMatches, romajiOf, type KanaEntry, type KanaGroup, type Script } from '../kana';
 import { KANA_LEARNED_THRESHOLD } from '../progress';
 import { JA_STROKES } from '../strokes';
-import { ArrowRight, CaretLeft, CaretRight, CheckCircle, XCircle } from '../../../components/icons';
+import { ArrowRight, CheckCircle, XCircle } from '../../../components/icons';
 import { PracticeButton, SpeakButton } from '../../../components/common';
 import { SideNote, Split } from '../../../components/Split';
 import { LetterPad } from '../../../components/LetterPad';
-import { StrokeOrder } from '../../../components/StrokeOrder';
-import { DrawingCanvas } from '../../../components/DrawingCanvas';
+import { LetterWrite } from '../../../components/LetterWrite';
+import { Tabs } from '../../../components/Tabs';
 import { speak } from '../../../lib/tts';
-import { AnimatePresence, MotionButton, RevealText, TabItem } from '../../../components/motion';
+import { AnimatePresence, MotionButton, RevealText } from '../../../components/motion';
 import { playSound } from '../../../lib/sounds';
 
 type Tab = 'table' | 'quiz' | 'write';
+const TABS: readonly [Tab, string][] = [['table', 'Table'], ['quiz', 'Quiz'], ['write', 'Write']];
 
 export function KanaTrainer() {
   const [script, setScript] = useState<Script>('hiragana');
@@ -24,13 +25,7 @@ export function KanaTrainer() {
 
   const tabs = (
     <div className="split-tools">
-      <div className="tabs" role="tablist">
-        {(['table', 'quiz', 'write'] as Tab[]).map((t) => (
-          <TabItem key={t} role="tab" aria-selected={tab === t} row="trainer" active={tab === t} onClick={() => setTab(t)}>
-            {t === 'table' ? 'Table' : t === 'quiz' ? 'Quiz' : 'Write'}
-          </TabItem>
-        ))}
-      </div>
+      <Tabs id="trainer" label="Kana trainer" options={TABS} value={tab} onChange={setTab} />
       <div className="seg" role="group" aria-label="Script">
         <MotionButton kind="tab" className={script === 'hiragana' ? 'active' : ''} aria-pressed={script === 'hiragana'} onClick={() => changeScript('hiragana')}>Hiragana</MotionButton>
         <MotionButton kind="tab" className={script === 'katakana' ? 'active' : ''} aria-pressed={script === 'katakana'} onClick={() => changeScript('katakana')}>Katakana</MotionButton>
@@ -47,7 +42,6 @@ export function KanaTrainer() {
   );
 }
 
-/** `tabs` is the trainer's tab row, above each tab's content. */
 interface TabProps { tabs: ReactNode; script: Script }
 
 function KanaTable({ tabs, script, selected, onSelect }: TabProps & { selected: string; onSelect: (k: string) => void }) {
@@ -78,11 +72,11 @@ function KanaTable({ tabs, script, selected, onSelect }: TabProps & { selected: 
         <PracticeButton text={selected} reading={selected} />
       </div>
     }>
-        {tabs}
-        {section('Basic sounds (gojūon)', BASIC_ROWS, 5)}
-        {section('Voiced sounds: dakuten ゛ and handakuten ゜', DAKUTEN_ROWS, 5)}
-        {section('Combined sounds (yōon)', COMBO_ROWS, 3)}
-        <p className="tile-note"><i aria-hidden="true" />A line under a character means learned: you answered it correctly {KANA_LEARNED_THRESHOLD} or more times in quizzes.</p>
+      {tabs}
+      {section('Basic sounds (gojūon)', BASIC_ROWS, 5)}
+      {section('Voiced sounds: dakuten ゛ and handakuten ゜', DAKUTEN_ROWS, 5)}
+      {section('Combined sounds (yōon)', COMBO_ROWS, 3)}
+      <p className="tile-note"><i aria-hidden="true" />A line under a character means learned: you answered it correctly {KANA_LEARNED_THRESHOLD} or more times in quizzes.</p>
     </Split>
   );
 }
@@ -190,24 +184,12 @@ function KanaQuiz({ tabs, script }: TabProps) {
 }
 
 function KanaWrite({ tabs, script, selected, onSelect }: TabProps & { selected: string; onSelect: (k: string) => void }) {
-  const { logActivity } = useLang();
   const singles = allKana(script).filter((k) => k.group !== 'combo');
-  const idx = singles.findIndex((k) => k.kana === selected);
-  const cur = singles[idx >= 0 ? idx : 0];
+  const found = singles.findIndex((k) => k.kana === selected);
+  const idx = found === -1 ? 0 : found;
+  const go = (step: number) => onSelect(singles[(idx + step + singles.length) % singles.length].kana);
   return (
-    <Split top side={
-      <div className="detail">
-        <StrokeOrder text={cur.kana} data={JA_STROKES} size={360} />
-        <div className="fc-reading"><span>{cur.romaji}</span></div>
-        <p className="muted small">Follow the order and direction of the animation. Strokes usually go from top to bottom and left to right.</p>
-      </div>
-    }>
-        {tabs}
-        <div className="write-head">
-          <MotionButton className="btn small" onClick={() => onSelect(singles[(idx - 1 + singles.length) % singles.length].kana)}><CaretLeft />Previous</MotionButton>
-          <MotionButton className="btn small" onClick={() => onSelect(singles[(idx + 1) % singles.length].kana)}>Next<CaretRight /></MotionButton>
-        </div>
-        <DrawingCanvas char={cur.kana} data={JA_STROKES} onComplete={() => logActivity({ reviews: 1 })} />
-    </Split>
+    <LetterWrite tabs={tabs} text={singles[idx].kana} sound={singles[idx].romaji} data={JA_STROKES} onPrevious={() => go(-1)} onNext={() => go(1)}
+      hint="Follow the order and direction of the animation. Strokes usually go from top to bottom and left to right." />
   );
 }

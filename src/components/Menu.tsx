@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { List, X } from './icons';
 import { AnimatePresence, MenuItem, MenuPanel } from './motion';
-import type { MenuSection, SectionId } from '../lib/nav';
+import { listedPages, type MenuSection, type SectionId } from '../lib/nav';
+import { useOutsidePress } from '../lib/useOutsidePress';
 import type { LangId, MenuLabels } from '../lib/types';
 
-const listed = (s: MenuSection) => s.pages.filter((p) => !p.unlisted);
-
-/**
- * The Menu button and what it opens: a thin column with one Japanese or Korean word per area. Pointing at a word or
- * moving to it with the keyboard shows its English name. An area with several pages lists them beside it; an area
- * with one page opens it. With `labels` set to "english" the column holds the English names instead.
- *
- * Keyboard: Tab or the arrow keys move, Enter opens, Esc closes.
- */
 export function Menu({ sections, active, page, langId, labels, onOpen }: {
   sections: MenuSection[];
   active: MenuSection;
@@ -26,30 +18,29 @@ export function Menu({ sections, active, page, langId, labels, onOpen }: {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<SectionId | null>(null);
 
+  useOutsidePress(wrap, open, () => setOpen(false));
+
   const toggle = () => {
-    setExpanded(listed(active).length > 1 ? active.id : null);
+    setExpanded(listedPages(active).length > 1 ? active.id : null);
     setOpen((o) => !o);
   };
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: PointerEvent) => { if (!(e.target instanceof Node && wrap.current?.contains(e.target))) setOpen(false); };
     const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus(); } };
-    window.addEventListener('pointerdown', onDown);
     window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('pointerdown', onDown); window.removeEventListener('keydown', onKey); };
+    return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
   const go = (id: string) => { setOpen(false); onOpen(id); };
   const pick = (s: MenuSection) => {
-    const pages = listed(s);
+    const pages = listedPages(s);
     if (pages.length === 1) go(pages[0].id);
     else setExpanded((cur) => (cur === s.id ? null : s.id));
   };
 
-  const onKeyDown = (e: KeyboardEvent) => {
+  const keepKeysInMenu = (e: KeyboardEvent) => {
     if (!open || e.key === 'Escape' || e.ctrlKey || e.altKey || e.metaKey) return;
-    // Keys typed in the menu are not for the page under it (1 to 4 would rate a flashcard).
     e.stopPropagation();
     const from = e.target instanceof HTMLElement ? e.target : null;
     const areas = [...(wrap.current?.querySelectorAll<HTMLElement>('.menu-area') ?? [])];
@@ -67,7 +58,7 @@ export function Menu({ sections, active, page, langId, labels, onOpen }: {
   };
 
   return (
-    <div className="menu" ref={wrap} onKeyDown={onKeyDown}
+    <div className="menu" ref={wrap} onKeyDown={keepKeysInMenu}
       onBlur={(e) => { if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <button ref={button} type="button" className="bar-btn" aria-expanded={open} aria-controls="menu" onClick={toggle}>
         {open ? <X /> : <List />}{open ? 'Close' : 'Menu'}
@@ -77,7 +68,7 @@ export function Menu({ sections, active, page, langId, labels, onOpen }: {
           <MenuPanel id="menu" aria-label="Menu" className={`menu-panel ${labels}${expanded ? ' expanded' : ''}`}>
             <ul className="menu-areas">
               {sections.map((s, i) => {
-                const pages = listed(s);
+                const pages = listedPages(s);
                 const single = pages.length === 1;
                 const glyph = labels === 'characters' ? s.glyph[langId] : undefined;
                 const isExpanded = expanded === s.id;

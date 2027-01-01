@@ -241,18 +241,17 @@ function hotkeys(v: Record<string, unknown>): Pick<Settings, 'quickReviewHotkey'
   return { quickReviewHotkey, lookupHotkey };
 }
 
-/**
- * Seal red was the default before ink. Files from that time have no menuLabels, so red there means "never changed"
- * and becomes the new default; red picked since then is kept.
- */
-function savedAccent(v: Record<string, unknown>): string | null {
-  const hex = normalizeHex(v.accent);
-  return hex === SEAL_RED && v.menuLabels === undefined ? null : hex;
+function withoutOldDefaults(v: Record<string, unknown>): Record<string, unknown> {
+  const savedBeforeRedesign = v.menuLabels === undefined;
+  if (!savedBeforeRedesign) return v;
+  const { accent, heatmapStyle, ...rest } = v;
+  return { ...rest, ...(normalizeHex(accent) !== SEAL_RED && { accent }), ...(heatmapStyle !== 'stamps' && { heatmapStyle }) };
 }
 
-function normalizeSettings(v: unknown): Settings {
+function normalizeSettings(saved: unknown): Settings {
   const d = defaultState().settings;
-  if (!isRecord(v)) return d;
+  if (!isRecord(saved)) return d;
+  const v = withoutOldDefaults(saved);
   const voices: Settings['voices'] = {};
   if (isRecord(v.voices)) {
     for (const id of LANG_IDS) if (isNum(v.voices[id])) voices[id] = clampNum(Math.round(v.voices[id]), 0, MAX_VOICE, 0);
@@ -274,9 +273,8 @@ function normalizeSettings(v: unknown): Settings {
     onboarded: typeof v.onboarded === 'boolean' ? v.onboarded : d.onboarded,
     theme: oneOf(v.theme, THEMES, d.theme),
     menuLabels: oneOf(v.menuLabels, MENU_LABELS, d.menuLabels),
-    accent: savedAccent(v) ?? d.accent,
-    // Stamps were the default before squares, in the same files that had red as the default (see above).
-    heatmapStyle: v.menuLabels === undefined ? d.heatmapStyle : oneOf(v.heatmapStyle, HEATMAP_STYLES, d.heatmapStyle),
+    accent: normalizeHex(v.accent) ?? d.accent,
+    heatmapStyle: oneOf(v.heatmapStyle, HEATMAP_STYLES, d.heatmapStyle),
     sounds: typeof v.sounds === 'boolean' ? v.sounds : d.sounds,
     soundVolume: Math.round(clampNum(v.soundVolume, 0, MAX_VOLUME, d.soundVolume)),
     quickReviewEnabled: bool(v.quickReviewEnabled, d.quickReviewEnabled),
@@ -316,10 +314,6 @@ export function normalizeState(raw: unknown): AppState {
   return out;
 }
 
-/**
- * normalizeState for a file the user picked. Every exported file has a `progress` object (format 1 kept it at the
- * top level). Without this check any JSON object would pass as empty progress and replace everything.
- */
 export function parseProgressFile(raw: unknown): AppState {
   if (!isRecord(raw) || (raw.version !== 1 && !isRecord(raw.progress))) throw new Error('This is not a progress file.');
   return normalizeState(raw);

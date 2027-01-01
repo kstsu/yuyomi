@@ -1,4 +1,3 @@
-/** The yuyomi cat, drawn in the current text color. */
 export function Cat({ className = 'cat' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 100 100" aria-hidden="true">

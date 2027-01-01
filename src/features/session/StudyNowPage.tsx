@@ -15,7 +15,7 @@ import { useAudioProbe } from '../../components/VoiceCheck';
 import { LineSkeleton } from '../../components/common';
 import { Split } from '../../components/Split';
 import { AnimatePresence, MotionButton, Reveal } from '../../components/motion';
-import { ArrowRight, SkipForward } from '../../components/icons';
+import { ArrowClockwise, ArrowRight, SkipForward, WarningCircle } from '../../components/icons';
 import { SESSION_CARD_CAP, STEP_LABEL, planCards, stepsOf, wantsCardsOnlyRound, sessionReducer, type SessionAction, type SessionState, type SkipReason } from './session';
 import { rememberSession, recalledSession, sessionKey } from './sessionMemory';
 import { SessionSteps } from './SessionSteps';
@@ -24,7 +24,6 @@ import './session.css';
 import { newSession } from './start';
 import { useStudySource } from '../../lib/useDecks';
 import type { StudySource } from '../../lib/customDecks';
-import { ArrowClockwise, WarningCircle } from '../../components/icons';
 
 /**
  * Study now: today's session, opened from the big button on Today (or "Study now" in the tray menu). An unfinished
@@ -98,7 +97,6 @@ function StepHeading({ focusOnShow, children }: { focusOnShow: boolean; children
   return <h2 ref={el} tabIndex={-1} className="sr-only">{children}</h2>;
 }
 
-/** `top` is the progress row above each step. */
 type StepProps = { session: SessionState; dispatch: (a: SessionAction) => void; top: ReactNode };
 
 function SkipButton({ label, onSkip }: { label: string; onSkip: () => void }) {

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import { useApp, useLang } from '../../lib/store';
-import { buildQueue, unseenInDeck } from './queue';
+import { plural } from '../../lib/plural';
+import { buildQueue, cardsWaiting, unseenInDeck } from './queue';
 import { ArrowClockwise, ArrowLeft, ArrowRight, BookOpenText, GearSix, WarningCircle } from '../../components/icons';
 import { LineSkeleton } from '../../components/common';
 import { MotionButton } from '../../components/motion';
@@ -49,7 +50,6 @@ export function Flashcards() {
         ...study.decks.map((d) => ({ value: d.id, label: `${d.label} only` })),
       ]} />
     );
-    const due = preview.due.length, fresh = preview.newCards.length;
     return (
       <section className="hero-page">
         {study.error && (
@@ -63,7 +63,7 @@ export function Flashcards() {
           <div className="hero">
             <h1>{waiting ? "Today's new cards are done" : 'You are all caught up'}</h1>
             <p>{waiting
-              ? `${waitingLabel} has ${waiting.toLocaleString('en-US')} new ${waiting === 1 ? 'card' : 'cards'} waiting. Come back tomorrow, or allow more new cards per day.`
+              ? `${waitingLabel} has ${plural(waiting, 'new card')} waiting. Come back tomorrow, or allow more new cards per day.`
               : 'No cards are waiting. Come back tomorrow, add words from Vocabulary, or allow more new cards per day.'}</p>
             {deckPicker}
             <div className="row center">
@@ -73,7 +73,7 @@ export function Flashcards() {
           </div>
         ) : (
           <div className="hero">
-            <h1>{[due ? `${due} ${due === 1 ? 'review' : 'reviews'}` : '', fresh ? `${fresh} new ${fresh === 1 ? 'card' : 'cards'}` : ''].filter(Boolean).join(' and ')}</h1>
+            <h1>{cardsWaiting(preview.due.length, preview.newCards.length)}</h1>
             <p>A card comes back right before you would forget it. <span>Choose Again if you forgot it and Good if you remembered.</span></p>
             {deckPicker}
             <MotionButton className="btn primary large" onClick={start}>Start<ArrowRight /></MotionButton>
@@ -89,7 +89,7 @@ export function Flashcards() {
       <section className="hero-page">
         <div className="hero">
           <h1>Session complete</h1>
-          <p>You rated {session.rated} {session.rated === 1 ? 'card' : 'cards'}. The next reviews will be ready tomorrow.</p>
+          <p>You rated {plural(session.rated, 'card')}. The next reviews will be ready tomorrow.</p>
           <MotionButton className="btn" onClick={() => dispatch({ type: 'stop' })}><ArrowLeft />Back to flashcards</MotionButton>
         </div>
       </section>

@@ -6,6 +6,7 @@ import { NativeCredit, PracticeButton, Reading, SpeakButton } from '../../compon
 import { Split } from '../../components/Split';
 import { MotionButton, Reveal } from '../../components/motion';
 import { playSound } from '../../lib/sounds';
+import { plural } from '../../lib/plural';
 import { PitchAccent } from '../pitch/PitchAccent';
 import { cardsLeft, currentCard, type ReviewAction, type ReviewRun } from './review';
 import type { StudySource } from '../../lib/customDecks';
@@ -19,12 +20,6 @@ const GRADES: { g: Grade; label: string; key: string; cls: string }[] = [
 
 const frontSize = (s: string) => { const n = [...s].length; return n <= 4 ? '' : n <= 7 ? 'len-m' : n <= 16 ? 'len-l' : 'len-xl'; };
 
-/**
- * The card being reviewed in a run: the front on the left, the answer and the four grades on the right, and their keys
- * (Space, 1 to 4). `top` and `foot` go above and below the answer. Ratings are saved
- * through applyRating, exactly like everywhere else, then passed to `dispatch`. Renders nothing when the run is over.
- * `cardView` shows any card of the run, the learner's own cards included (useStudySource).
- */
 export function CardReview({ run, dispatch, cardView, top, foot }: {
   run: ReviewRun; dispatch: (a: ReviewAction) => void; cardView: StudySource['cardView']; top?: ReactNode; foot?: ReactNode;
 }) {
@@ -64,7 +59,6 @@ export function CardReview({ run, dispatch, cardView, top, foot }: {
 
   if (!id || !content || !stored) return null;
   const iv = previewIntervals(stored);
-  const remaining = cardsLeft(run);
 
   const side = (
     <>
@@ -88,7 +82,7 @@ export function CardReview({ run, dispatch, cardView, top, foot }: {
     <Split side={side}>
       {top}
       <div className="fc-meta">
-        <span>{remaining} {remaining === 1 ? 'card' : 'cards'} left</span>
+        <span>{plural(cardsLeft(run), 'card')} left</span>
         {run.newIds.includes(id) && !progress.cards[id] && <span className="chip">New card</span>}
       </div>
       <div aria-live="polite">

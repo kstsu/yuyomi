@@ -3,20 +3,17 @@ import { CaretDown, Check } from './icons';
 import { AnimatePresence, Pop } from './motion';
 import type { LanguageMeta } from '../languages';
 import type { LangId } from '../lib/types';
+import { useOutsidePress } from '../lib/useOutsidePress';
 
-/** The language being studied, in the title bar, with a list to switch. */
 export function LanguageSwitch({ langId, languages, onLanguage }: { langId: LangId; languages: LanguageMeta[]; onLanguage: (id: LangId) => void }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const current = languages.find((l) => l.id === langId) ?? languages[0];
 
+  useOutsidePress(wrap, open, () => setOpen(false));
   useEffect(() => {
-    if (!open) return;
-    wrap.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus();
-    const onDown = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener('pointerdown', onDown);
-    return () => window.removeEventListener('pointerdown', onDown);
+    if (open) wrap.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus();
   }, [open]);
 
   const close = (refocus = true) => { setOpen(false); if (refocus) btn.current?.focus(); };

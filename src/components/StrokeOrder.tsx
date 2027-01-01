@@ -4,7 +4,6 @@ import type { StrokeData } from '../lib/strokes';
 import { m } from 'motion/react';
 import { MotionButton } from './motion';
 
-/** Animated stroke order. Replays on click. `actions` sit beside the Replay button. */
 export function StrokeOrder({ text, data: STROKES, size = 160, speed = 0.6, actions }: { text: string; data: StrokeData; size?: number; speed?: number; actions?: ReactNode }) {
   const [run, setRun] = useState(0);
   const chars = [...text].filter((c) => STROKES[c]);

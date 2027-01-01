@@ -45,27 +45,27 @@ export function KanjiPage() {
     <section>
       <h1 className="sr-only">Kanji</h1>
       <Split top side={<KanjiDetail k={sel} />}>
-      <div className="toolbar">
-        <div className="field">
-          <span className="field-label" id="kanji-filter-label">Show</span>
-          <Select value={filter} onChange={setFilter} aria-labelledby="kanji-filter-label"
-            options={[{ value: 'level', label: 'My level' }, { value: '5', label: 'JLPT N5' }, { value: '4', label: 'JLPT N4' }]} />
+        <div className="toolbar">
+          <div className="field">
+            <span className="field-label" id="kanji-filter-label">Show</span>
+            <Select value={filter} onChange={setFilter} aria-labelledby="kanji-filter-label"
+              options={[{ value: 'level', label: 'My level' }, { value: '5', label: 'JLPT N5' }, { value: '4', label: 'JLPT N4' }]} />
+          </div>
+          <label className="field grow">
+            <span className="field-label">Search</span>
+            <input className="input" type="search" placeholder="Meaning or reading" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <span className="muted small count">{list.length} kanji</span>
         </div>
-        <label className="field grow">
-          <span className="field-label">Search</span>
-          <input className="input" type="search" placeholder="Meaning or reading" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        <span className="muted small count">{list.length} kanji</span>
-      </div>
         {list.length === 0 ? (
           <EmptyState icon={<MagnifyingGlass />} title="No kanji match your search">Try an English meaning such as "water", or a reading in hiragana.</EmptyState>
         ) : (
-        <div className="kanji-grid">
-          {list.map((k) => (
-            <MotionButton key={k.k} className={`kanji-cell jp ${sel.k === k.k ? 'sel' : ''} ${isLearned(progress.cards[kanjiCardId(k)]) ? 'learned' : ''}`}
-              data-kanji={k.k} onClick={() => setSel(k)} aria-label={`${k.k}: ${k.meanings[0]}`} aria-pressed={sel.k === k.k} lang="ja">{k.k}</MotionButton>
-          ))}
-        </div>
+          <div className="kanji-grid">
+            {list.map((k) => (
+              <MotionButton key={k.k} className={`kanji-cell jp ${sel.k === k.k ? 'sel' : ''} ${isLearned(progress.cards[kanjiCardId(k)]) ? 'learned' : ''}`}
+                data-kanji={k.k} onClick={() => setSel(k)} aria-label={`${k.k}: ${k.meanings[0]}`} aria-pressed={sel.k === k.k} lang="ja">{k.k}</MotionButton>
+            ))}
+          </div>
         )}
       </Split>
     </section>

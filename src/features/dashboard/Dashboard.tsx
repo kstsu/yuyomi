@@ -1,5 +1,6 @@
 import { ArrowRight, TrendUp } from '../../components/icons';
 import { useApp, useLang } from '../../lib/store';
+import { goalMet } from '../../lib/activity';
 import { dayKey } from '../../lib/dates';
 import { useStudyCounts } from '../flashcards/queue';
 import { isLearned } from '../../lib/srs';
@@ -8,10 +9,6 @@ import { StudyNowPanel } from '../session/StudyNowPanel';
 import { panelCopy } from '../session/panelCopy';
 import { sessionKey, useRememberedSession } from '../session/sessionMemory';
 
-/**
- * Today: today's session in the middle and nothing else to decide. Under it, quietly: a level up when the learner is
- * ready for one, how far today's goal is once it has started, and the learning path. Totals and the streak are on Record.
- */
 export function Dashboard() {
   const { state, nav, update } = useApp();
   const { lang, progress } = useLang();
@@ -31,7 +28,6 @@ export function Dashboard() {
   // One primary action: today's session (cards, a listening question, a sentence to say), see features/session.
   const remembered = useRememberedSession(sessionKey(lang.id, dayKey()));
   const studyNow = panelCopy(queue.due, queue.fresh, remembered);
-  const goalMet = reviews >= dailyGoalReviews || minutes >= dailyGoalMinutes;
 
   return (
     <section className="today">
@@ -45,7 +41,7 @@ export function Dashboard() {
           </p>
         )}
         {(reviews > 0 || minutes > 0) && (
-          <p className="today-goal">{goalMet ? 'Daily goal met' : `${minutes} of ${dailyGoalMinutes} minutes and ${reviews} of ${dailyGoalReviews} answers today`}</p>
+          <p className="today-goal">{goalMet(today, state.settings) ? 'Daily goal met' : `${minutes} of ${dailyGoalMinutes} minutes and ${reviews} of ${dailyGoalReviews} answers today`}</p>
         )}
         <MotionButton className="btn ghost ink" onClick={() => nav('path')}>Learning path<ArrowRight /></MotionButton>
       </div>

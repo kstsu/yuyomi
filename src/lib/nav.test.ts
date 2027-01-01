@@ -3,7 +3,7 @@ import { SHORTCUT_SECTIONS, landingPage, menuSections, navTarget, pageTitle, sec
 
 const JA = menuSections([{ id: 'ja-kana', label: 'Kana trainer' }, { id: 'ja-kanji', label: 'Kanji' }]);
 const KO = menuSections([{ id: 'ko-hangul', label: 'Hangul trainer' }]);
-const PAGES = ['dashboard', 'path', 'flashcards', 'decks', 'vocab', 'reading', 'grammar', 'conjugation', 'listening', 'pronunciation', 'shadowing', 'journal', 'mistakes', 'activity', 'settings', 'help', 'about'];
+const PAGES = ['dashboard', 'path', 'study-now', 'flashcards', 'decks', 'vocab', 'reading', 'grammar', 'conjugation', 'listening', 'pronunciation', 'shadowing', 'journal', 'mistakes', 'activity', 'settings', 'help', 'about'];
 
 describe('menu areas', () => {
   it('puts every page in exactly one area', () => {
@@ -44,6 +44,11 @@ describe('menu areas', () => {
     expect(landingPage(study, { study: 'ja-kanji' })).toBe('ja-kanji');
     // Switched to Korean: the Japanese kanji page is not in Korean's Study section.
     expect(landingPage(sectionOf(KO, 'vocab'), { study: 'ja-kanji' })).toBe('flashcards');
+  });
+
+  it('opens Today itself after a page that is only reached from Today', () => {
+    expect(landingPage(sectionOf(JA, 'dashboard'), { today: 'study-now' })).toBe('dashboard');
+    expect(landingPage(sectionOf(JA, 'dashboard'), { today: 'path' })).toBe('dashboard');
   });
 });
 

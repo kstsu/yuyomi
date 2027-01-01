@@ -6,20 +6,6 @@ const LEGACY_STATE_KEY = 'learn-japanese-state';
 const BACKUP_KEY = `${LEGACY_STATE_KEY}.backup`;
 const DEBOUNCE_MS = 400;
 
-/**
- * Persistence: in the desktop app, Rust commands read and write `progress.json` in the app data folder
- * (src-tauri/src/progress_store.rs); in a plain browser (dev/preview) we fall back to localStorage.
- *
- * Safety rules:
- *  - A save replaces the file in one step, so a crash leaves the old progress or the new one, never half of it.
- *  - A failed or damaged load never lets the next save overwrite the old data: the unreadable data is copied and
- *    saving stays blocked until the user chooses (see store.tsx).
- *  - The last good state is kept in its own file, so damage to one file leaves the other.
- *  - The latest state is kept in memory, writes are serialized on one promise chain, and pending
- *    changes are flushed when the page is hidden, the window is closing, or the app quits from the tray.
- */
-
-/** Other entries found in progress.json, written back with every save so nothing in the file gets lost. */
 let otherEntries: Record<string, unknown> = {};
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -29,7 +15,6 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown> | Uint8Arra
   return invoke<T>(cmd, args, headers && { headers });
 }
 
-/** The entries of a progress file. Throws a SyntaxError when the file is damaged. */
 async function readEntries(backup: boolean): Promise<Record<string, unknown>> {
   const entries: unknown = JSON.parse(new TextDecoder().decode(await invoke<ArrayBuffer>('progress_read', { backup })));
   if (!isRecord(entries)) throw new SyntaxError('not a JSON object');
@@ -39,8 +24,7 @@ async function readEntries(backup: boolean): Promise<Record<string, unknown>> {
 async function readState(): Promise<unknown> {
   if (!isTauri()) return JSON.parse(localStorage.getItem(LEGACY_STATE_KEY) ?? 'null');
   otherEntries = {};
-  // Versions before the separate backup file kept the backup in here; the next save drops it.
-  const { [LEGACY_STATE_KEY]: state, [BACKUP_KEY]: _oldBackup, ...rest } = await readEntries(false);
+  const { [LEGACY_STATE_KEY]: state, [BACKUP_KEY]: _backupFromOldVersions, ...rest } = await readEntries(false);
   otherEntries = rest;
   return state;
 }
@@ -57,7 +41,6 @@ async function writeState(state: unknown, backup = false): Promise<void> {
   await invoke('progress_write', new TextEncoder().encode(json), backup ? { 'x-backup': '1' } : {});
 }
 
-/** Copies the unreadable data and returns the copy's name. */
 async function copyUnreadable(): Promise<string> {
   if (isTauri()) return invoke<string>('progress_copy_unreadable');
   const name = `${LEGACY_STATE_KEY}.unreadable`;
@@ -75,7 +58,6 @@ export async function loadState(): Promise<LoadResult> {
     raw = await readState();
   } catch (e) {
     if (e instanceof SyntaxError) return unreadable('The progress file is damaged.');
-    // Could not even read the storage: nothing to copy, but still block saving.
     return { ok: false, message: `Could not read saved progress: ${errMsg(e)}`, copyName: null };
   }
   try {
