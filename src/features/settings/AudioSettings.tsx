@@ -84,9 +84,9 @@ export function AudioSettings() {
   return (
     <div className="section form">
       <h2>Audio</h2>
-      <p className="section-desc">Where the app gets its voices. With Best available, a native speaker recording plays first, then the offline voice, then a Windows voice if one is installed for this language.</p>
+      <p className="section-desc">Where the app gets its voices. With Best available, a native speaker recording plays first, then the offline voice, then a voice from your system if it has one for this language.</p>
       <div className="radio-cards">
-        {([['auto', 'Best available', 'Native recordings first, then the offline voice'], ['engine', 'Offline voice only', 'One consistent voice, no recordings'], ['system', 'Windows voices', 'Needs the language\'s speech pack']] as [Settings['audioSource'], string, string][]).map(([id, l, d]) => (
+        {([['auto', 'Best available', 'Native recordings first, then the offline voice'], ['engine', 'Offline voice only', 'One consistent voice, no recordings'], ['system', 'System voices', 'Needs a voice for the language on your computer']] as [Settings['audioSource'], string, string][]).map(([id, l, d]) => (
           <label key={id} className={`radio-card ${s.audioSource === id ? 'sel' : ''}`}>
             <input type="radio" name="audio-src" checked={s.audioSource === id} onChange={() => set({ audioSource: id })} />
             <b>{l}</b><small>{d}</small>
@@ -96,7 +96,7 @@ export function AudioSettings() {
 
       <h3>Offline voice (Supertonic 3, for Japanese and Korean)</h3>
       {!isTauri() ? <p className="muted">Available in the desktop app.</p> : !status ? <LineSkeleton label="Checking the offline voice" /> : !status.supported ? (
-        <p className="muted">Only available on Windows (x64).</p>
+        <p className="muted">Not available for this computer&apos;s processor yet.</p>
       ) : status.installed ? (
         <>
           <p>Installed ({mb(status.engine_bytes)}). Saved audio uses {mb(status.cache_bytes)}.</p>

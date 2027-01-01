@@ -100,9 +100,9 @@ Closing the window hides yuyomi in the system tray. The tray menu includes **Stu
 | `Ctrl+Alt+L` | **Look up** opens near the pointer with a reading, meaning, level, audio, and **Add to my cards**. It can match 食べました to 食べる and 먹었어요 to 먹다. |
 
 Under **Desktop** in **Settings**, disable a shortcut or change its keys.
-Changes apply immediately. Windows registration errors appear beside the field.
+Changes apply immediately. If another app already uses the keys, a message appears beside the field.
 
-### Clipboard behavior
+### Clipboard behavior on Windows
 
 **Look up clipboard** reads the current clipboard without sending keys.
 The selection shortcut saves the clipboard and sends `Ctrl+C` on demand.
@@ -126,9 +126,9 @@ Nudges pause while yuyomi is in front, while you present, and during full-screen
 Click a visible nudge to open **Quick review**. A later click in Notification Center opens the main window.
 Restarting the app resets the nudge count.
 
-**Start with Windows** starts disabled. It adds a Windows startup entry named yuyomi with `--minimized`.
+**Start at sign-in** starts disabled. It adds a startup entry named yuyomi with `--minimized`.
 Sign-in starts the app in the tray. A normal launch shows the window.
-Windows stores the startup setting separately from progress backups.
+The system stores this setting separately from progress backups.
 
 ## Windows limitations
 
@@ -142,6 +142,17 @@ Windows stores the startup setting separately from progress backups.
   Private formats and formats that use handles may disappear, including parts of an Office copy.
 - On layouts such as Polish or German, `Ctrl+Alt` may act as AltGr and type a character. Choose other keys.
   If Windows shows Alt hints in apps such as Notepad, press `Esc` and retry. A shortcut such as `Ctrl+Shift+L` avoids Alt.
+
+## Mac and Linux
+
+Lessons, cards, voices, and the pronunciation check are the same on every system. These parts differ:
+
+- **Keys:** on a Mac, shortcuts inside the app use `⌘` instead of `Ctrl`. The two shortcuts for any app stay `Ctrl+Alt+K` and `Ctrl+Alt+L`. `Alt` is the Option key.
+- **Look up on a Mac:** copy the word with `⌘C`, then press the shortcut. yuyomi does not press keys for you there.
+- **Look up on Linux:** yuyomi reads the selection without copying it, so your clipboard stays as it is.
+- **Wayland:** most Linux desktops now use Wayland, which does not let apps listen for keys in other apps. Use **Quick review** and **Look up clipboard** in the tray menu.
+- **GNOME:** the tray needs the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/), which Ubuntu includes. Without it, open yuyomi again to bring back a closed window.
+- **Nudges on Linux** cannot tell whether you are at the computer. On a Mac and on Linux, use Do Not Disturb while you present.
 
 ## Course limits
 

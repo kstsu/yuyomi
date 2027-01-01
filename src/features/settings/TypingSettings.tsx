@@ -2,7 +2,7 @@ import { useApp } from '../../lib/store';
 
 const MODES = [
   { on: true, title: 'Type with the built-in converter', desc: 'Romaji turns into kana (kana → かな) and romanization into Hangul (hangeul → 한글) as you type. Nothing to install.' },
-  { on: false, title: 'Use my own Japanese or Korean keyboard', desc: 'For the Windows Japanese IME or Korean keyboard. Answers are typed exactly as your keyboard writes them.' },
+  { on: false, title: 'Use my own Japanese or Korean keyboard', desc: 'For your system\'s own Japanese or Korean keyboard. Answers are typed exactly as your keyboard writes them.' },
 ] as const;
 
 export function TypingSettings() {

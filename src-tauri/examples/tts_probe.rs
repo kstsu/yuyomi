@@ -1,17 +1,17 @@
-// Dev probe: cargo run --example tts_probe -- <lib_dir> <model_dir> <out_dir>
+// Dev probe: cargo run --example tts_probe -- <onnxruntime> <sherpa_onnx> <model_dir> <out_dir>
 #[path = "../src/sherpa.rs"]
 mod sherpa;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let [_, lib_dir, model_dir, out_dir] = args.as_slice() else {
-        eprintln!("usage: cargo run --example tts_probe -- <lib_dir> <model_dir> <out_dir>");
-        eprintln!("  lib_dir   folder with sherpa-onnx-c-api.dll and onnxruntime.dll");
+    let [_, onnxruntime, sherpa_onnx, model_dir, out_dir] = args.as_slice() else {
+        eprintln!("usage: cargo run --example tts_probe -- <onnxruntime> <sherpa_onnx> <model_dir> <out_dir>");
+        eprintln!("  onnxruntime, sherpa_onnx   the two library files, for example onnxruntime.dll and sherpa-onnx-c-api.dll");
         eprintln!("  model_dir folder with the Supertonic model files");
         eprintln!("  out_dir   folder to write the generated WAV files to");
         std::process::exit(2);
     };
-    let e = match sherpa::Engine::load(lib_dir.as_ref(), model_dir.as_ref()) {
+    let e = match sherpa::Engine::load(onnxruntime.as_ref(), sherpa_onnx.as_ref(), model_dir.as_ref()) {
         Ok(e) => e,
         Err(err) => {
             eprintln!("could not load the voice engine: {err}");

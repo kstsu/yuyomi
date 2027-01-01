@@ -1,16 +1,19 @@
 # Technical reference
 
 The desktop app uses Tauri 2 and a React frontend. All paths for downloaded files and saved progress below are relative to the Tauri app data directory.
-On Windows the directory is under `%APPDATA%` and takes its name from the [Tauri identifier](../src-tauri/tauri.conf.json).
+The directory takes its name from the [Tauri identifier](../src-tauri/tauri.conf.json). It is under `%APPDATA%` on Windows, `~/Library/Application Support` on a Mac, and `~/.local/share` on Linux.
 
 ## Pronunciation
 
-In **Pronunciation**, **Download and set up** downloads the Windows x64 whisper.cpp release (about 9 MB) and the multilingual `ggml-base.bin` model (148 MB).
+In **Pronunciation**, **Download and set up** downloads the whisper.cpp release for the system (about 10 MB) and the multilingual `ggml-base.bin` model (148 MB).
+[One file](../src-tauri/src/engines.rs) lists the speech and voice downloads for each system, with their hashes.
+On Windows the setup adds Microsoft's Visual C++ runtime (2 MB), which whisper.cpp needs and a fresh Windows does not have.
+whisper.cpp publishes no Mac program, so the Mac app contains one from [its own build script](../scripts/build-whisper-macos.sh).
 **Settings** also offers the 488 MB `small` model. A progress bar tracks setup.
 The files stay in `whisper/` for offline use. The app package and repository omit these downloads.
 
 [The recorder](../src/lib/recorder.ts) uses MediaRecorder, decodes the microphone audio, and resamples it into 16 kHz mono, 16-bit WAV.
-The Rust [transcribe command](../src-tauri/src/whisper.rs) runs `whisper-cli.exe` with `-l ja` or `-l ko`.
+The Rust [transcribe command](../src-tauri/src/whisper.rs) runs `whisper-cli` with `-l ja` or `-l ko`.
 
 [Scoring](../src/lib/scoring.ts) compares the expected reading with the transcript. Each language has its own rules.
 
@@ -36,13 +39,13 @@ Under **Best available**, [chooseSource](../src/lib/audio.ts) builds a list in p
    It caches files in `native-audio/`. **Download all recordings** fetches the current language's pack.
 2. **Offline voice** uses [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) with int8 ONNX models and ten voice choices.
    The model supports 31 languages. The app enables Japanese and Korean. Japanese words use their kana readings.
-   [The Rust binding](../src-tauri/src/sherpa.rs) loads `sherpa-onnx-c-api.dll` at runtime with `libloading`.
+   [The Rust binding](../src-tauri/src/sherpa.rs) loads the sherpa-onnx library at runtime with `libloading`.
    The C API avoids the Windows command line's ANSI conversion that can replace Japanese and Korean text with question marks.
-   The runtime (32 MB) and model (129 MB) unpack to about 170 MB in `tts/`.
+   The runtime (10 to 32 MB) and model (129 MB) unpack to about 170 MB in `tts/`.
    **Settings** under **Sound** shows download progress, disk use, and an option to delete the engine.
    [The WAV cache](../src-tauri/src/tts.rs) in `tts-cache/` uses the model, language, voice, speed, and text as its key.
-3. **Windows voices** use `speechSynthesis` if a matching `ja-JP` or `ko-KR` voice exists.
-   Windows can provide a fallback even when the offline engine is installed.
+3. **System voices** use `speechSynthesis` if a matching `ja-JP` or `ko-KR` voice exists. On Linux the webview has none.
+   They can provide a fallback even when the offline engine is installed.
 
 ## Storage
 

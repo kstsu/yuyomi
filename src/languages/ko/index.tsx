@@ -5,6 +5,7 @@ import { KO_GRAMMAR } from '../../data/ko/grammar';
 import { KO_GREETINGS, KO_VOCAB, koTotals, koVocabById, koVocabCardId, koVocabFor } from './content';
 import { koreanUnits, normalizeKorean, pronounce, romanize } from './hangul';
 import { JAMO } from './jamo';
+import { voiceHelp } from '../../lib/platform';
 const HangulTrainer = lazy(() => import('./hangul/HangulTrainer').then((m) => ({ default: m.HangulTrainer })));
 
 const KO_PATH: PathStage[] = [
@@ -98,7 +99,7 @@ export const korean: LanguageConfig = {
     { q: 'Formal vs polite vs casual speech?', a: '합니다 style (formal polite) is used in news, speeches, customer service and first meetings. 해요 style (polite, 아요/어요) is the everyday polite style. Learn this first. 반말 (casual) is for close friends and children; avoid it with strangers and elders until invited.' },
     { q: 'Why are there two number systems?', a: 'Sino-Korean numbers (일, 이, 삼…) are for dates, money, minutes, phone numbers. Native Korean numbers (하나, 둘, 셋…) are for counting things, hours and age. So 3:30 is 세 시 삼십 분. See the Numbers grammar lesson.' },
     { q: 'What is TOPIK?', a: 'The Test of Proficiency in Korean: TOPIK I covers levels 1-2 (beginner), TOPIK II covers levels 3-6. This app ships beginner (grade A) and intermediate (grade B) word lists.' },
-    { q: 'How do I type Korean?', a: 'You do not need a Korean keyboard. Answer fields have a built-in converter: type the Revised Romanization and it turns into Hangul as you type (hangeul → 한글). A consonant before a vowel starts the next syllable, so type an apostrophe to keep a final consonant: meog\'eoyo → 먹어요. "How to type Korean" under each field lists the rules. If you prefer the Windows Korean keyboard, choose it in Settings > Typing: Windows Settings → Time & language → Language & region → Add a language → 한국어, then switch with Win+Space and toggle Hangul/English with the Right Alt (한/영) key.' },
+    { q: 'How do I type Korean?', a: 'You do not need a Korean keyboard. Answer fields have a built-in converter: type the Revised Romanization and it turns into Hangul as you type (hangeul → 한글). A consonant before a vowel starts the next syllable, so type an apostrophe to keep a final consonant: meog\'eoyo → 먹어요. "How to type Korean" under each field lists the rules. If you prefer your system\'s Korean keyboard, add 한국어 in its keyboard or language settings and choose "Use my own keyboard" under the field.' },
   ],
   modules: [{ id: 'ko-hangul', label: 'Hangul trainer', component: HangulTrainer }],
   stats: (p) => {
@@ -116,9 +117,7 @@ export const korean: LanguageConfig = {
       grammarDone: t.grammar,
     };
   },
-  voiceHelp:
-    'No Korean voice found. On Windows 11: Settings → Time & language → Language & region → Add a language → 한국어 (Korean). ' +
-    'Make sure "Text-to-speech" is checked in the optional features, then restart the app.',
+  voiceHelp: voiceHelp('Korean', '한국어 (Korean)'),
   credits: (
     <ul>
       <li><b>Korean vocabulary</b> (headwords, English glosses, example sentences) from <ExternalLink href="https://github.com/munhkuu/pzda">PZDA</ExternalLink> by Undarmaa Munkhtulkhuur (MIT).

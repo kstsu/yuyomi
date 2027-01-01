@@ -107,7 +107,7 @@ export function SettingsPage() {
     let ok = await n.isPermissionGranted();
     if (!ok) ok = (await n.requestPermission()) === 'granted';
     if (ok) n.sendNotification({ title: 'Study reminder', body: 'This is what your daily reminder looks like.' });
-    else setNotifyMsg('Notifications are turned off for this app in Windows settings.');
+    else setNotifyMsg('Notifications are turned off for yuyomi in your system settings.');
   };
 
 

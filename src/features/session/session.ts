@@ -230,7 +230,7 @@ export function skipNote(step: StepId, reason: SkipReason): SkipNote {
     case 'noContent': return { text: step === 'listen' ? 'Listening: there was nothing to listen to at your level.' : 'Speaking: there was no sentence to say at your level.' };
     case 'noAudio': return { text: 'Listening was skipped because no voice is available yet. The free offline voice fixes that.', fix: 'audio' };
     case 'speechWeb': return { text: 'Speaking was skipped: the speech check works in the desktop app.' };
-    case 'speechUnsupported': return { text: 'Speaking was skipped: the speech check needs Windows (x64).' };
+    case 'speechUnsupported': return { text: 'Speaking was skipped: the speech check is not available for this processor yet.' };
     case 'speechMissing': return { text: 'Speaking was skipped because the speech check is not set up yet. It takes one download.', fix: 'speech' };
     case 'speechFailed': return { text: 'Speaking was skipped because the speech check could not start.', fix: 'speech' };
     case 'byUser': return { text: step === 'cards' ? 'You stopped the cards early. The rest wait on Flashcards.' : `You skipped ${STEP_LABEL[step].toLowerCase()}.` };

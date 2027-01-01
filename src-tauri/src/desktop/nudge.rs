@@ -35,6 +35,7 @@ impl NudgeSettings {
 }
 
 /// What Windows says about the user (SHQueryUserNotificationState).
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Presence {
     Available,

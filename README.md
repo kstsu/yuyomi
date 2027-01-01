@@ -8,12 +8,12 @@
 <h1 align="center">yuyomi</h1>
 
 <p align="center">
-  <strong>Learn Japanese and Korean from zero, on your own PC.</strong><br>
-  A free Windows app with flashcards, writing practice, short stories, and a pronunciation check.
+  <strong>Learn Japanese and Korean from zero, on your own computer.</strong><br>
+  A free app for Windows, Mac, and Linux with flashcards, writing practice, short stories, and a pronunciation check.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-Windows%2011-1b1c1e" alt="Platform: Windows 11">
+  <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1b1c1e" alt="Platforms: Windows, macOS, and Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1b1c1e" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/languages-Japanese%20%C2%B7%20Korean-1b1c1e" alt="Languages: Japanese and Korean">
 </p>
@@ -31,7 +31,7 @@
   <sub><a href="docs/assets/yuyomi-trailer.mp4">Watch the trailer with sound</a> (1 minute)</sub>
 </p>
 
-yuyomi is for complete beginners in Japanese or Korean. You study offline without an account, and your progress stays on your PC.
+yuyomi is for complete beginners in Japanese or Korean. You study offline without an account, and your progress stays on your computer.
 
 The name is made up. In Japanese, 裕 + 読み suggests "easy reading".
 In Korean, 유요미 sounds like a cute nickname, as in 귀요미 ("cutie").
@@ -67,12 +67,25 @@ In Korean, 유요미 sounds like a cute nickname, as in 귀요미 ("cutie").
 
 ## Install
 
-1. Open the [releases page](https://github.com/kstsu/yuyomi/releases) and download the latest `.exe` installer for Windows 11.
-2. Run the installer and open yuyomi from the Start menu.
-3. Choose your language and level on the welcome screen.
+Open the [releases page](https://github.com/kstsu/yuyomi/releases) and download the newest file for your system.
 
-The installer is not code-signed yet, so Windows may show **Windows protected your PC**.
-If you downloaded it from the releases page above, choose **More info**, then **Run anyway**.
+| System | File |
+| --- | --- |
+| Windows 10 or 11, 64-bit | `-setup.exe` |
+| macOS 13.3 or newer, Apple silicon or Intel | `.dmg` |
+| Ubuntu 22.04, Debian 12, or newer, 64-bit | `.deb` |
+| Fedora, 64-bit | `.rpm` |
+| Other 64-bit Linux | `.AppImage` |
+
+Install it, open yuyomi, and choose your language and level on the welcome screen.
+
+yuyomi is not code-signed yet, so your system may warn you the first time. Only continue if you downloaded it from the releases page above.
+
+- **Windows** shows **Windows protected your PC**. Choose **More info**, then **Run anyway**.
+- **macOS** refuses to open the app. Go to **System Settings**, **Privacy & Security**, and choose **Open Anyway**.
+- **Linux** needs permission to start an `.AppImage`. Run `chmod +x` on the file first.
+
+Some features [work differently on Mac and Linux](docs/study.md#mac-and-linux).
 
 To run the newest code instead, [build yuyomi from source](#build-from-source).
 
@@ -92,7 +105,7 @@ Audio setup needs an internet connection to download the optional voice and spee
 Native recordings download on first play. To save them in advance, choose **Download all recordings** in **Settings** under **Sound**.
 Download requests carry the app's name, its version, and a link to this repository, and nothing about you.
 
-**Look up** sends `Ctrl+C` and tries to restore your clipboard. Windows clipboard history and cloud sync can keep a copy of the selection.
+On Windows, **Look up** sends `Ctrl+C` and tries to restore your clipboard. Windows clipboard history and cloud sync can keep a copy of the selection.
 Turn those options off before you look up private text.
 
 Under **Settings**, use **Backup** to export or restore progress and deck cards as JSON.
@@ -111,27 +124,30 @@ The app uses Tauri 2, React, and TypeScript.
 
 ## Build from source
 
-### Prerequisites (Windows 11)
+### Prerequisites
 
-Install the [Tauri prerequisites for Windows](https://tauri.app/start/prerequisites/) and Node.js.
+Install the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system and Node.js.
 
 - Use [Node.js](https://nodejs.org/) 24.15.0 with npm. Earlier Node 24 releases do not meet all locked dependency requirements.
-- In [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), select **Desktop development with C++**. Include MSVC and the Windows 10 or 11 SDK.
-- Run [rustup-init.exe](https://rustup.rs/) with the stable `x86_64-pc-windows-msvc` toolchain.
-- Windows 11 includes the WebView2 Runtime.
+- **Windows:** In [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), select **Desktop development with C++**. Include MSVC and the Windows 10 or 11 SDK.
+  Run [rustup-init.exe](https://rustup.rs/) with the stable `x86_64-pc-windows-msvc` toolchain.
+  Windows 10 also needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Windows 11 includes it.
+- **macOS:** Install [CMake](https://cmake.org/download/) and both Rust targets, `aarch64-apple-darwin` and `x86_64-apple-darwin`.
+  Run `sh scripts/build-whisper-macos.sh` once. It builds the speech program that the app contains.
 
 ### Run
 
 Clone the repository, install the dependencies, and start the desktop app with hot reload.
 
-```powershell
+```sh
 git clone https://github.com/kstsu/yuyomi.git
 cd yuyomi
 npm ci
 npm run tauri dev
 ```
 
-To build your own NSIS and MSI installers, stop the development app and run `npm run tauri build`.
+To build your own installers, stop the development app and run `npm run tauri build`.
+For one Mac app that runs on Apple silicon and Intel, add `-- --target universal-apple-darwin`.
 Tauri writes the installers under `src-tauri/target/release/bundle/`.
 
 ## Contributing

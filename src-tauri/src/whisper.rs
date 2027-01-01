@@ -1,8 +1,9 @@
-//! Offline speech recognition using the prebuilt whisper.cpp `whisper-cli.exe`.
-//! The binary and the ggml model are downloaded on first use into the app data
+//! Offline speech recognition using the prebuilt whisper.cpp program `whisper-cli`.
+//! The program (see engines.rs) and the ggml model are downloaded on first use into the app data
 //! directory (nothing large is bundled or committed). Both are pinned by SHA-256.
 
-use crate::install::{self, ArchiveKind, Bundle, Busy, FileSpec};
+use crate::engines::{SPEECH, WHISPER_CLI};
+use crate::install::{self, Busy};
 use crate::net::{self, Http, Pinned};
 use base64::Engine;
 use serde::Serialize;
@@ -11,35 +12,6 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
-
-/// whisper.cpp Windows x64 CPU build. The asset behind this tag has been re-uploaded before,
-/// so the hash (not the tag) is what pins the exact build.
-const WHISPER_ZIP: Pinned = Pinned {
-    url: "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip",
-    size: 9_168_428,
-    sha256: "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",
-};
-
-/// Only what whisper-cli needs: the exe, whisper/ggml libraries and the CPU backends that
-/// ggml picks from at runtime.
-static WHISPER_BUNDLE: Bundle = Bundle {
-    id: "whisper.cpp b5907 whisper-bin-x64 (sha256 ecca07b2)",
-    files: &[
-        FileSpec { name: "whisper-cli.exe", size: 500_736, sha256: "5d6dfed3346283b7deda6059540903c9fcffb438bdb9691dbbef8703215e74ab" },
-        FileSpec { name: "whisper.dll", size: 1_315_840, sha256: "9b97c86cc0980bf630c673916b2ab7a3f8f591bc8ed59361210d21d111b61e79" },
-        FileSpec { name: "ggml.dll", size: 62_464, sha256: "854b3c776bf7b5dfe12dc64206a81fece241582d49adff87346b934e1f006361" },
-        FileSpec { name: "ggml-base.dll", size: 730_112, sha256: "8d39c07aa87336605b9f635a620dca54717a05ee469a0a8360a98548c13f79f0" },
-        FileSpec { name: "ggml-cpu-alderlake.dll", size: 1_020_928, sha256: "ad8f82b0844638d32ae3430164253c2959c6ced3df91dfe537bf4a4659a78192" },
-        FileSpec { name: "ggml-cpu-cannonlake.dll", size: 1_064_448, sha256: "ee77279108cabd969f343d59e1b276cd4865e253fd9a95ff2964a3ffc8deb1e1" },
-        FileSpec { name: "ggml-cpu-cascadelake.dll", size: 1_069_056, sha256: "5fc36128c3fd4bdd9695a15a6fb107f0ddae8dfdfff5ebeb2c164cb86fab6c44" },
-        FileSpec { name: "ggml-cpu-haswell.dll", size: 1_021_952, sha256: "4f73242546d21ac9d969d7f0b65b59425b6735f200a282217e4bcdb1241b7412" },
-        FileSpec { name: "ggml-cpu-icelake.dll", size: 1_069_056, sha256: "0c81fb0c1eb667d16704db6769746452204765948e0acccf5a4ac0c24d48de87" },
-        FileSpec { name: "ggml-cpu-sandybridge.dll", size: 1_051_136, sha256: "7359322839c10611644a5f4905ae2bf94727f0d75199f7952c0156bbc07428a4" },
-        FileSpec { name: "ggml-cpu-skylakex.dll", size: 1_064_448, sha256: "1677c24c9dfc47e78af1a23151c39d7275198bc6195c6d3c6b303ab845527d48" },
-        FileSpec { name: "ggml-cpu-sse42.dll", size: 854_016, sha256: "12750ca1f363f89aac65897eec07e263f529fd4935d0ee12922663c7904b95e2" },
-        FileSpec { name: "ggml-cpu-x64.dll", size: 859_136, sha256: "c693e520294a5c4c664676d32a5adbd4dd4afc737abd7f722299833d46807ad1" },
-    ],
-};
 
 /// ggml models from the Hugging Face repo, pinned to a commit (not `main`) and by hash.
 macro_rules! hf_commit {
@@ -101,8 +73,20 @@ fn model_path(dir: &Path, model: &str) -> PathBuf {
     dir.join(format!("ggml-{model}.bin"))
 }
 
-fn bin_dir(dir: &Path) -> PathBuf {
-    dir.join("bin")
+/// The whisper-cli to run: the downloaded one, or on a Mac the one inside the app.
+fn whisper_cli(dir: &Path) -> Option<PathBuf> {
+    let Some(engine) = SPEECH.first() else {
+        let exe = std::env::current_exe().ok()?;
+        // Next to the app. `cargo test` puts its own program some folders deeper.
+        let folders = if cfg!(test) { 6 } else { 1 };
+        return exe.ancestors().skip(1).take(folders).map(|d| d.join(WHISPER_CLI)).find(|p| p.is_file());
+    };
+    SPEECH.iter().all(|e| e.bundle.is_installed(&dir.join(e.dir))).then(|| dir.join(engine.dir).join(WHISPER_CLI))
+}
+
+/// Re-check the programs and libraries we are about to run.
+fn verify_engine(dir: &Path) -> Result<(), String> {
+    SPEECH.iter().try_for_each(|e| e.bundle.verify(&dir.join(e.dir), install::is_code))
 }
 
 /// Models are only renamed into place after their hash was verified, so the exact size is a
@@ -118,7 +102,7 @@ pub fn whisper_status(app: AppHandle, model: String) -> Result<WhisperStatus, St
     let ok = install::PLATFORM_SUPPORTED;
     Ok(WhisperStatus {
         supported: ok,
-        binary: ok && WHISPER_BUNDLE.is_installed(&bin_dir(&dir)),
+        binary: ok && whisper_cli(&dir).is_some(),
         model: ok && model_installed(&model_path(&dir, model), asset),
         model_name: model.to_string(),
         dir: dir.to_string_lossy().to_string(),
@@ -139,18 +123,17 @@ pub async fn whisper_setup(app: AppHandle, http: State<'_, Http>, busy: State<'_
     let (model, asset) = model_asset(&model)?;
     let _guard = install::try_busy(&busy.whisper, "Speech engine setup")?;
     let dir = whisper_dir(&app)?;
-    let bin = bin_dir(&dir);
-    if !WHISPER_BUNDLE.is_installed(&bin) {
-        let zip_path = dir.join("whisper-bin.zip");
+    for engine in SPEECH.iter().filter(|e| !e.bundle.is_installed(&dir.join(e.dir))) {
+        let archive = dir.join(format!("{}{}", engine.dir, install::ARCHIVE_SUFFIX));
         let result = async {
-            net::download_pinned(&http.client, &WHISPER_ZIP, &zip_path, emitter(&app, "engine")).await?;
-            let (z2, b2) = (zip_path.clone(), bin.clone());
-            tauri::async_runtime::spawn_blocking(move || install::install_archive(ArchiveKind::Zip, &z2, &b2, &WHISPER_BUNDLE))
+            net::download_pinned(&http.client, &engine.asset, &archive, emitter(&app, "engine")).await?;
+            let (a2, target) = (archive.clone(), dir.join(engine.dir));
+            tauri::async_runtime::spawn_blocking(move || install::install_archive(engine.kind, &a2, &target, &engine.bundle))
                 .await
                 .map_err(|e| e.to_string())?
         }
         .await;
-        let _ = tokio::fs::remove_file(&zip_path).await;
+        let _ = tokio::fs::remove_file(&archive).await;
         result?;
     }
     let mp = model_path(&dir, model);
@@ -185,13 +168,14 @@ fn tail(s: &str, max_chars: usize) -> String {
 }
 
 /// Runs whisper-cli on a WAV file with a timeout; the process is killed if it overruns.
-async fn run_whisper(bin: &Path, model: &Path, wav: &Path, language: &str, limit: Duration) -> Result<String, String> {
-    let mut cmd = tokio::process::Command::new(bin.join("whisper-cli.exe"));
+async fn run_whisper(dir: &Path, model: &Path, wav: &Path, language: &str, limit: Duration) -> Result<String, String> {
+    let cli = whisper_cli(dir).ok_or("Speech engine not installed yet")?;
+    let mut cmd = tokio::process::Command::new(&cli);
     cmd.arg("-m").arg(model)
         .arg("-f").arg(wav)
         .arg("-l").arg(language)
         .args(["-nt", "-np", "-t", "4"])
-        .current_dir(bin)
+        .current_dir(cli.parent().unwrap_or(dir))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -200,6 +184,10 @@ async fn run_whisper(bin: &Path, model: &Path, wav: &Path, language: &str, limit
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
+        // whisper-cli finds the Visual C++ runtime here if Windows has none.
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let dirs = SPEECH.iter().map(|e| dir.join(e.dir)).chain(std::env::split_paths(&path));
+        cmd.env("PATH", std::env::join_paths(dirs).map_err(|e| e.to_string())?);
     }
     let child = cmd.spawn().map_err(|e| format!("could not start speech recognition: {e}"))?;
     // On timeout the future (and the child it owns) is dropped, and kill_on_drop kills it.
@@ -227,9 +215,8 @@ pub async fn transcribe(app: AppHandle, wav_base64: String, model: String, langu
         return Err("the recording is too long".into());
     }
     let dir = whisper_dir(&app)?;
-    let bin = bin_dir(&dir);
     let mp = model_path(&dir, model);
-    if !WHISPER_BUNDLE.is_installed(&bin) || !model_installed(&mp, asset) {
+    if whisper_cli(&dir).is_none() || !model_installed(&mp, asset) {
         return Err("Speech engine not installed yet".into());
     }
     let bytes = base64::engine::general_purpose::STANDARD.decode(wav_base64.as_bytes()).map_err(|e| e.to_string())?;
@@ -238,17 +225,16 @@ pub async fn transcribe(app: AppHandle, wav_base64: String, model: String, langu
         return Err("the recording is too long".into());
     }
     let tmp_dir = dir.join("tmp");
-    let (bin2, tmp_dir2) = (bin.clone(), tmp_dir.clone());
+    let (dir2, tmp_dir2) = (dir.clone(), tmp_dir.clone());
     let wav = tauri::async_runtime::spawn_blocking(move || -> Result<TempFile, String> {
-        // Re-check the executable and DLLs we are about to run.
-        WHISPER_BUNDLE.verify(&bin2, install::is_code)?;
+        verify_engine(&dir2)?;
         let wav = TempFile::new(&tmp_dir2, "wav").map_err(|e| e.to_string())?;
         std::fs::write(&wav.0, &bytes).map_err(|e| e.to_string())?;
         Ok(wav)
     })
     .await
     .map_err(|e| e.to_string())??;
-    let result = run_whisper(&bin, &mp, &wav.0, &language, TRANSCRIBE_TIMEOUT).await;
+    let result = run_whisper(&dir, &mp, &wav.0, &language, TRANSCRIBE_TIMEOUT).await;
     drop(wav);
     result
 }
@@ -269,7 +255,6 @@ mod tests {
         }
         assert!(model_asset("large").is_err());
         assert!(model_asset("../x").is_err());
-        assert!(WHISPER_BUNDLE.files.iter().any(|f| f.name == "whisper-cli.exe"));
     }
 
     #[test]
@@ -298,7 +283,7 @@ mod tests {
     #[test]
     #[ignore]
     fn real_downloads_install_speak_and_transcribe() {
-        use crate::{sherpa, tts};
+        use crate::{engines::VOICE, install::ArchiveKind, sherpa, tts};
         let out = std::env::temp_dir().join("lj-e2e-real");
         let _ = std::fs::remove_dir_all(&out);
         std::fs::create_dir_all(&out).unwrap();
@@ -318,23 +303,24 @@ mod tests {
             assert!(model_installed(&p, asset));
             std::fs::remove_file(p).unwrap();
         }
-        let zip = fetch(&WHISPER_ZIP, "whisper-bin.zip");
-        let rt = fetch(&tts::RUNTIME, "runtime.tar.bz2");
+        let rt = fetch(&VOICE.asset, "runtime.tar.bz2");
         let md = fetch(&tts::MODEL, "model.tar.bz2");
         let (_, tiny) = model_asset("tiny").unwrap();
         let tiny_path = fetch(tiny, "ggml-tiny.bin");
 
-        let bin = out.join("whisper").join("bin");
-        install::install_archive(ArchiveKind::Zip, &zip, &bin, &WHISPER_BUNDLE).unwrap();
-        assert!(WHISPER_BUNDLE.is_installed(&bin));
-        WHISPER_BUNDLE.verify(&bin, install::is_code).unwrap();
+        let whisper = out.join("whisper");
+        for e in SPEECH {
+            let archive = fetch(&e.asset, &format!("{}{}", e.dir, install::ARCHIVE_SUFFIX));
+            install::install_archive(e.kind, &archive, &whisper.join(e.dir), &e.bundle).unwrap();
+        }
+        verify_engine(&whisper).unwrap();
         let tts_dir = out.join("tts");
-        install::install_archive(ArchiveKind::TarBz2, &rt, &tts_dir.join("lib"), &tts::RUNTIME_BUNDLE).unwrap();
+        install::install_archive(VOICE.kind, &rt, &tts_dir.join("lib"), &VOICE.bundle).unwrap();
         install::install_archive(ArchiveKind::TarBz2, &md, &tts_dir.join("model"), &tts::MODEL_BUNDLE).unwrap();
-        tts::RUNTIME_BUNDLE.verify(&tts_dir.join("lib"), |_| true).unwrap();
+        VOICE.bundle.verify(&tts_dir.join("lib"), |_| true).unwrap();
         tts::MODEL_BUNDLE.verify(&tts_dir.join("model"), |_| true).unwrap();
 
-        let engine = sherpa::Engine::load(&tts_dir.join("lib"), &tts_dir.join("model")).unwrap();
+        let engine = tts::load_engine(&tts_dir.join("lib"), &tts_dir.join("model")).unwrap();
         let audio = engine.generate("おはようございます。きょうはいいてんきですね。", "ja", 0, 1.0).unwrap();
         drop(engine);
         // whisper-cli wants 16 kHz mono: resample linearly.
@@ -351,7 +337,7 @@ mod tests {
             .collect();
         let wav = out.join("speech16k.wav");
         std::fs::write(&wav, sherpa::wav_bytes(&sherpa::Audio { samples, sample_rate: 16_000 })).unwrap();
-        let text = tauri::async_runtime::block_on(run_whisper(&bin, &tiny_path, &wav, "ja", TRANSCRIBE_TIMEOUT)).unwrap();
+        let text = tauri::async_runtime::block_on(run_whisper(&whisper, &tiny_path, &wav, "ja", TRANSCRIBE_TIMEOUT)).unwrap();
         println!("transcript: {text}");
         assert!(!text.is_empty());
         // The TTS DLLs must be deletable once the engine is dropped.

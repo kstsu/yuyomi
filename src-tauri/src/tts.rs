@@ -2,6 +2,7 @@
 //! Engine and model are downloaded on first use into the app data dir; nothing is bundled.
 
 use crate::cache;
+use crate::engines::{self, VOICE};
 use crate::install::{self, ArchiveKind, Bundle, Busy, FileSpec};
 use crate::net::{self, Http, Pinned};
 use crate::sherpa::{self, Engine};
@@ -14,12 +15,6 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use url::Url;
 
-/// sherpa-onnx C API runtime (Windows x64, shared libs). Release assets are pinned by hash.
-pub const RUNTIME: Pinned = Pinned {
-    url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-x64-shared-MT-Release.tar.bz2",
-    size: 32_180_449,
-    sha256: "1d2414ac8921f718ba3188782f80475f525a3d82eeb59cef75ceb9360fbf8182",
-};
 /// Supertonic 3 int8 model. The `tts-models` tag is shared by many uploads, so the hash is
 /// what pins this exact file.
 pub const MODEL: Pinned = Pinned {
@@ -28,14 +23,6 @@ pub const MODEL: Pinned = Pinned {
     sha256: "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
 };
 
-pub static RUNTIME_BUNDLE: Bundle = Bundle {
-    id: "sherpa-onnx v2.0.3 win-x64-shared-MT",
-    files: &[
-        FileSpec { name: "sherpa-onnx-c-api.dll", size: 5_480_960, sha256: "db8966222b5304710acc1705665767633afba463d9be327c580e25e71ea603aa" },
-        FileSpec { name: "onnxruntime.dll", size: 17_799_168, sha256: "7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25" },
-        FileSpec { name: "onnxruntime_providers_shared.dll", size: 104_960, sha256: "551d0e1fe4c227d8542314ba718d52f4379e0c7bfe729a37c59833a884e27b4d" },
-    ],
-};
 pub static MODEL_BUNDLE: Bundle = Bundle {
     id: "supertonic-3-tts-int8-2026-05-11",
     files: &[
@@ -159,13 +146,18 @@ fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> { app_path(app, "tts-ca
 fn native_dir(app: &AppHandle) -> Result<PathBuf, String> { app_path(app, "native-audio") }
 
 fn installed(dir: &Path) -> bool {
-    RUNTIME_BUNDLE.is_installed(&dir.join("lib")) && MODEL_BUNDLE.is_installed(&dir.join("model"))
+    VOICE.bundle.is_installed(&dir.join(VOICE.dir)) && MODEL_BUNDLE.is_installed(&dir.join("model"))
 }
 
 pub fn hash(parts: &[&str]) -> String {
     let mut h = Sha256::new();
     for p in parts { h.update(p.as_bytes()); h.update([0u8]); }
     h.finalize().iter().take(16).map(|b| format!("{b:02x}")).collect()
+}
+
+/// Loads the voice engine from its library folder and the model folder.
+pub fn load_engine(lib: &Path, model: &Path) -> Result<Engine, String> {
+    Engine::load(&lib.join(engines::ONNXRUNTIME), &lib.join(engines::SHERPA_ONNX), model)
 }
 
 fn join_err(e: impl std::fmt::Display) -> String {
@@ -192,18 +184,15 @@ pub async fn tts_setup(app: AppHandle, http: State<'_, Http>, busy: State<'_, Bu
     install::ensure_supported("The offline voice engine")?;
     let _guard = install::try_busy(&busy.tts, "Voice engine setup")?;
     let dir = ensure(tts_dir(&app)?)?;
-    let parts: [(&Pinned, &'static Bundle, &str, &str, &str); 2] = [
-        (&RUNTIME, &RUNTIME_BUNDLE, "lib", "engine", "runtime.tar.bz2"),
-        (&MODEL, &MODEL_BUNDLE, "model", "model", "model.tar.bz2"),
-    ];
-    for (asset, bundle, sub, stage, archive_name) in parts {
+    let parts: [(&Pinned, &'static Bundle, &str, &str); 2] = [(&VOICE.asset, &VOICE.bundle, VOICE.dir, "engine"), (&MODEL, &MODEL_BUNDLE, "model", "model")];
+    for (asset, bundle, sub, stage) in parts {
         let target = dir.join(sub);
         if bundle.is_installed(&target) {
             continue;
         }
         // Make sure no loaded engine holds files we are about to replace.
         *lock_engine(&app.state::<TtsState>().engine) = None;
-        let archive = dir.join(archive_name);
+        let archive = dir.join(format!("{sub}{}", install::ARCHIVE_SUFFIX));
         let result = async {
             let app2 = app.clone();
             net::download_pinned(&http.client, asset, &archive, move |downloaded, total| {
@@ -236,7 +225,7 @@ pub async fn tts_delete(app: AppHandle, busy: State<'_, Busy>) -> Result<(), Str
         let mut engine = lock_engine(&state.engine);
         *engine = None; // unloads sherpa-onnx and onnxruntime
         // Invalidate the install first, so a partial delete is never mistaken for an install.
-        for sub in ["lib", "model"] {
+        for sub in [VOICE.dir, "model"] {
             let _ = install::remove_file_if_exists(&dir.join(sub).join(install::MARKER));
         }
         let _ = install::remove_dir_if_exists(&cache);
@@ -292,10 +281,10 @@ pub async fn tts_speak(app: AppHandle, text: String, lang: String, voice: i32, s
             if !installed(&dir) {
                 return Err("Voice engine not installed".into());
             }
-            let lib = dir.join("lib");
-            // Re-check the DLLs we are about to load into the process.
-            RUNTIME_BUNDLE.verify(&lib, install::is_code)?;
-            *guard = Some(Engine::load(&lib, &dir.join("model"))?);
+            let lib = dir.join(VOICE.dir);
+            // Re-check the libraries we are about to load into the process.
+            VOICE.bundle.verify(&lib, install::is_code)?;
+            *guard = Some(load_engine(&lib, &dir.join("model"))?);
         }
         let engine = guard.as_ref().expect("engine loaded above");
         // A panic here (not in the C++ code, which cannot unwind into Rust) must not leave a
@@ -462,13 +451,10 @@ mod tests {
     }
     #[test]
     fn pinned_sizes_match_bundles() {
-        for b in [&RUNTIME_BUNDLE, &MODEL_BUNDLE] {
-            for f in b.files {
-                assert_eq!(f.sha256.len(), 64, "{}", f.name);
-                assert!(install::valid_windows_name(f.name));
-            }
+        for f in MODEL_BUNDLE.files {
+            assert_eq!(f.sha256.len(), 64, "{}", f.name);
+            assert!(install::valid_windows_name(f.name));
         }
-        assert_eq!(RUNTIME.sha256.len(), 64);
         assert_eq!(MODEL.sha256.len(), 64);
     }
 
@@ -482,13 +468,13 @@ mod tests {
         let out = std::env::temp_dir().join("lj-tts-e2e");
         let _ = std::fs::remove_dir_all(&out);
         std::fs::create_dir_all(&out).unwrap();
-        assert_eq!(install::sha256_file(Path::new(&rt)).unwrap(), RUNTIME.sha256);
+        assert_eq!(install::sha256_file(Path::new(&rt)).unwrap(), VOICE.asset.sha256);
         assert_eq!(install::sha256_file(Path::new(&md)).unwrap(), MODEL.sha256);
-        install::install_archive(ArchiveKind::TarBz2, Path::new(&rt), &out.join("lib"), &RUNTIME_BUNDLE).unwrap();
+        install::install_archive(ArchiveKind::TarBz2, Path::new(&rt), &out.join("lib"), &VOICE.bundle).unwrap();
         install::install_archive(ArchiveKind::TarBz2, Path::new(&md), &out.join("model"), &MODEL_BUNDLE).unwrap();
         assert!(installed(&out));
-        RUNTIME_BUNDLE.verify(&out.join("lib"), install::is_code).unwrap();
-        let e = Engine::load(&out.join("lib"), &out.join("model")).unwrap();
+        VOICE.bundle.verify(&out.join("lib"), install::is_code).unwrap();
+        let e = load_engine(&out.join("lib"), &out.join("model")).unwrap();
         for (lang, sid, text) in [("ja", 0, "おはようございます"), ("ko", 9, "감사합니다")] {
             let a = e.generate(text, lang, sid, 1.0).unwrap();
             assert!(a.samples.len() > a.sample_rate as usize / 2, "{lang} audio too short");

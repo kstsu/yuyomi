@@ -21,6 +21,7 @@ import { LanguageSwitch } from './components/LanguageSwitch';
 import { useDesktopBridge } from './desktop/useDesktopBridge';
 import { useTauriEvent } from './desktop/useTauriEvent';
 import { useTheme } from './lib/useTheme';
+import { COMMAND_KEY, OS, onlyCommandKey } from './lib/platform';
 import { useMilestoneRecorder } from './features/activity/useMilestones';
 import { useFindShortcut } from './features/search/useFindShortcut';
 import { SearchHost } from './features/search/SearchHost';
@@ -143,7 +144,7 @@ function Loaded({ onSearch, searchFailed, onDismissSearchFailed }: { onSearch: (
         <Menu sections={sections} active={section} page={page} langId={lang.id} labels={state.settings.menuLabels}
           onOpen={openAndFocusPage} />
         <span className="topbar-title" aria-hidden="true">{title}</span>
-        <button type="button" className="bar-btn icon" aria-label="Search" aria-keyshortcuts="Control+F" title="Search (Ctrl+F)" onClick={onSearch}><MagnifyingGlass /></button>
+        <button type="button" className="bar-btn icon" aria-label="Search" aria-keyshortcuts={OS === 'mac' ? 'Meta+F' : 'Control+F'} title={`Search (${COMMAND_KEY}+F)`} onClick={onSearch}><MagnifyingGlass /></button>
       </div>
       <main id="content" className="content" key={lang.id} ref={main} tabIndex={-1} aria-label={title}>
         <div className="content-inner">
@@ -193,7 +194,7 @@ function useGoalSound() {
 function useSectionShortcuts(sections: MenuSection[], pick: (s: MenuSection) => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) return;
+      if (!onlyCommandKey(e) || e.repeat) return;
       const n = Number(e.key);
       if (!Number.isInteger(n) || n < 1 || n > SHORTCUT_SECTIONS.length) return;
       const s = sections.find((x) => x.id === SHORTCUT_SECTIONS[n - 1]);

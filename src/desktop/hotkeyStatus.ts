@@ -1,5 +1,5 @@
 /**
- * Which global hotkeys Windows refused, as the native side last reported (see desktop_configure). Settings shows
+ * Which global hotkeys the system refused, as the native side last reported (see desktop_configure). Settings shows
  * these next to the hotkey fields; the bridge in the main window keeps them current.
  */
 import { useSyncExternalStore } from 'react';

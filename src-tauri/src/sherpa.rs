@@ -84,12 +84,12 @@ unsafe fn sym<T: Copy>(lib: &Library, name: &[u8]) -> Result<T, String> {
 }
 
 impl Engine {
-    /// `lib_dir` contains sherpa-onnx-c-api.dll + onnxruntime.dll, `model_dir` the Supertonic files.
-    pub fn load(lib_dir: &Path, model_dir: &Path) -> Result<Engine, String> {
+    /// `onnxruntime` and `sherpa_onnx` are the library files (see engines.rs), `model_dir` the Supertonic files.
+    pub fn load(onnxruntime: &Path, sherpa_onnx: &Path, model_dir: &Path) -> Result<Engine, String> {
         unsafe {
-            // Load onnxruntime first so the C API DLL finds it regardless of the search path.
-            let ort = Library::new(lib_dir.join("onnxruntime.dll")).map_err(|e| format!("onnxruntime: {e}"))?;
-            let sherpa = Library::new(lib_dir.join("sherpa-onnx-c-api.dll")).map_err(|e| format!("sherpa-onnx: {e}"))?;
+            // Load onnxruntime first so the C API library finds it regardless of the search path.
+            let ort = Library::new(onnxruntime).map_err(|e| format!("onnxruntime: {e}"))?;
+            let sherpa = Library::new(sherpa_onnx).map_err(|e| format!("sherpa-onnx: {e}"))?;
             // The structs above are hand-copied from this exact version's c-api.h; refuse any other.
             let version: VersionFn = sym(&sherpa, b"SherpaOnnxGetVersionStr\0")?;
             let found = std::ffi::CStr::from_ptr(version()).to_string_lossy().into_owned();

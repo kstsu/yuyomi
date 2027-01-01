@@ -5,11 +5,18 @@ import { isTauri } from '../../lib/env';
 import { TIME_RE } from '../../lib/defaults';
 import { DEFAULT_LOOKUP_HOTKEY, DEFAULT_QUICK_HOTKEY } from '../../lib/hotkeys';
 import { useHotkeyReport } from '../../desktop/hotkeyStatus';
+import { OS, type Os } from '../../lib/platform';
 import { HotkeyInput } from '../../components/HotkeyInput';
 import { NumberInput } from '../../components/NumberInput';
 import { WarningCircle } from '../../components/icons';
 
-/** Settings > Desktop: global hotkeys (quick review, look up), gentle nudges and starting with Windows. */
+const HOW_LOOK_UP_WORKS: Record<Os, string> = {
+  windows: 'Select a Japanese or Korean word in any app and press the hotkey to see its reading and meaning. yuyomi copies the selection, reads it, then puts back the text that was on your clipboard.',
+  mac: 'Copy a Japanese or Korean word in any app with ⌘C, then press the hotkey to see its reading and meaning.',
+  linux: 'Select a Japanese or Korean word in any app and press the hotkey to see its reading and meaning. Your clipboard stays as it is.',
+};
+
+/** Settings > Desktop: global hotkeys (quick review, look up), gentle nudges and starting at sign-in. */
 export function DesktopSettings() {
   const { state, update } = useApp();
   const s = state.settings;
@@ -40,8 +47,7 @@ export function DesktopSettings() {
 
       <h3>Look up selected text</h3>
       <p className="field-help desc">
-        Select a Japanese or Korean word in any app and press the hotkey to see its reading and meaning. yuyomi copies the
-        selection, reads it, then puts back the text that was on your clipboard. It is never saved.
+        {HOW_LOOK_UP_WORKS[OS]} It is never saved.
       </p>
       <label className="check"><input type="checkbox" checked={s.lookupEnabled} disabled={!desktop} onChange={(e) => set({ lookupEnabled: e.target.checked })} /> Look up the selection with a hotkey</label>
       <HotkeyInput
@@ -76,14 +82,14 @@ export function DesktopSettings() {
       </div>
       <p className="field-help desc" id="h-quiet">No nudges in quiet hours. The same time twice means no quiet hours. The daily reminder waits until a nudge is at least this long ago.</p>
 
-      <h3>Start with Windows</h3>
+      <h3>Start at sign-in</h3>
       <AutostartToggle disabled={!desktop} />
     </div>
   );
 }
 
 /**
- * Windows itself remembers this (a Startup apps entry), so it is read from there instead of from saved settings:
+ * The system itself remembers this (on Windows a Startup apps entry), so it is read from there instead of from saved settings:
  * it belongs to this computer, not to the progress you export.
  */
 function AutostartToggle({ disabled }: { disabled: boolean }) {
@@ -108,7 +114,7 @@ function AutostartToggle({ disabled }: { disabled: boolean }) {
       const { invoke } = await import('@tauri-apps/api/core');
       setEnabled((await invoke<boolean>('autostart_set', { enabled: on })) === true);
     } catch (e) {
-      setError(typeof e === 'string' ? e : 'Windows did not accept the change. Try again.');
+      setError(typeof e === 'string' ? e : 'Your system did not accept the change. Try again.');
     } finally {
       setBusy(false);
     }
@@ -118,7 +124,7 @@ function AutostartToggle({ disabled }: { disabled: boolean }) {
     <>
       <label className="check">
         <input type="checkbox" checked={enabled === true} disabled={disabled || busy || enabled === null} onChange={(e) => void toggle(e.target.checked)} aria-describedby="h-autostart" />
-        Start yuyomi when I sign in to Windows
+        Start yuyomi when I sign in
       </label>
       <p className="field-help desc" id="h-autostart">It starts quietly in the system tray, so hotkeys, nudges and the reminder are ready.</p>
       {error && <p className="field-error" role="alert"><WarningCircle />{error}</p>}

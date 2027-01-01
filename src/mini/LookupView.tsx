@@ -3,6 +3,7 @@ import type { Kanji, LangId, Vocab } from '../lib/types';
 import { waitForSettings, type Requester } from '../lib/miniProtocol';
 import { MotionButton, Reveal } from '../components/motion';
 import { Check, Plus, SpeakerHigh, WarningCircle } from '../components/icons';
+import { OS } from '../lib/platform';
 import { buildDictionary, lookUp, type Entry } from './lookup';
 import { configureSpeech, say } from './speech';
 import type { MiniMode, Notice, Problem } from './native';
@@ -19,12 +20,14 @@ const PROBLEM_TEXT: Record<Problem, string> = {
   'empty-clipboard': 'The clipboard has no text. Copy a Japanese or Korean word and try again.',
   'clipboard-busy': 'Another app is using the clipboard right now. Try again in a moment.',
   'clipboard-kept': 'Your clipboard holds something yuyomi cannot put back (like a large file or picture), so it did not copy the selection. Copy the word yourself and use Look up clipboard in the tray menu.',
-  'terminal': 'yuyomi does not press Ctrl+C in a terminal, because that can stop the running program. Copy the word first, then press the hotkey again.',
+  'terminal': OS === 'mac'
+    ? 'There is no copied text. Copy a word with ⌘C first, then press the hotkey.'
+    : 'yuyomi does not press Ctrl+C in a terminal, because that can stop the running program. Copy the word first, then press the hotkey again.',
   'unsupported': 'Look up is not available on this system.',
 };
 
 const NOTICE_TEXT: Record<Notice, string> = {
-  'from-terminal': 'In a terminal yuyomi does not press Ctrl+C, so this is what you copied last.',
+  'from-terminal': OS === 'mac' ? 'This is what you copied last.' : 'In a terminal yuyomi does not press Ctrl+C, so this is what you copied last.',
   'clipboard-not-restored': 'Your clipboard could not be put back. It now holds the selected text.',
 };
 

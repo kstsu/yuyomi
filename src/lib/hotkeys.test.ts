@@ -59,4 +59,5 @@ describe('hotkeyFromEvent', () => {
 
 it('splits a hotkey into keys for display', () => {
   expect(hotkeyParts('Ctrl+Alt+K')).toEqual(['Ctrl', 'Alt', 'K']);
+  expect(hotkeyParts('Alt+Win+K', 'mac')).toEqual(['Alt', 'Cmd', 'K']);
 });

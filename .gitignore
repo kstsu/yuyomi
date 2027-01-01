@@ -10,5 +10,7 @@ coverage/
 .vscode/*
 !.vscode/extensions.json
 .idea/
+# Built by scripts/build-whisper-macos.sh
+src-tauri/binaries/
 # Download cache of the data scripts (scripts/net.mjs)
 .cache/

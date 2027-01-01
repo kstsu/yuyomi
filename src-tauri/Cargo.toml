@@ -42,6 +42,16 @@ tempfile = "3"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 crc32fast = "1"
 
+# Look-up reads the clipboard (and on Linux the selection) with arboard. chrono gives the local time for reminders;
+# it is already in the tree.
+[target.'cfg(not(windows))'.dependencies]
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+# Turns on the microphone in the webview; the same version Tauri uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3.1"
+
 # Win32 calls for the desktop features (clipboard + simulated copy for look-up, the foreground window's
 # class so look-up never sends Ctrl+C to a terminal, idle time and the "busy/presentation" state for study
 # nudges). windows-sys 0.61 is already in the tree through Tauri,
