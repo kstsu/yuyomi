@@ -9,7 +9,6 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-start-dragging",
-    "store:default",
     "notification:default",
     {
       "identifier": "opener:allow-open-url",
@@ -30,6 +29,9 @@
     "allow-decks-read",
     "allow-decks-write",
     "allow-decks-set-aside",
+    "allow-progress-read",
+    "allow-progress-write",
+    "allow-progress-copy-unreadable",
     "allow-desktop-configure",
     "allow-desktop-status",
     "allow-hotkeys-pause",

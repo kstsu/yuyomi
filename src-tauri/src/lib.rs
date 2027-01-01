@@ -7,6 +7,8 @@ mod desktop;
 mod export;
 mod install;
 mod net;
+mod progress_store;
+mod safe_file;
 mod sherpa;
 mod tts;
 mod whisper;
@@ -125,7 +127,6 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_autostart::Builder::new().arg(MINIMIZED_ARG).build())
-        .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -136,6 +137,7 @@ pub fn run() {
         .manage(Quitting::default())
         .manage(desktop::Desktop::default())
         .manage(deck_store::DeckFiles::default())
+        .manage(progress_store::ProgressFiles::default())
         .manage(desktop::mini::MiniTiming::default())
         .invoke_handler(tauri::generate_handler![
             whisper::whisper_status,
@@ -153,6 +155,9 @@ pub fn run() {
             deck_store::decks_read,
             deck_store::decks_write,
             deck_store::decks_set_aside,
+            progress_store::progress_read,
+            progress_store::progress_write,
+            progress_store::progress_copy_unreadable,
             desktop::desktop_configure,
             desktop::desktop_status,
             desktop::hotkeys_pause,

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-progress-read"
+description = "Enables the progress_read command without any pre-configured scope."
+commands.allow = ["progress_read"]
+
+[[permission]]
+identifier = "deny-progress-read"
+description = "Denies the progress_read command without any pre-configured scope."
+commands.deny = ["progress_read"]

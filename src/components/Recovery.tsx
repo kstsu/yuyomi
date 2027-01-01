@@ -4,7 +4,7 @@ import { MotionButton } from './motion';
 
 /**
  * Shown instead of the app when saved progress could not be loaded. Saving is blocked while this is visible,
- * so nothing the user does can overwrite the old data. The unreadable data was already copied to a backup key.
+ * so nothing the user does can overwrite the old data. The unreadable data was already copied.
  */
 export function Recovery() {
   const { loadProblem, retryLoad, startFresh, restoreBackup } = useApp();
@@ -18,8 +18,8 @@ export function Recovery() {
           <h1 id="rec-title">Your saved progress could not be loaded</h1>
           <p>{loadProblem.message}</p>
           <p>
-            Nothing has been overwritten. {loadProblem.backupKey
-              ? <>A copy of the unreadable data was kept under <code>{loadProblem.backupKey}</code>.</>
+            Nothing has been overwritten. {loadProblem.copyName
+              ? <>A copy of the unreadable data was kept as <code>{loadProblem.copyName}</code>.</>
               : <>The app could not make a copy, so the original data was left untouched.</>}
             {' '}Saving is paused until you choose an option below.
           </p>

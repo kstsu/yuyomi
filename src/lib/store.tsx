@@ -20,7 +20,7 @@ export interface PronTarget { text: string; reading: string; meaning?: string; a
 export interface NavParams { target?: PronTarget; lessonId?: string; vocabId?: string; kanji?: string }
 
 /** Set when saved progress could not be loaded; saving stays blocked until the user decides. */
-export interface LoadProblem { message: string; backupKey: string | null; hasBackup: boolean }
+export interface LoadProblem { message: string; copyName: string | null; hasBackup: boolean }
 
 interface Ctx {
   state: AppState;
@@ -71,7 +71,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSaveBlocked(false);
       } else {
         // Keep saving blocked: the next change must not overwrite the data we failed to read.
-        setLoadProblem({ message: r.message, backupKey: r.backupKey, hasBackup: !!(await loadBackup()) });
+        setLoadProblem({ message: r.message, copyName: r.copyName, hasBackup: !!(await loadBackup()) });
       }
       setReady(true);
     });

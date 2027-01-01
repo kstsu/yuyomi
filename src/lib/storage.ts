@@ -7,76 +7,100 @@ const BACKUP_KEY = `${LEGACY_STATE_KEY}.backup`;
 const DEBOUNCE_MS = 400;
 
 /**
- * Persistence: in the desktop app we use tauri-plugin-store (a JSON file in the
- * app data dir); in a plain browser (dev/preview) we fall back to localStorage.
+ * Persistence: in the desktop app, Rust commands read and write `progress.json` in the app data folder
+ * (src-tauri/src/progress_store.rs); in a plain browser (dev/preview) we fall back to localStorage.
  *
  * Safety rules:
- *  - A failed or corrupt load never lets the next save overwrite the old data: the raw value is copied to
- *    `<key>.corrupt-<timestamp>` and saving stays blocked until the user chooses (see store.tsx).
- *  - One rolling backup of the last good state is kept under `<key>.backup`.
+ *  - A save replaces the file in one step, so a crash leaves the old progress or the new one, never half of it.
+ *  - A failed or damaged load never lets the next save overwrite the old data: the unreadable data is copied and
+ *    saving stays blocked until the user chooses (see store.tsx).
+ *  - The last good state is kept in its own file, so damage to one file leaves the other.
  *  - The latest state is kept in memory, writes are serialized on one promise chain, and pending
  *    changes are flushed when the page is hidden, the window is closing, or the app quits from the tray.
  */
 
-type StoreHandle = { get: <T>(k: string) => Promise<T | undefined>; set: (k: string, v: unknown) => Promise<void>; save: () => Promise<void> };
-let storePromise: Promise<StoreHandle> | null = null;
-function getStore(): Promise<StoreHandle> {
-  storePromise ??= import('@tauri-apps/plugin-store')
-    .then(({ load }) => load('progress.json', { autoSave: false, defaults: {} }) as Promise<StoreHandle>)
-    .catch((e) => { storePromise = null; throw e; });
-  return storePromise;
+/** Other entries found in progress.json, written back with every save so nothing in the file gets lost. */
+let otherEntries: Record<string, unknown> = {};
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+async function invoke<T>(cmd: string, args?: Record<string, unknown> | Uint8Array, headers?: Record<string, string>): Promise<T> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<T>(cmd, args, headers && { headers });
 }
 
-async function readRaw(key: string): Promise<unknown> {
-  if (isTauri()) return (await getStore()).get(key);
-  return localStorage.getItem(key);
+/** The entries of a progress file. Throws a SyntaxError when the file is damaged. */
+async function readEntries(backup: boolean): Promise<Record<string, unknown>> {
+  const entries: unknown = JSON.parse(new TextDecoder().decode(await invoke<ArrayBuffer>('progress_read', { backup })));
+  if (!isRecord(entries)) throw new SyntaxError('not a JSON object');
+  return entries;
 }
 
-async function writeRaw(key: string, value: unknown): Promise<void> {
-  if (isTauri()) {
-    const store = await getStore();
-    await store.set(key, value);
-    await store.save();
-  } else {
-    localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
-  }
+async function readState(): Promise<unknown> {
+  if (!isTauri()) return JSON.parse(localStorage.getItem(LEGACY_STATE_KEY) ?? 'null');
+  otherEntries = {};
+  // Versions before the separate backup file kept the backup in here; the next save drops it.
+  const { [LEGACY_STATE_KEY]: state, [BACKUP_KEY]: _oldBackup, ...rest } = await readEntries(false);
+  otherEntries = rest;
+  return state;
 }
 
-/** Raw values are JSON text in localStorage and objects in the Tauri store. */
-function parseRaw(raw: unknown): unknown {
-  if (typeof raw === 'string') return JSON.parse(raw);
-  return raw;
+async function readBackup(): Promise<unknown> {
+  if (!isTauri()) return JSON.parse(localStorage.getItem(BACKUP_KEY) ?? 'null');
+  const state = (await readEntries(true))[LEGACY_STATE_KEY];
+  return state ?? (await readEntries(false))[BACKUP_KEY];
+}
+
+async function writeState(state: unknown, backup = false): Promise<void> {
+  if (!isTauri()) { localStorage.setItem(backup ? BACKUP_KEY : LEGACY_STATE_KEY, JSON.stringify(state)); return; }
+  const json = JSON.stringify(backup ? { [LEGACY_STATE_KEY]: state } : { ...otherEntries, [LEGACY_STATE_KEY]: state });
+  await invoke('progress_write', new TextEncoder().encode(json), backup ? { 'x-backup': '1' } : {});
+}
+
+/** Copies the unreadable data and returns the copy's name. */
+async function copyUnreadable(): Promise<string> {
+  if (isTauri()) return invoke<string>('progress_copy_unreadable');
+  const name = `${LEGACY_STATE_KEY}.unreadable`;
+  localStorage.setItem(name, localStorage.getItem(LEGACY_STATE_KEY) ?? '');
+  return name;
 }
 
 export type LoadResult =
   | { ok: true; state: AppState }
-  | { ok: false; message: string; backupKey: string | null };
+  | { ok: false; message: string; copyName: string | null };
 
 export async function loadState(): Promise<LoadResult> {
   let raw: unknown;
   try {
-    raw = await readRaw(LEGACY_STATE_KEY);
+    raw = await readState();
   } catch (e) {
-    // Could not even read the storage: nothing to back up, but still block saving.
-    return { ok: false, message: `Could not read saved progress: ${errMsg(e)}`, backupKey: null };
+    if (e instanceof SyntaxError) return unreadable('The progress file is damaged.');
+    // Could not even read the storage: nothing to copy, but still block saving.
+    return { ok: false, message: `Could not read saved progress: ${errMsg(e)}`, copyName: null };
   }
   try {
-    const state = normalizeState(raw === null || raw === undefined ? null : parseRaw(raw));
-    if (raw !== null && raw !== undefined) await writeRaw(BACKUP_KEY, raw).catch((e) => console.error('Backup failed', e));
+    const state = normalizeState(raw);
+    if (raw !== null && raw !== undefined) await writeState(raw, true).catch((e) => console.error('Backup failed', e));
     return { ok: true, state };
   } catch (e) {
-    const backupKey = `${LEGACY_STATE_KEY}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-    let saved: string | null = backupKey;
-    try { await writeRaw(backupKey, raw); } catch (be) { console.error('Could not back up corrupt save', be); saved = null; }
-    return { ok: false, message: errMsg(e), backupKey: saved };
+    return unreadable(errMsg(e));
+  }
+}
+
+async function unreadable(message: string): Promise<LoadResult> {
+  try {
+    return { ok: false, message, copyName: await copyUnreadable() };
+  } catch (e) {
+    console.error('Could not copy the unreadable progress', e);
+    return { ok: false, message, copyName: null };
   }
 }
 
 /** The last good state (the one that was loaded at the previous launch), if any. */
 export async function loadBackup(): Promise<AppState | null> {
   try {
-    const raw = await readRaw(BACKUP_KEY);
-    return raw === null || raw === undefined ? null : normalizeState(parseRaw(raw));
+    const raw = await readBackup();
+    return raw === null || raw === undefined ? null : normalizeState(raw);
   } catch {
     return null;
   }
@@ -114,7 +138,7 @@ export function flushState(): Promise<void> {
   if (blocked || !dirty || !latest) return chain;
   const snapshot = latest;
   dirty = false;
-  chain = chain.then(() => writeRaw(LEGACY_STATE_KEY, snapshot)).catch((e) => {
+  chain = chain.then(() => writeState(snapshot)).catch((e) => {
     dirty = true; // keep it pending so the next flush retries
     console.error('Failed to save progress', e);
   });
