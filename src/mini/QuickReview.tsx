@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { MainNotReady, rateCard, waitForMain, type Grade, type HelloData, type MiniCard, type Requester } from '../lib/miniProtocol';
 import { playSound, setSoundConfig } from '../lib/sounds';
 import { MotionButton, Reveal } from '../components/motion';
@@ -84,7 +84,7 @@ export function QuickReview({ connect }: { connect: () => Promise<Requester> }) 
   }, [view]);
 
   // Space or Enter shows the answer (unless a control has focus), 1 to 4 rate it (Esc is handled by the window).
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
       // e.key as well as e.code: keys sent by other software (macro tools, remote desktop) can arrive without a code.
