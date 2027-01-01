@@ -15,7 +15,7 @@ export const PRON_CLOSE_FROM = 50;
 
 /**
  * Where the offline speech check stands: web (a browser, no desktop features), checking, failed (its status could
- * not be read), unsupported (not Windows x64), missing (not downloaded yet), ready.
+ * not be read), unsupported (no speech engine for this processor), missing (not downloaded yet), ready.
  */
 export type EngineState = 'web' | 'checking' | 'failed' | 'unsupported' | 'missing' | 'ready';
 

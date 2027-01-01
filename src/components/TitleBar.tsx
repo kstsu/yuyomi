@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CopySimple, Minus, Square, X } from './icons';
 import { Cat } from './Cat';
 import { isTauri } from '../lib/env';
+import { OS } from '../lib/platform';
 
 type Win = Awaited<ReturnType<typeof loadWindow>>;
 const loadWindow = () => import('@tauri-apps/api/window').then((m) => m.getCurrentWindow());
@@ -13,6 +14,17 @@ function withWindow(fn: (w: Win) => Promise<unknown>) {
 }
 
 export function TitleBar({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className={`titlebar ${OS === 'mac' ? 'mac' : ''}`} data-tauri-drag-region>
+      <span className="titlebar-title" data-tauri-drag-region><Cat />{title}</span>
+      {children}
+      {OS !== 'mac' && <WindowButtons />}
+    </header>
+  );
+}
+
+/** A Mac draws its own buttons, on the left. */
+function WindowButtons() {
   const [maximized, setMaximized] = useState(false);
   useEffect(() => {
     if (!isTauri()) return;
@@ -28,15 +40,11 @@ export function TitleBar({ title, children }: { title: string; children?: ReactN
   }, []);
 
   return (
-    <header className="titlebar" data-tauri-drag-region>
-      <span className="titlebar-title" data-tauri-drag-region><Cat />{title}</span>
-      {children}
-      <div className="titlebar-controls">
-        <button type="button" className="tb-btn" aria-label="Minimize" title="Minimize" onClick={() => withWindow((w) => w.minimize())}><Minus /></button>
-        <button type="button" className="tb-btn" aria-label={maximized ? 'Restore' : 'Maximize'} title={maximized ? 'Restore' : 'Maximize'}
-          onClick={() => withWindow((w) => w.toggleMaximize())}>{maximized ? <CopySimple /> : <Square />}</button>
-        <button type="button" className="tb-btn close" aria-label="Close" title="Close" onClick={() => withWindow((w) => w.close())}><X /></button>
-      </div>
-    </header>
+    <div className="titlebar-controls">
+      <button type="button" className="tb-btn" aria-label="Minimize" title="Minimize" onClick={() => withWindow((w) => w.minimize())}><Minus /></button>
+      <button type="button" className="tb-btn" aria-label={maximized ? 'Restore' : 'Maximize'} title={maximized ? 'Restore' : 'Maximize'}
+        onClick={() => withWindow((w) => w.toggleMaximize())}>{maximized ? <CopySimple /> : <Square />}</button>
+      <button type="button" className="tb-btn close" aria-label="Close" title="Close" onClick={() => withWindow((w) => w.close())}><X /></button>
+    </div>
   );
 }

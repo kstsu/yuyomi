@@ -8,6 +8,7 @@ use serde::Serialize;
 /// Longest query kept, in characters. A word or short phrase is what look-up is for.
 pub const MAX_CHARS: usize = 64;
 /// How much raw text is examined at most (UTF-16 units read from the clipboard).
+#[cfg(windows)]
 pub const MAX_READ_UNITS: usize = 2048;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

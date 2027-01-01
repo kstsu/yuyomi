@@ -17,7 +17,7 @@ describe('speech engine state', () => {
     expect(engineState(true, status({ model: false }))).toBe('missing');
     expect(engineState(true, status({ binary: false }))).toBe('missing');
   });
-  it('is unsupported off Windows x64', () => {
+  it('is unsupported where there is no speech engine', () => {
     expect(engineState(true, status({ supported: false }))).toBe('unsupported');
   });
 });

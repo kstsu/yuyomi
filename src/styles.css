@@ -64,6 +64,7 @@ div.prose { margin-inline: auto; }
 .window:has(.split)::before { transform: scaleX(1); }
 .window:has(.split.wide-main)::before { transform: scaleX(0.8); }
 .titlebar { position: relative; z-index: calc(var(--z-menu) + 1); display: flex; align-items: center; height: var(--titlebar-h); padding-left: var(--space-5); user-select: none; -webkit-user-select: none; }
+.titlebar.mac { padding-left: 84px; } /* room for the system's window buttons */
 .titlebar-title { flex: 1; align-self: stretch; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: 600; letter-spacing: -0.03em; }
 .titlebar-title .cat { width: 24px; height: 24px; pointer-events: none; }
 .titlebar-controls { display: flex; align-self: stretch; }

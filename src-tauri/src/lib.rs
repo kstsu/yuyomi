@@ -4,6 +4,7 @@ mod anki;
 mod cache;
 mod deck_store;
 mod desktop;
+mod engines;
 mod export;
 mod install;
 mod net;
@@ -22,7 +23,81 @@ use tauri::{
 };
 use tauri_plugin_notification::NotificationExt;
 
-/// Passed by the "start with Windows" entry: start hidden in the tray.
+/// The Mac menu bar. Tauri's own Quit exits at once, so this one saves first. The Edit items make Cmd+C, Cmd+V and
+/// the others work in text fields.
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    use tauri::menu::Submenu;
+    let quit = MenuItem::with_id(app, "quit", "Quit yuyomi", true, Some("Cmd+Q"))?;
+    let line = PredefinedMenuItem::separator(app)?;
+    let main = Submenu::with_items(
+        app,
+        "yuyomi",
+        true,
+        &[
+            &PredefinedMenuItem::about(app, None, None)?,
+            &line,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::show_all(app, None)?,
+            &line,
+            &quit,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &line,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+    let window = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::maximize(app, None)?,
+            &PredefinedMenuItem::fullscreen(app, None)?,
+            &line,
+            &PredefinedMenuItem::close_window(app, None)?,
+        ],
+    )?;
+    Menu::with_items(app, &[&main, &edit, &window])
+}
+
+/// WebKitGTK keeps the microphone off unless the app turns it on, and asks the app about every use. The page is
+/// yuyomi's own, and it only records while the user practises speaking.
+#[cfg(target_os = "linux")]
+fn allow_microphone(app: &App) {
+    use webkit2gtk::{glib::prelude::Cast, PermissionRequestExt, SettingsExt, UserMediaPermissionRequest, UserMediaPermissionRequestExt, WebViewExt};
+    let Some(window) = app.get_webview_window("main") else { return };
+    let result = window.with_webview(|webview| {
+        let view = webview.inner();
+        if let Some(settings) = WebViewExt::settings(&view) {
+            settings.set_enable_media_stream(true);
+        }
+        view.connect_permission_request(|_, request| {
+            let microphone = request.downcast_ref::<UserMediaPermissionRequest>().is_some_and(|r| r.is_for_audio_device() && !r.is_for_video_device());
+            if microphone {
+                request.allow();
+            }
+            microphone
+        });
+    });
+    if let Err(e) = result {
+        eprintln!("the microphone could not be turned on: {e}");
+    }
+}
+
+/// Passed by the "start when I sign in" entry: start hidden in the tray.
 const MINIMIZED_ARG: &str = "--minimized";
 
 /// Set once the tray icon exists; closing the window only hides it to the tray in that case.
@@ -113,7 +188,14 @@ fn build_tray(app: &App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let http = net::Http::new().expect("failed to initialise the HTTP client");
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        if event.id.as_ref() == "quit" {
+            request_quit(app);
+        }
+    });
+    builder
         // Must be registered first: a second launch just focuses the running window. A second launch from the
         // sign-in entry (--minimized) leaves it where it is.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
@@ -181,6 +263,8 @@ pub fn run() {
                     let _ = tauri::async_runtime::spawn_blocking(move || install::cleanup_stale(&data)).await;
                 });
             }
+            #[cfg(target_os = "linux")]
+            allow_microphone(app);
             tts::spawn_idle_unloader(app.handle().clone());
             desktop::spawn_scheduler(app.handle().clone());
             let handle = app.handle().clone();
@@ -230,6 +314,13 @@ pub fn run() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while starting yuyomi")
+        .run(|_app, _event| {
+            // Clicking the Dock icon brings back a window that was closed to the menu bar.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = _event {
+                show_main(_app, None);
+            }
+        });
 }

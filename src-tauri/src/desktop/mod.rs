@@ -6,6 +6,7 @@
 //! opens the mini window and runs one coarse timer for notifications, so no JavaScript interval keeps the hidden
 //! renderer busy.
 
+#[cfg(any(windows, test))]
 mod capture;
 pub mod deinflect;
 pub mod hotkey;
@@ -321,7 +322,7 @@ fn apply_hotkeys(app: &AppHandle) -> HotkeyReport {
                 Ok(()) => (Some(t), None),
                 Err(e) => {
                     eprintln!("could not register a hotkey: {e}");
-                    (None, Some("Windows refused these keys; another app probably uses them. Pick other keys.".to_string()))
+                    (None, Some("These keys could not be used; another app probably has them. Pick other keys.".to_string()))
                 }
             },
         };

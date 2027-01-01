@@ -61,7 +61,7 @@ export function PronCheckPanel({ check, target, idleHint, recordingHint, resultA
             <MotionButton className="btn small" onClick={check.retryCheck}><ArrowClockwise />Try again</MotionButton>
           </div>
         ) : engine === 'unsupported' ? (
-          <div className="banner warn" role="status"><Info /><span className="banner-body">Checking your pronunciation is only available on Windows (x64).</span></div>
+          <div className="banner warn" role="status"><Info /><span className="banner-body">Checking your pronunciation is not available for this computer&apos;s processor yet.</span></div>
         ) : engine === 'missing' ? <WhisperSetup check={check} />
           : engine === 'ready' ? <RecordPanel check={check} target={target} idleHint={idleHint} recordingHint={recordingHint} /> : null}
       {engine !== 'failed' && <PronError error={check.error} />}

@@ -82,14 +82,16 @@ The trailer uses work by other people. The MIT license of this repository does n
 - [Tauri](https://tauri.app) (MIT/Apache-2.0), [React](https://react.dev) (MIT), [Vite](https://vite.dev) (MIT)
 - [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT): FSRS scheduling
 - [WanaKana](https://github.com/WaniKani/WanaKana) (MIT): kana conversion
-- [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and [OpenAI Whisper](https://github.com/openai/whisper) models (MIT). Both are downloaded at runtime and not bundled.
+- [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and [OpenAI Whisper](https://github.com/openai/whisper) models (MIT). Both are downloaded at runtime and not bundled, except that the Mac app contains whisper.cpp.
 - [Geist](https://vercel.com/font), Noto Sans JP and Noto Sans KR via [Fontsource](https://fontsource.org) (SIL Open Font License 1.1)
 - [Phosphor Icons](https://phosphoricons.com) (MIT): interface icons, including the window controls in the title bar
 - [Motion](https://motion.dev) (MIT): interface animation
 - [tauri-plugin-dialog](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/dialog) (MIT/Apache-2.0): the native Save dialog for the year poster
 - [tauri-plugin-global-shortcut](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/global-shortcut) (MIT/Apache-2.0): the quick review and look up hotkeys
-- [tauri-plugin-autostart](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/autostart) (MIT/Apache-2.0): Start with Windows
+- [tauri-plugin-autostart](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/autostart) (MIT/Apache-2.0): starting at sign-in
 - [windows-sys](https://github.com/microsoft/windows-rs) (MIT/Apache-2.0): clipboard, keyboard input, idle time and presentation state for look up and nudges
+- [arboard](https://github.com/1Password/arboard) (MIT/Apache-2.0) and [chrono](https://github.com/chronotope/chrono) (MIT/Apache-2.0): clipboard and local time on Mac and Linux
+- Microsoft Visual C++ runtime: downloaded with the speech engine on Windows, under [Microsoft's license terms](https://visualstudio.microsoft.com/license-terms/). Not bundled.
 - [rusqlite](https://github.com/rusqlite/rusqlite) (MIT) with the bundled [SQLite](https://sqlite.org) (public domain): reading Anki packages
 - [ruzstd](https://github.com/KillingSpark/zstd-rs) (MIT): unpacking newer Anki packages
 - [tempfile](https://github.com/Stebalien/tempfile) (MIT/Apache-2.0): the private temporary folder used while importing

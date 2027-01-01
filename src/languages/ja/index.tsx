@@ -8,6 +8,7 @@ import { normalizeKana, toMorae } from './normalize';
 import { JA_PATH } from './path';
 import { jaStats, jaTotals } from './progress';
 import { allKana } from './kana';
+import { voiceHelp } from '../../lib/platform';
 import { alignReading, readTranscript, wordReadingPairs, type ReadingPair } from './readings';
 
 // The trainers pull in the stroke-order data (about 200 kB of paths), so they load when first opened.
@@ -93,9 +94,7 @@ export const japanese: LanguageConfig = {
     };
   },
   kanji: KANJI,
-  voiceHelp:
-    'No Japanese voice found. On Windows 11: Settings → Time & language → Language & region → Add a language → 日本語 (Japanese). ' +
-    'In the optional features make sure "Text-to-speech" is checked, then restart the app.',
+  voiceHelp: voiceHelp('Japanese', '日本語 (Japanese)'),
   credits: (
     <ul>
       <li><b>KanjiVG</b> stroke-order data © Ulrich Apel and contributors, <ExternalLink href="https://kanjivg.tagaini.net">kanjivg.tagaini.net</ExternalLink>, licensed CC BY-SA 3.0.</li>

@@ -40,11 +40,11 @@ body:
     validations:
       required: true
   - type: input
-    id: windows-version
+    id: system-version
     attributes:
-      label: Windows version
-      description: Press Win + R, type "winver" and press Enter.
-      placeholder: "Windows 11 23H2"
+      label: System and version
+      description: "Windows: press Win + R, type winver and press Enter. Mac: Apple menu, About This Mac. Linux: the name and version of your distribution."
+      placeholder: "Windows 11 23H2, macOS 15, or Ubuntu 24.04"
     validations:
       required: true
   - type: dropdown

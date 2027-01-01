@@ -30,6 +30,7 @@ const ALLOWED_HOSTS: &[&str] = &[
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
     "huggingface.co",
+    "files.pythonhosted.org",
     "upload.wikimedia.org",
     "tatoeba.org",
     "audio.tatoeba.org",

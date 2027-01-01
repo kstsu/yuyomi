@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { hotkeyFromEvent, hotkeyLabel, hotkeyParts } from '../lib/hotkeys';
+import { hotkeyFromEvent, hotkeyLabel, hotkeyParts, SYSTEM_KEY } from '../lib/hotkeys';
+import { OS } from '../lib/platform';
 import { pauseHotkeys } from '../desktop/hotkeyStatus';
 import { ArrowCounterClockwise, WarningCircle } from './icons';
 import { MotionButton } from './motion';
@@ -10,7 +11,7 @@ interface Props {
   defaultValue: string;
   /** The other feature's hotkey, so both can't use the same keys. */
   taken: { hotkey: string; by: string } | null;
-  /** Set when Windows refused the saved keys (e.g. another app already uses them). */
+  /** Set when the system refused the saved keys (e.g. another app already uses them). */
   registrationError: string | null;
   disabled?: boolean;
   onChange: (hotkey: string) => void;
@@ -89,7 +90,7 @@ export function HotkeyInput({ label, value, defaultValue, taken, registrationErr
         )}
       </div>
       <span className="field-help" id={helpId} aria-live="polite">
-        {recording ? 'Hold Ctrl, Alt, Shift or Win and press a letter, number or F-key. Esc cancels.' : 'Works in any app while yuyomi runs.'}
+        {recording ? `Hold Ctrl, Alt, Shift or ${SYSTEM_KEY[OS]} and press a letter, number or F-key. Esc cancels.` : 'Works in any app while yuyomi runs.'}
       </span>
       {message && <p className="field-error" id={errId} role="alert"><WarningCircle />{message}</p>}
     </div>

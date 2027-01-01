@@ -1,6 +1,5 @@
 //! Operating-system pieces of the desktop features: the local clock, idle time, Windows' "busy" state, the
-//! clipboard and the simulated copy used by look-up. Windows only; other platforms get inert fallbacks so the crate
-//! still builds.
+//! clipboard and the simulated copy used by look-up. Mac and Linux need less: see `other` at the end.
 //!
 //! Privacy: clipboard contents are only touched when the user presses the look-up hotkey (or picks "Look up
 //! clipboard" in the tray). They are held in memory just long enough to put them back, and never logged.
@@ -18,7 +17,7 @@ pub struct LocalNow {
 pub struct Captured {
     /// Ok(None): nothing was selected (or the clipboard holds no text).
     pub text: Result<Option<String>, CaptureError>,
-    /// The focused window is a terminal: no keys were sent and `text` is the clipboard as it was.
+    /// The focused window is a terminal, or this is a Mac: no keys were sent and `text` is the clipboard as it was.
     pub from_terminal: bool,
     /// The copy replaced the user's clipboard and it could not be put back.
     pub restore_failed: bool,
@@ -35,9 +34,11 @@ impl Captured {
 pub enum CaptureError {
     /// Another app kept the clipboard open.
     Busy,
+    #[cfg_attr(not(windows), allow(dead_code))]
     ClipboardTooLarge,
+    #[cfg_attr(not(windows), allow(dead_code))]
     ClipboardUnrestorable,
-    /// Not on Windows.
+    /// The system gives no access to the clipboard.
     #[cfg_attr(windows, allow(dead_code))]
     Unsupported,
 }
@@ -416,6 +417,8 @@ mod win {
 #[cfg(not(windows))]
 mod other {
     use super::{CaptureError, Captured, LocalNow, Presence};
+    use arboard::Clipboard;
+    use chrono::{Local, Timelike};
 
     /// Never created: there is no simulated copy outside Windows.
     #[must_use = "call wait, or a late copy replaces the user's clipboard"]
@@ -428,30 +431,56 @@ mod other {
     }
 
     pub fn local_now() -> LocalNow {
-        // UTC fallback: days since the epoch to a civil date (Howard Hinnant's algorithm).
-        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
-        let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
-        let z = days + 719_468;
-        let era = z.div_euclid(146_097);
-        let doe = z - era * 146_097;
-        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        let mp = (5 * doy + 2) / 153;
-        let d = doy - (153 * mp + 2) / 5 + 1;
-        let m = if mp < 10 { mp + 3 } else { mp - 9 };
-        let y = yoe + era * 400 + i64::from(m <= 2);
-        LocalNow { day: format!("{y:04}-{m:02}-{d:02}"), minute_of_day: (rem / 60) as u32 }
+        let now = Local::now();
+        LocalNow { day: now.format("%Y-%m-%d").to_string(), minute_of_day: now.hour() * 60 + now.minute() }
     }
+
+    /// Seconds since the last key press or pointer move.
+    #[cfg(target_os = "macos")]
+    pub fn idle_secs() -> u64 {
+        #[link(name = "CoreGraphics", kind = "framework")]
+        extern "C" {
+            fn CGEventSourceSecondsSinceLastEventType(state: i32, event: u32) -> f64;
+        }
+        const COMBINED_SESSION: i32 = 0;
+        const ANY_INPUT: u32 = u32::MAX;
+        // SAFETY: takes plain numbers and only reads the system's idle time.
+        unsafe { CGEventSourceSecondsSinceLastEventType(COMBINED_SESSION, ANY_INPUT) }.max(0.0) as u64
+    }
+    /// Linux desktops have no common way to ask, so the user always counts as present.
+    #[cfg(not(target_os = "macos"))]
     pub fn idle_secs() -> u64 {
         0
     }
+    /// Do Not Disturb already holds notifications back on these systems.
     pub fn presence() -> Presence {
         Presence::Available
     }
+
+    fn read(get: impl FnOnce(&mut Clipboard) -> Result<String, arboard::Error>) -> Result<Option<String>, CaptureError> {
+        match Clipboard::new().and_then(|mut c| get(&mut c)) {
+            Ok(text) => Ok(Some(text).filter(|t| !t.trim().is_empty())),
+            Err(arboard::Error::ContentNotAvailable) => Ok(None),
+            Err(arboard::Error::ClipboardOccupied) => Err(CaptureError::Busy),
+            Err(e) => {
+                eprintln!("could not read the clipboard: {e}");
+                Err(CaptureError::Unsupported)
+            }
+        }
+    }
+
+    /// A Mac app may only press keys for the user after a system permission, so look-up reads what was copied last.
+    #[cfg(target_os = "macos")]
+    pub fn capture_selection(owner: isize) -> (Captured, Option<LateCopy>) {
+        (Captured { text: read_clipboard_text(owner), from_terminal: true, restore_failed: false }, None)
+    }
+    /// Linux keeps the selected text in a clipboard of its own, so nothing has to be copied.
+    #[cfg(not(target_os = "macos"))]
     pub fn capture_selection(_owner: isize) -> (Captured, Option<LateCopy>) {
-        (Captured::plain(Err(CaptureError::Unsupported)), None)
+        use arboard::{GetExtLinux, LinuxClipboardKind};
+        (Captured::plain(read(|c| c.get().clipboard(LinuxClipboardKind::Primary).text())), None)
     }
     pub fn read_clipboard_text(_owner: isize) -> Result<Option<String>, CaptureError> {
-        Err(CaptureError::Unsupported)
+        read(Clipboard::get_text)
     }
 }

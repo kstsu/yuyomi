@@ -12,19 +12,21 @@ use std::collections::HashSet;
 use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-/// The downloadable engines (whisper.cpp, sherpa-onnx) are prebuilt for Windows x64 only.
-pub const PLATFORM_SUPPORTED: bool = cfg!(all(windows, target_arch = "x86_64"));
+/// The systems engines.rs has prebuilt engines for.
+pub const PLATFORM_SUPPORTED: bool = cfg!(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")));
 
 pub fn ensure_supported(feature: &str) -> Result<(), String> {
     if PLATFORM_SUPPORTED {
         Ok(())
     } else {
-        Err(format!("{feature} is currently only available on Windows (x64); this platform is not supported yet."))
+        Err(format!("{feature} is not available for this kind of processor yet."))
     }
 }
 
 pub const MARKER: &str = ".complete";
 const STAGING_SUFFIX: &str = ".staging";
+/// Downloaded archives get this ending, so an interrupted install can be cleaned up.
+pub const ARCHIVE_SUFFIX: &str = ".archive";
 
 /// One file of an installed bundle (flattened file name, exact size, SHA-256 hex).
 #[derive(Debug)]
@@ -79,7 +81,14 @@ impl Bundle {
 /// Executables and libraries: the files worth re-hashing before every load.
 pub fn is_code(f: &FileSpec) -> bool {
     let n = f.name.to_ascii_lowercase();
-    n.ends_with(".exe") || n.ends_with(".dll")
+    n == "whisper-cli" || n.ends_with(".exe") || n.ends_with(".dll") || n.ends_with(".dylib") || n.ends_with(".so") || n.contains(".so.")
+}
+
+/// Linux archives hold `libx.so.1.2.3` and a link `libx.so.1` to it. Programs ask for the link's name, so the file is
+/// installed under that name.
+fn installs_as(f: &FileSpec, archived: &str) -> bool {
+    archived == f.name
+        || (f.name.contains(".so.") && archived.strip_prefix(f.name).is_some_and(|rest| rest.starts_with('.') && rest.chars().all(|c| c == '.' || c.is_ascii_digit())))
 }
 
 struct HashWriter<W> {
@@ -125,6 +134,9 @@ pub fn valid_windows_name(name: &str) -> bool {
 #[derive(Clone, Copy, Debug)]
 pub enum ArchiveKind {
     TarBz2,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    TarGz,
+    #[cfg_attr(not(windows), allow(dead_code))]
     Zip,
 }
 
@@ -144,7 +156,8 @@ pub fn install_archive(kind: ArchiveKind, archive: &Path, final_dir: &Path, bund
     let result = (|| {
         let mut done = HashSet::new();
         match kind {
-            ArchiveKind::TarBz2 => extract_tar_bz2(archive, &staging, bundle, &mut done)?,
+            ArchiveKind::TarBz2 => extract_tar(bzip2::read::BzDecoder::new(open(archive)?), &staging, bundle, &mut done)?,
+            ArchiveKind::TarGz => extract_tar(flate2::read::GzDecoder::new(open(archive)?), &staging, bundle, &mut done)?,
             ArchiveKind::Zip => extract_zip(archive, &staging, bundle, &mut done)?,
         }
         if let Some(missing) = bundle.files.iter().find(|f| !done.contains(f.name)) {
@@ -162,9 +175,12 @@ pub fn install_archive(kind: ArchiveKind, archive: &Path, final_dir: &Path, bund
     result
 }
 
-fn extract_tar_bz2(archive: &Path, staging: &Path, bundle: &Bundle, done: &mut HashSet<&'static str>) -> Result<(), String> {
-    let f = std::fs::File::open(archive).map_err(|e| e.to_string())?;
-    let mut tar = tar::Archive::new(bzip2::read::BzDecoder::new(io::BufReader::new(f)));
+fn open(archive: &Path) -> Result<io::BufReader<std::fs::File>, String> {
+    std::fs::File::open(archive).map(io::BufReader::new).map_err(|e| e.to_string())
+}
+
+fn extract_tar(unpacked: impl Read, staging: &Path, bundle: &Bundle, done: &mut HashSet<&'static str>) -> Result<(), String> {
+    let mut tar = tar::Archive::new(unpacked);
     for entry in tar.entries().map_err(|e| e.to_string())? {
         let mut entry = entry.map_err(|e| format!("damaged archive: {e}"))?;
         if !entry.header().entry_type().is_file() {
@@ -179,8 +195,7 @@ fn extract_tar_bz2(archive: &Path, staging: &Path, bundle: &Bundle, done: &mut H
 }
 
 fn extract_zip(archive: &Path, staging: &Path, bundle: &Bundle, done: &mut HashSet<&'static str>) -> Result<(), String> {
-    let f = std::fs::File::open(archive).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(io::BufReader::new(f)).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(open(archive)?).map_err(|e| e.to_string())?;
     for i in 0..zip.len() {
         // Entries we cannot read (unsupported compression, odd names) are skipped; a wanted
         // file that ends up missing is reported after the loop.
@@ -202,7 +217,7 @@ fn place(reader: &mut impl Read, name: &str, staging: &Path, bundle: &Bundle, do
     if !valid_windows_name(name) {
         return Ok(());
     }
-    let Some(spec) = bundle.files.iter().find(|f| f.name == name) else { return Ok(()) };
+    let Some(spec) = bundle.files.iter().find(|f| installs_as(f, name)) else { return Ok(()) };
     if done.contains(spec.name) {
         return Ok(());
     }
@@ -216,6 +231,11 @@ fn place(reader: &mut impl Read, name: &str, staging: &Path, bundle: &Bundle, do
         return Err(format!("{name} failed its integrity check"));
     }
     let file = w.inner.into_inner().map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    if is_code(spec) {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    }
     file.sync_all().map_err(|e| e.to_string())?;
     done.insert(spec.name);
     Ok(())
@@ -264,9 +284,7 @@ pub fn cleanup_stale(app_data: &Path) {
     let tts = app_data.join("tts");
     let _ = remove_file_if_exists(&whisper.join("recording.wav")); // fixed name used by v0.1
     let _ = remove_dir_if_exists(&whisper.join("tmp"));
-    for f in ["whisper-bin.zip", "whisper-bin.zip.part"] {
-        let _ = remove_file_if_exists(&whisper.join(f));
-    }
+    let _ = remove_file_if_exists(&whisper.join("whisper-bin.zip")); // the archive name used by v0.1
     if tts.join(PENDING_DELETE).exists() {
         let _ = remove_dir_if_exists(&tts);
     }
@@ -277,7 +295,7 @@ pub fn cleanup_stale(app_data: &Path) {
             let p = e.path();
             if name.ends_with(STAGING_SUFFIX) {
                 let _ = remove_dir_if_exists(&p);
-            } else if name.ends_with(".part") || name.ends_with(".tar.bz2") {
+            } else if name.ends_with(".part") || name.ends_with(ARCHIVE_SUFFIX) || name.ends_with(".tar.bz2") {
                 let _ = remove_file_if_exists(&p);
             }
         }
@@ -407,6 +425,30 @@ mod tests {
     }
 
     #[test]
+    fn linux_libraries_are_installed_under_the_name_programs_ask_for() {
+        let d = tmpdir("tar-gz");
+        let b = bundle(vec![spec("whisper-cli", b"elf"), spec("libggml.so.1", b"ggml"), spec("libggml-cpu-x64.so", b"cpu")]);
+        let archive = d.join("x.tar.gz");
+        let mut t = tar::Builder::new(flate2::write::GzEncoder::new(std::fs::File::create(&archive).unwrap(), flate2::Compression::fast()));
+        for (name, data) in [("w/libggml.so.10.0", &b"other"[..]), ("w/libggml.so.1.0.0", b"ggml"), ("w/libggml-cpu-x64.so", b"cpu"), ("w/whisper-cli", b"elf")] {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(data.len() as u64);
+            h.set_mode(0o644);
+            h.set_cksum();
+            t.append_data(&mut h, name, data).unwrap();
+        }
+        t.into_inner().unwrap().finish().unwrap();
+        let out = d.join("bin");
+        install_archive(ArchiveKind::TarGz, &archive, &out, b).unwrap();
+        b.verify(&out, is_code).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(out.join("whisper-cli")).unwrap().permissions().mode() & 0o777, 0o755);
+        }
+    }
+
+    #[test]
     fn windows_name_rules() {
         for ok in ["whisper-cli.exe", "ggml-cpu-x64.dll", "tts.json", "LICENSE", "console.dll", "com0.dll"] {
             assert!(valid_windows_name(ok), "{ok}");
@@ -437,7 +479,9 @@ mod tests {
         std::fs::write(w.join("ggml-base.bin.part"), b"x").unwrap();
         std::fs::write(w.join("ggml-base.bin"), b"x").unwrap();
         std::fs::write(t.join("runtime.tar.bz2"), b"x").unwrap();
+        std::fs::write(w.join("bin.archive"), b"x").unwrap();
         cleanup_stale(&d);
+        assert!(!w.join("bin.archive").exists());
         assert!(!w.join("recording.wav").exists() && !w.join("tmp").exists() && !w.join("ggml-base.bin.part").exists());
         assert!(w.join("ggml-base.bin").exists());
         assert!(!t.join("lib.staging").exists() && !t.join("runtime.tar.bz2").exists());

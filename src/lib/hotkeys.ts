@@ -1,3 +1,5 @@
+import { OS, type Os } from './platform';
+
 /**
  * Global hotkeys (quick review, look up): the same rules as src-tauri/src/desktop/hotkey.rs, which re-checks them
  * before registering. Stored spelling is canonical: modifiers in the order Ctrl, Alt, Shift, Win, then one key.
@@ -13,13 +15,16 @@ type Modifier = (typeof MODIFIERS)[number];
 const ALIASES: Record<string, Modifier> = { ctrl: 'Ctrl', control: 'Ctrl', alt: 'Alt', shift: 'Shift', win: 'Win', super: 'Win', meta: 'Win' };
 const MAX_LEN = 40;
 
+/** What the keyboard calls the key that is stored as "Win". */
+export const SYSTEM_KEY: Record<Os, string> = { windows: 'Win', mac: 'Cmd', linux: 'Super' };
+
 const MSG = {
   empty: 'Press the keys you want to use.',
   unknownKey: 'Use a letter (A to Z), a number or an F-key.',
   noKey: 'Add a letter, a number or an F-key.',
   twoKeys: 'Use only one letter, number or F-key.',
-  twoModifiers: 'Use at least two of Ctrl, Alt, Shift and Win with a letter or number.',
-  fkeyModifier: 'Add Ctrl, Alt or Win to the F-key.',
+  twoModifiers: `Use at least two of Ctrl, Alt, Shift and ${SYSTEM_KEY[OS]} with a letter or number.`,
+  fkeyModifier: `Add Ctrl, Alt or ${SYSTEM_KEY[OS]} to the F-key.`,
 } as const;
 
 /** "K", "7" or "F9" for a valid key part, otherwise null. */
@@ -84,7 +89,7 @@ export function hotkeyFromEvent(e: KeyLike): HotkeyResult | null {
 }
 
 /** "Ctrl+Alt+K" → ["Ctrl", "Alt", "K"], for showing each key in its own <kbd>. */
-export const hotkeyParts = (hotkey: string): string[] => hotkey.split('+');
+export const hotkeyParts = (hotkey: string, os: Os = OS): string[] => hotkey.split('+').map((k) => (k === 'Win' ? SYSTEM_KEY[os] : k));
 
 /** Spoken form for screen readers and copy: "Ctrl Alt K". */
 export const hotkeyLabel = (hotkey: string): string => hotkeyParts(hotkey).join(' ');

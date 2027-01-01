@@ -57,8 +57,8 @@ Other tests check script detection, dictionary forms, mini window placement, and
 
 1. Set the same version in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`. Run `npm install` and `cargo check` to update both lock files.
 2. Merge the change, then tag it on `main` and push the tag, for example `git tag v0.1.0` and `git push origin v0.1.0`.
-3. The [release workflow](.github/workflows/release.yml) runs the checks, builds the installers, and attaches them to a draft release.
-4. Install the `.exe` from the draft, try the app, and then publish the release.
+3. The [release workflow](.github/workflows/release.yml) runs the checks, builds the installers for Windows, Mac, and Linux, installs and starts each one, and attaches them to a draft release.
+4. Look at the screenshots that the workflow saved. Install a file from the draft, try the app, and then publish the release. The download links in the README then give people these files.
 
 To build the installers without a release, run the workflow by hand from the **Actions** tab.
 
