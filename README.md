@@ -27,8 +27,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/assets/yuyomi-trailer.mp4"><img src="docs/assets/yuyomi-trailer.webp" width="100%" alt="yuyomi trailer: three sounds in Japanese and Korean, short stories, look up, flashcards, and speaking practice"></a><br>
-  <sub><a href="docs/assets/yuyomi-trailer.mp4">Watch the trailer with sound</a> (46 seconds)</sub>
+  <a href="docs/assets/yuyomi-trailer.mp4"><img src="docs/assets/yuyomi-trailer.webp" width="100%" alt="yuyomi trailer: one word, cat, learned in Japanese and Korean through the app, until both words become the cat logo"></a><br>
+  <sub><a href="docs/assets/yuyomi-trailer.mp4">Watch the trailer with sound</a> (1 minute)</sub>
 </p>
 
 yuyomi is for complete beginners in Japanese or Korean. You study offline without an account, and your progress stays on your PC.
@@ -39,8 +39,12 @@ In Korean, 유요미 sounds like a cute nickname, as in 귀요미 ("cutie").
 ## Features
 
 <p align="center">
-  <a href="docs/assets/kana.png"><img src="docs/assets/kana.png" width="48%" alt="Japanese kana trainer with the basic hiragana sounds and their romaji"></a>
-  <a href="docs/assets/hangul.png"><img src="docs/assets/hangul.png" width="48%" alt="Korean Hangul trainer with basic consonants and their romanized sounds"></a>
+  <a href="docs/assets/today.png"><img src="docs/assets/today.png" width="48%" alt="The Today page with one Study now button, and the open menu: one Japanese character for each area"></a>
+  <a href="docs/assets/flashcards.png"><img src="docs/assets/flashcards.png" width="48%" alt="A flashcard: the Japanese word for blue on the left, its meaning, an example, and four ratings on the right"></a>
+</p>
+<p align="center">
+  <a href="docs/assets/kana.png"><img src="docs/assets/kana.png" width="48%" alt="Kana trainer: a large hiragana letter with a Draw it button, beside the table of basic sounds"></a>
+  <a href="docs/assets/hangul.png"><img src="docs/assets/hangul.png" width="48%" alt="Hangul trainer: a large Korean consonant with a Draw it button, beside the letters and their sounds"></a>
 </p>
 
 - **Writing.** Watch the strokes of each letter, [draw it yourself](docs/study.md#writing-and-typing), and see every stroke checked.
@@ -74,6 +78,7 @@ To run the newest code instead, [build yuyomi from source](#build-from-source).
 
 ## Using yuyomi
 
+Open the **Menu** to move between pages. Point at a character to see its English name, or switch the menu to English in **Settings**, under **Appearance**.
 Follow the **Learning path** on **Today** or use the [study guide](docs/study.md) for navigation, keyboard shortcuts, and settings.
 
 While yuyomi runs, `Ctrl+Alt+K` opens **Quick review**. Select a word and press `Ctrl+Alt+L` to **Look up** its meaning.
@@ -84,7 +89,8 @@ See [desktop shortcuts and limits](docs/study.md#desktop-shortcuts) for clipboar
 
 yuyomi has no accounts, analytics, or tracking. The lessons work offline.
 Audio setup needs an internet connection to download the optional voice and speech models.
-Native recordings download on first play. To save them in advance, choose **Download all recordings** in **Settings** under **Audio**.
+Native recordings download on first play. To save them in advance, choose **Download all recordings** in **Settings** under **Sound**.
+Download requests carry the app's name, its version, and a link to this repository, and nothing about you.
 
 **Look up** sends `Ctrl+C` and tries to restore your clipboard. Windows clipboard history and cloud sync can keep a copy of the selection.
 Turn those options off before you look up private text.

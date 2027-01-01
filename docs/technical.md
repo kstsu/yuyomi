@@ -39,7 +39,7 @@ Under **Best available**, [chooseSource](../src/lib/audio.ts) builds a list in p
    [The Rust binding](../src-tauri/src/sherpa.rs) loads `sherpa-onnx-c-api.dll` at runtime with `libloading`.
    The C API avoids the Windows command line's ANSI conversion that can replace Japanese and Korean text with question marks.
    The runtime (32 MB) and model (129 MB) unpack to about 170 MB in `tts/`.
-   **Settings** under **Audio** shows download progress, disk use, and an option to delete the engine.
+   **Settings** under **Sound** shows download progress, disk use, and an option to delete the engine.
    [The WAV cache](../src-tauri/src/tts.rs) in `tts-cache/` uses the model, language, voice, speed, and text as its key.
 3. **Windows voices** use `speechSynthesis` if a matching `ja-JP` or `ko-KR` voice exists.
    Windows can provide a fallback even when the offline engine is installed.
