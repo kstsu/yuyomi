@@ -67,23 +67,48 @@ In Korean, 유요미 sounds like a cute nickname, as in 귀요미 ("cutie").
 
 ## Install
 
-Open the [releases page](https://github.com/kstsu/yuyomi/releases) and download the newest file for your system.
-
-| System | File |
+| System | Download |
 | --- | --- |
-| Windows 10 or 11, 64-bit | `-setup.exe` |
-| macOS 13.3 or newer, Apple silicon or Intel | `.dmg` |
-| Ubuntu 22.04, Debian 12, or newer, 64-bit | `.deb` |
-| Fedora, 64-bit | `.rpm` |
-| Other 64-bit Linux | `.AppImage` |
+| Windows 10 or 11, 64-bit | [yuyomi-windows-setup.exe](https://github.com/kstsu/yuyomi/releases/latest/download/yuyomi-windows-setup.exe) |
+| macOS 13.3 or newer, Apple silicon or Intel | [yuyomi-mac.dmg](https://github.com/kstsu/yuyomi/releases/latest/download/yuyomi-mac.dmg) |
+| Ubuntu 22.04, Debian 12, or newer, 64-bit | [yuyomi-linux.deb](https://github.com/kstsu/yuyomi/releases/latest/download/yuyomi-linux.deb) |
+| Fedora, 64-bit | [yuyomi-linux.rpm](https://github.com/kstsu/yuyomi/releases/latest/download/yuyomi-linux.rpm) |
+| Other 64-bit Linux | [yuyomi-linux.AppImage](https://github.com/kstsu/yuyomi/releases/latest/download/yuyomi-linux.AppImage) |
 
-Install it, open yuyomi, and choose your language and level on the welcome screen.
+Older versions and release notes are on the [releases page](https://github.com/kstsu/yuyomi/releases).
 
-yuyomi is not code-signed yet, so your system may warn you the first time. Only continue if you downloaded it from the releases page above.
+yuyomi is not code-signed yet, so Windows and macOS warn you the first time. Only continue if you downloaded the file from this repository.
 
-- **Windows** shows **Windows protected your PC**. Choose **More info**, then **Run anyway**.
-- **macOS** refuses to open the app. Go to **System Settings**, **Privacy & Security**, and choose **Open Anyway**.
-- **Linux** needs permission to start an `.AppImage`. Run `chmod +x` on the file first.
+**Windows**
+
+1. Open the downloaded file.
+2. If you see **Windows protected your PC**, choose **More info**, then **Run anyway**.
+3. Follow the installer.
+
+**macOS**
+
+1. Open the `.dmg` and drag yuyomi to **Applications**.
+2. Open yuyomi. macOS refuses the first time, so close the message.
+3. Go to **System Settings**, **Privacy & Security**, and choose **Open Anyway** next to yuyomi.
+
+**Linux**
+
+Open a terminal in your downloads folder and run the commands for your file.
+
+```sh
+# Ubuntu and Debian
+sudo apt install ./yuyomi-linux.deb
+
+# Fedora
+sudo dnf install ./yuyomi-linux.rpm
+
+# Other systems: no installation, it starts directly
+chmod +x yuyomi-linux.AppImage
+./yuyomi-linux.AppImage
+```
+
+When yuyomi opens, choose your language and level on the welcome screen.
+To update, download the newest file and install it again. Your progress stays.
 
 Some features [work differently on Mac and Linux](docs/study.md#mac-and-linux).
 
