@@ -11,6 +11,7 @@ CC BY-SA is redistributed under the same license (the files in `src/data/` deriv
 | Kanji meanings and on/kun readings (`kanji.json`) | KANJIDIC2 © [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), via [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | JLPT level assignments | Jonathan Waller's JLPT resources, [tanos.co.uk](http://www.tanos.co.uk/jlpt/) | CC BY |
 | N5/N4 vocabulary (`vocab.json`) | [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (MIT), from Jonathan Waller's lists with JMdict glosses (EDRDG) | CC BY / CC BY-SA 4.0 |
+| Extra words for Look up (`lookup.tsv`) | JMdict © [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), the common words, via [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified). Shortened and rebuilt by `scripts/build-lookup.mjs`, which adds a few words written for this app. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Pitch accent positions (`pitch.json`) | [UniDic](https://clrd.ninjal.ac.jp/unidic/) for Contemporary Written Japanese 3.1.0, accent type (`aType`) of the lexicon. Copyright (c) 2011-2021, The UniDic Consortium. Only the entries for this app's vocabulary are kept, rebuilt by `scripts/build-pitch.mjs`. | BSD 3-clause (UniDic is tri-licensed GPL v2 / LGPL v2.1 / BSD; the BSD option is used). Full text: [`src/data/ja/LICENSE-unidic.txt`](src/data/ja/LICENSE-unidic.txt) |
 | Example sentences (`vocab-examples.json`), grammar lessons (`grammar.ts`) | Written for this app | MIT |
 | Conjugation rules and checked verb and adjective lists (`src/languages/ja/conjugation/`) | Written for this app | MIT |
@@ -24,6 +25,7 @@ The kanji example words are vocabulary entries from the list above that contain 
 |---|---|---|
 | Vocabulary, English glosses, example sentences (`vocab.json`) | [PZDA](https://github.com/munhkuu/pzda) by Undarmaa Munkhtulkhuur | MIT |
 | Headwords and difficulty grades | 국립국어원 「한국어 학습용 어휘 목록」 (2003), National Institute of Korean Language | Korea Open Government License (공공누리) Type 1 |
+| Everyday expressions for Look up (`lookup.tsv`) | Written for this app | MIT |
 | Grammar lessons (`grammar.ts`), hangul stroke diagrams (`src/languages/ko/strokes.ts`), sound-change rules and romanization (`hangul.ts`) | Written for this app | MIT |
 | Romanization-to-Hangul typing converter (`src/languages/ko/romanInput.ts`) | Written for this app | MIT |
 | Conjugation rules and checked verb and adjective lists (`src/languages/ko/conjugation/`) | Written for this app | MIT |
@@ -46,13 +48,15 @@ The data scripts download from fixed commits, so a rebuild gives the same data:
 | [jamsinclair/open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) | `1ad66734417aca9dbcca6b2d5ee440cb13ab3ba0` |
 | [KanjiVG/kanjivg](https://github.com/KanjiVG/kanjivg) | `9b39713b8901dbd8ac7fc69d27935168e3e44553` |
 
+`scripts/build-lookup.mjs` downloads release `3.6.2+20261228215504` of jmdict-simplified and checks its SHA-256.
+
 Pinned on 2026-12-07 (the then-current default branch heads). Native-audio manifests are matched against the live
 Lingua Libre category and the Tatoeba weekly export on the day the manifest is built.
 
 ## Share-alike files
 
-`src/data/ja/strokes.json` (KanjiVG, CC BY-SA 3.0), `src/data/ja/kanji.json` (KANJIDIC2, CC BY-SA 4.0) and `src/data/ja/vocab.json`
-(JMdict glosses, CC BY-SA 4.0) are derived from CC BY-SA sources: if you redistribute them or a modified version, keep them under
+`src/data/ja/strokes.json` (KanjiVG, CC BY-SA 3.0), `src/data/ja/kanji.json` (KANJIDIC2, CC BY-SA 4.0) `src/data/ja/vocab.json`
+and `src/data/ja/lookup.tsv` (JMdict, CC BY-SA 4.0) are derived from CC BY-SA sources: if you redistribute them or a modified version, keep them under
 the same license and credit the sources. The MIT license of the code does not cover these files.
 
 ## Audio

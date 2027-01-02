@@ -97,7 +97,7 @@ Closing the window hides yuyomi in the system tray. The tray menu includes **Stu
 | Default keys | Action |
 | --- | --- |
 | `Ctrl+Alt+K` | **Quick review** opens at the bottom right with up to 20 due cards. The flashcard keys work here too. Press `Esc` to close. With no due cards, the window says **All caught up**. |
-| `Ctrl+Alt+L` | **Look up** opens near the pointer with a reading, meaning, level, audio, and **Add to my cards**. It can match 食べました to 食べる and 먹었어요 to 먹다. |
+| `Ctrl+Alt+L` | **Look up** opens near the pointer with a reading, meaning, level, audio, and **Add to my cards**. Words outside the course show no level and cannot be added. It can match 食べました to 食べる and 먹었어요 to 먹다. |
 
 Under **Desktop** in **Settings**, disable a shortcut or change its keys.
 Changes apply immediately. If another app already uses the keys, a message appears beside the field.

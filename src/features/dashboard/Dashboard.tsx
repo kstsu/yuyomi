@@ -30,7 +30,7 @@ export function Dashboard() {
   const studyNow = panelCopy(queue.due, queue.fresh, remembered);
 
   return (
-    <section className="today">
+    <section className="today-page">
       <StudyNowPanel copy={studyNow} onOpen={(to) => nav(to === 'session' ? 'study-now' : 'shadowing')} />
       <div className="today-foot">
         {suggest && (

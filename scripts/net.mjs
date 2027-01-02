@@ -63,3 +63,15 @@ export async function cachedText(url, opts) {
   writeFileSync(file, t ?? '\u0000404');
   return t;
 }
+
+/** Bytes of a pinned file, cached on disk. Anything whose SHA-256 differs from the pinned one is refused. */
+export async function pinnedBytes(url, sha256) {
+  mkdirSync(CACHE_DIR, { recursive: true });
+  const file = join(fileURLToPath(CACHE_DIR), sha256);
+  const cached = !REFRESH && existsSync(file);
+  const bytes = cached ? readFileSync(file) : Buffer.from(await (await fetchRetry(url)).arrayBuffer());
+  const actual = createHash('sha256').update(bytes).digest('hex');
+  if (actual !== sha256) throw new Error(`${url} has SHA-256 ${actual}, expected ${sha256}`);
+  if (!cached) writeFileSync(file, bytes);
+  return bytes;
+}

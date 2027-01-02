@@ -9,22 +9,25 @@ import { PRON_CLOSE_FROM, PRON_GOOD_FROM, type PronCheck, type PronCheckResult }
 /** Plays a target at normal or slow speed (the reading is spoken, the written form finds native recordings). */
 export const playTarget = (t: PronTarget, rate = 1) => speak(t.reading, rate, t.text);
 
-/** The one-time download of the offline speech recognizer, with progress. */
-export function WhisperSetup({ check }: { check: PronCheck }) {
-  const { status, model, progress, install } = check;
+const toMB = (bytes: number) => Math.ceil(bytes / 1e6);
+
+/** The one-time download of the speech checker. Record is already visible but off, so it is clear what the download is for. */
+export function SpeechCheckerSetup({ check }: { check: PronCheck }) {
+  const { status, progress, install } = check;
   return (
     <div className="card">
-      <h2>Set up offline speech recognition</h2>
-      <p className="prose">Pronunciation checking uses <b>Whisper</b>, which runs entirely on your computer. It is free and private, and needs no internet after setup.
-        The first time, the app downloads the whisper.cpp engine (~9 MB) and the <b>{model}</b> model ({model === 'base' ? '~148 MB' : '~488 MB'}) into:</p>
-      {status && <code className="path-code">{status.dir}</code>}
-      <p className="muted small">If it was installed before an app update, it needs a one-time re-download.</p>
-      {progress ? (
+      <h2>Say it and get a score</h2>
+      <p className="prose">Download the speech checker once to record your voice. It runs on your computer and nothing is uploaded.</p>
+      {progress && (
         <>
-          <p>Downloading the {progress.stage === 'engine' ? 'engine' : 'model'}: {Math.round(progress.downloaded / 1e6)} of {Math.round(progress.total / 1e6) || '?'} MB</p>
+          <p>Downloading: {toMB(progress.downloaded)} of {toMB(progress.total) || '?'} MB</p>
           <ProgressBar value={progress.downloaded} max={progress.total || 1} label="Download progress" />
         </>
-      ) : <MotionButton className="btn primary" onClick={install}><DownloadSimple />Download and set up</MotionButton>}
+      )}
+      <div className="row">
+        <MotionButton className="btn primary" disabled={progress !== null} onClick={() => void install()}><DownloadSimple />Download{status && ` (${toMB(status.missing_bytes)} MB)`}</MotionButton>
+        <MotionButton className="btn" disabled><Microphone />Record</MotionButton>
+      </div>
     </div>
   );
 }
@@ -62,7 +65,7 @@ export function PronCheckPanel({ check, target, idleHint, recordingHint, resultA
           </div>
         ) : engine === 'unsupported' ? (
           <div className="banner warn" role="status"><Info /><span className="banner-body">Checking your pronunciation is not available for this computer&apos;s processor yet.</span></div>
-        ) : engine === 'missing' ? <WhisperSetup check={check} />
+        ) : engine === 'missing' ? <SpeechCheckerSetup check={check} />
           : engine === 'ready' ? <RecordPanel check={check} target={target} idleHint={idleHint} recordingHint={recordingHint} /> : null}
       {engine !== 'failed' && <PronError error={check.error} />}
       {check.result && <PronResult result={check.result} myAudio={check.myAudio} actions={resultActions} />}

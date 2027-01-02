@@ -138,7 +138,7 @@ See [deck imports](docs/study.md#cards-and-decks) and [local storage](docs/techn
 
 ## Known limitations
 
-Higher levels add no vocabulary beyond the courses above. **Look up** searches the bundled lists.
+Higher levels add no vocabulary beyond the courses above. **Look up** also knows about 22,000 other common Japanese words and some everyday Korean expressions, but these have no flashcards.
 Whisper can mishear a single letter. Try a word or the example syllable.
 See [course limits](docs/study.md#course-limits) and [Windows limitations](docs/study.md#windows-limitations).
 

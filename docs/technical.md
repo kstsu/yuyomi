@@ -5,7 +5,7 @@ The directory takes its name from the [Tauri identifier](../src-tauri/tauri.conf
 
 ## Pronunciation
 
-In **Pronunciation**, **Download and set up** downloads the whisper.cpp release for the system (about 10 MB) and the multilingual `ggml-base.bin` model (148 MB).
+In **Pronunciation**, **Download** gets the whisper.cpp release for the system (about 10 MB) and the multilingual `ggml-base.bin` model (148 MB).
 [One file](../src-tauri/src/engines.rs) lists the speech and voice downloads for each system, with their hashes.
 On Windows the setup adds Microsoft's Visual C++ runtime (2 MB), which whisper.cpp needs and a fresh Windows does not have.
 whisper.cpp publishes no Mac program, so the Mac app contains one from [its own build script](../scripts/build-whisper-macos.sh).
